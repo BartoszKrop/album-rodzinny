@@ -167,70 +167,64 @@
     3: [{ f: [[0, 0, .45, .5, 'p', 'd', .2], [.55, .01, .45, .49, 'p', 'd', .7], [.08, .54, .84, .46, 'l', 'd', .5]] }, { f: [[0, 0, 1, .44, 'l', 'p', 0], [0, .48, .45, .52, 'p', 'd', .3], [.55, .49, .45, .51, 'p', 'd', .7]] }, { f: [[0, 0, .5, .5, 'p', 'd', 0], [.55, .02, .45, .46, 'l', 'd', .5], [0, .54, 1, .46, 'l', 'l', 1]] }],
     4: [{ f: [[0, 0, .55, .42, 'l', 'd', 0], [.6, .02, .4, .5, 'p', 'd', .6], [0, .47, .4, .53, 'p', 'd', .2], [.45, .57, .55, .42, 'l', 'd', .8]] }, { f: [[0, 0, .46, .48, 'p', 'd', .2], [.52, .03, .48, .43, 'l', 'd', .6], [0, .53, .48, .45, 'l', 'd', .2], [.54, .5, .46, .5, 'p', 'd', .7]] }, { f: [[0, 0, .43, .54, 'p', 'd', 0], [.49, .01, .51, .42, 'l', 'd', 1], [0, .58, .51, .42, 'l', 'd', 0], [.57, .46, .43, .54, 'p', 'd', 1]] }]
   };
-  /* Gotowe układy stron ze zdjęciami. f: pola [x, y, szer., wys., wykrój] w ułamkach strony (-1 to prosta odbitka,
-     0–4 numer kształtu), n: miejsce na naklejkę, p: rząd naklejek u góry albo na dole, z: zdjęcie obrysowane zakreślaczem. */
-  const WZORY = [
-    // jedno zdjęcie (tylko gdy w albumie jest jedno obok filmów)
-    { f: [[.04, .14, .92, .66, -1]], n: [.82, .9] }, { f: [[.08, .16, .84, .64, 0]], n: [.16, .9], z: 0 },
-    // dwa
-    { f: [[0, .03, .92, .43, -1], [.08, .54, .92, .43, -1]] },
-    { f: [[0, .05, .82, .42, 0], [.18, .53, .82, .42, -1]], n: [.92, .2], z: 0 },
-    { f: [[.02, 0, .96, .56, -1], [.3, .62, .68, .34, 2]], n: [.12, .82] },
-    { f: [[.04, .02, .66, .34, 4], [0, .42, 1, .56, -1]], n: [.86, .18] },
-    { f: [[0, .08, .86, .36, -1], [.14, .52, .86, .36, -1]], p: 'd' },
-    { f: [[.1, .02, .88, .44, 1], [.02, .52, .88, .44, 2]], z: 1 },
-    { f: [[.16, .14, .84, .38, -1], [0, .57, .84, .4, 3]], p: 'g' },
-    // trzy
-    { f: [[0, 0, 1, .5, -1], [0, .57, .48, .36, 0], [.52, .62, .48, .36, -1]] },
-    { f: [[0, .03, .48, .34, -1], [.52, .07, .48, .34, 2], [.03, .47, .94, .5, -1]], z: 1 },
-    { f: [[0, 0, .72, .31, -1], [.28, .345, .72, .31, 0], [0, .69, .72, .31, -1]], n: [.88, .14] },
-    { f: [[.28, 0, .72, .31, 4], [0, .345, .72, .31, -1], [.28, .69, .72, .31, 2]], n: [.12, .14] },
-    { f: [[.05, 0, .9, .36, 0], [0, .42, .46, .5, -1], [.54, .48, .46, .5, -1]] },
-    { f: [[0, .02, .46, .52, -1], [.54, .08, .46, .52, 1], [.06, .66, .88, .33, -1]] },
-    { f: [[0, 0, .62, .29, -1], [.3, .32, .7, .36, -1], [0, .71, .62, .29, 1]], n: [.85, .84], z: 2 },
-    { f: [[.36, .01, .64, .29, 2], [0, .33, .64, .31, -1], [.3, .68, .7, .31, -1]], n: [.14, .12] },
-    { f: [[0, 0, .66, .27, -1], [.34, .3, .66, .27, -1], [.06, .62, .88, .37, 0]], z: 2 },
-    { f: [[.04, 0, .92, .42, 3], [.0, .47, .58, .27, -1], [.42, .73, .58, .27, -1]], n: [.82, .56] },
-    // cztery
-    { f: [[0, .08, .48, .36, -1], [.52, .03, .48, .36, 0], [0, .54, .48, .36, 2], [.52, .49, .48, .36, -1]], n: [.5, .95] },
-    { f: [[0, 0, .64, .23, -1], [.36, .255, .64, .23, 0], [0, .51, .64, .23, -1], [.36, .765, .64, .23, 2]], n: [.86, .09] },
-    { f: [[0, 0, 1, .42, -1], [0, .46, .48, .25, 0], [.52, .46, .48, .25, -1], [.18, .75, .64, .25, -1]] },
-    { f: [[.18, 0, .64, .25, 4], [0, .29, .48, .25, -1], [.52, .29, .48, .25, -1], [0, .58, 1, .42, -1]], n: [.9, .1] },
-    { f: [[0, .0, .56, .3, -1], [.58, .1, .42, .34, 1], [0, .42, .42, .34, 2], [.44, .56, .56, .3, -1]], n: [.2, .9], z: 1 },
-    { f: [[.02, 0, .96, .3, -1], [0, .34, .5, .3, -1], [.52, .38, .48, .3, 0], [.1, .71, .8, .29, -1]], z: 2 },
-    { f: [[0, 0, .48, .46, -1], [.52, 0, .48, .28, -1], [.52, .32, .48, .46, 0], [0, .52, .48, .28, -1]], p: 'd' },
-    { f: [[0, .02, .7, .24, 0], [.3, .27, .7, .23, -1], [0, .5, .7, .23, -1], [.3, .75, .7, .24, 4]], z: 0 },
-    // pięć
-    { f: [[0, 0, .48, .28, -1], [.52, .03, .48, .28, 0], [.2, .34, .6, .3, -1], [0, .68, .48, .28, 2], [.52, .71, .48, .28, -1]] },
-    { f: [[0, 0, 1, .36, -1], [0, .4, .48, .27, -1], [.52, .4, .48, .27, 2], [0, .71, .48, .27, 0], [.52, .71, .48, .27, -1]] },
-    { f: [[0, 0, .48, .27, 1], [.52, 0, .48, .27, -1], [0, .31, .48, .27, -1], [.52, .31, .48, .27, 0], [.04, .63, .92, .37, -1]] },
-    { f: [[0, 0, .58, .22, -1], [.42, .2, .58, .22, -1], [.1, .42, .58, .22, 0], [.42, .61, .58, .2, -1], [0, .8, .58, .2, -1]], n: [.86, .09] }
-  ];
-  /* Układy losujemy z ziarna albumu: na każdym urządzeniu wychodzi to samo, a dołożone na końcu zdjęcia nie mieszają
-     wcześniejszych stron. Ten sam układ wraca najwcześniej po dwóch innych. */
-  const proporcja = (f) => miedzy(.7, f.w / f.h, 1.55);
-  function pasowanie(wz, co) { // jak dobrze pionowe i poziome ujęcia wypełnią pola, liczone dla typowej strony
-    const pola = wz.f.map(([, , w, h]) => w / (h * 1.3)).sort((x, y) => x - y), ujecia = co.map(proporcja).sort((x, y) => x - y);
-    return pola.reduce((s, p, i) => s + Math.min(p / ujecia[i], ujecia[i] / p), 0) / pola.length;
+  /* Strony ze zdjęciami. Układ to podział strony na rzędy albo kolumny (np. rzędy 2+1+2); dziesiątki takich podziałów
+     liczymy dla prawdziwych proporcji strony i zdjęć, żeby wypełniały ją w całości. Zdjęcie może zostać przycięte
+     najwyżej o kilkanaście procent. Wybór jest losowany z ziarna albumu, więc na tym samym ekranie zawsze taki sam. */
+  const UKLADY = (() => {
+    const w = [{ d: 'r', g: [1] }, { d: 'r', g: [2] }, { d: 'c', g: [2] }];
+    const dziel = (ile, g) => { if (!ile) { if (g.length > 1) for (const d of 'rc') w.push({ d, g }); return; } for (let i = 1; i <= Math.min(3, ile); i++) if (g.length < 4) dziel(ile - i, [...g, i]); };
+    for (let k = 2; k <= 7; k++) dziel(k, []);
+    return w.map((u, nr) => ({ ...u, nr, ile: u.g.reduce((s, x) => s + x, 0) }));
+  })();
+  const LUZ = 1.25; // tyle najwyżej rozciągamy pole względem proporcji zdjęcia
+  function rzedy(W, H, asp, grupy, odstep) { // pola [x, y, szer., wys.] w kolejności zdjęć
+    let i = 0;
+    const R = grupy.map((n) => { const a = asp.slice(i, i += n), suma = a.reduce((s, x) => s + x, 0); return { a, suma, h: (W - odstep * (n - 1)) / suma }; });
+    const wolne = H - odstep * (R.length - 1), s = wolne / R.reduce((n, r) => n + r.h, 0), sk = miedzy(0, s, LUZ);
+    const zapas = Math.max(0, wolne - R.reduce((n, r) => n + r.h * sk, 0)) / (R.length + 1);
+    const pola = []; let y = zapas;
+    R.forEach((r, nr) => {
+      const h = r.h * sk, szer = r.a.map((a) => a * r.h * Math.min(1, sk * LUZ)), luz = Math.max(0, W - odstep * (r.a.length - 1) - szer.reduce((n, x) => n + x, 0));
+      let x = r.a.length === 1 ? luz * (nr % 2 ? .75 : .25) : luz / (r.a.length + 1);
+      for (const b of szer) { pola.push([x, y, b, h]); x += b + odstep + (r.a.length === 1 ? 0 : luz / (r.a.length + 1)); }
+      y += h + odstep + zapas;
+    });
+    return pola;
   }
-  function stronyZdjec(a, od) {
-    const r = los(`wzory|${a.surowaNazwa}`), L = a.fotki, wynik = []; let i = od;
-    while (i < L.length) {
-      const zostalo = L.length - i, los_ = r();
-      let ile = los_ < .2 ? 2 : los_ < .6 ? 3 : los_ < .9 ? 4 : 5;
-      if (zostalo <= 5) ile = zostalo; else if (zostalo - ile === 1) ile += ile > 2 ? -1 : 1;
-      const co = L.slice(i, i += ile), ostatnie = wynik.slice(-2).map((x) => x.nr);
-      let kandydaci = WZORY.map((wz, nr) => ({ wz, nr })).filter((x) => x.wz.f.length === ile);
-      const wolne = kandydaci.filter((x) => !ostatnie.includes(x.nr)); if (wolne.length) kandydaci = wolne;
-      const oceny = kandydaci.map((x) => pasowanie(x.wz, co)), naj = Math.max(...oceny);
-      kandydaci = kandydaci.filter((x, k) => oceny[k] >= naj - .14);
-      let nr = kandydaci[Math.floor(r() * kandydaci.length)].nr;
-      if (window.__wzory) nr = wynik.length % WZORY.length; // podgląd wszystkich układów w testach
-      wynik.push({ nr, co: window.__wzory ? L.slice(0, WZORY[nr].f.length) : co });
+  function podziel(uk, W, H, asp, odstep) {
+    if (uk.d === 'r') return rzedy(W, H, asp, uk.g, odstep);
+    return rzedy(H, W, asp.map((a) => 1 / a), uk.g, odstep).map(([y, x, h, w]) => [x, y, w, h]);
+  }
+  const proporcja = (f) => miedzy(.66, f.w / f.h, 1.6);
+  function ocenUklad(pola, W, H, asp) { // ile strony pokryte, minus przycięcie i maleńkie zdjęcia
+    const p = pola.map(([, , w, h]) => w * h), suma = p.reduce((s, x) => s + x, 0);
+    const ciecie = pola.reduce((s, [, , w, h], i) => s + 1 - Math.min(w / h / asp[i], asp[i] * h / w), 0) / pola.length;
+    const maly = Math.min(...p) / (suma / p.length);
+    return suma / (W * H) - .5 * ciecie - (maly < .55 ? (.55 - maly) * 1.1 : 0);
+  }
+  // Im więcej zdjęć w albumie, tym gęściej: średnio od 2,5 na stronę przy dwudziestu do 6 przy kilkuset.
+  const gestosc = (n) => (n <= 30 ? 2.5 : n <= 50 ? 3 : n <= 80 ? 3.6 : n <= 130 ? 4.5 : n <= 200 ? 5.2 : 6);
+  const porcje = (a, u, od) => {
+    const r = los(`wzory|${a.surowaNazwa}`), n = a.fotki.length, maly = u.tryb !== 'stol' || u.poziomo, max = maly ? 5 : 7, sr = maly ? Math.min(3.6, gestosc(n) * .8) : gestosc(n), wynik = [];
+    let i = od;
+    while (i < n) {
+      const zostalo = n - i, luzna = sr >= 3.4 && wynik.length % 6 === 3;
+      let ile = luzna ? (r() < .5 ? 1 : 2) : miedzy(2, px(sr + r(-.9, .9)), max);
+      if (zostalo <= Math.min(max, ile + 1)) ile = zostalo; else if (zostalo - ile === 1) ile += ile > 2 ? -1 : 1;
+      wynik.push(a.fotki.slice(i, i += ile));
     }
     return wynik;
+  };
+  // Układ dla jednej strony: spośród prawie najlepszych, ale inny niż na dwóch poprzednich.
+  function wybierz(co, W, H, odstep, r, ostatnie) {
+    const asp = co.map(proporcja);
+    let k = UKLADY.filter((x) => x.ile === co.length).map((uk) => { const pola = podziel(uk, W, H, asp, odstep); return { nr: uk.nr, pola, o: ocenUklad(pola, W, H, asp) }; });
+    const najlepsza = Math.max(...k.map((x) => x.o)), inne = k.filter((x) => !ostatnie.includes(x.nr) && x.o >= najlepsza - .15);
+    if (inne.length) k = inne; // inny niż przed chwilą, o ile nie zostawiłby pustej strony
+    k.sort((x, y) => y.o - x.o);
+    const dobre = k.filter((x, i) => i < 2 || x.o >= k[0].o - .07).slice(0, 6);
+    return dobre[Math.floor(r() * dobre.length)];
   }
-  const uklad_ = (nr) => ({ wz: WZORY[nr], f: WZORY[nr].f.map(([x, y, w, h]) => [x, y, w, h, 'f', 'd', .5]) });
 
   // Ile filmów na kolejnych stronach: równo, bez samotnego filmu na końcu.
   function rozloz(n, u) {
@@ -287,8 +281,9 @@
     if (ciete && t !== t0 && r() < .35) gdzie = 'd'; // miejsce na podpis po łuku
     let d, pw, ph, foto, tekst, skos = r(-1.6, .4), pierscien = null, l = null;
     if (fot) { // zdjęcie bez podpisu: zachowuje swoje proporcje i możliwie całe wypełnia pole
-      const asp = miedzy(.7, f.w / f.h, 1.55); pw = px(Math.min(k.w, k.h * asp)); ph = px(pw / asp);
-      foto = { x: (k.w - pw) * ax, y: (k.h - ph) * r(.2, .8), w: pw, h: ph }; tekst = { x: foto.x, y: foto.y, w: 1, h: 1 };
+      if (gdzie === 'd' && ax === .5) { pw = px(k.w); ph = px(k.h); } // pole już policzone pod to zdjęcie
+      else { const asp = proporcja(f); pw = px(Math.min(k.w, k.h * asp)); ph = px(pw / asp); }
+      foto = { x: (k.w - pw) * ax, y: (k.h - ph) * .5, w: pw, h: ph }; tekst = { x: foto.x, y: foto.y, w: 1, h: 1 };
     } else if (gdzie !== 'd') { // podpis obok
       ph = Math.min(k.h, k.w * (pion ? .6 : .66) / aMin); pw = Math.min(k.w * (pion ? .6 : .66), ph * aMax);
       const cw = Math.min(k.w - pw - 16, M.pismo * 9);
@@ -357,12 +352,12 @@
     const sz0 = sz;
     const stol = u.tryb === 'stol', r = los(`${a.surowaNazwa}|${a.rok}|${nr}`), zajete = [];
     // margines przy grzbiecie jest większy
-    const grz = stol ? u.W * .075 : 28, zew = stol ? u.W * .055 : 15, gora = u.poziomo ? 12 : stol ? u.H * .05 : 16;
-    const P = { x: strona_ === 'l' ? zew : grz, y: gora, w: u.W - grz - zew, h: u.H - gora * (stol ? 2 : 1.7) };
+    const fz = !!sz.fz, grz = fz ? (stol ? 30 : 22) : stol ? u.W * .075 : 28, zew = fz ? (stol ? 18 : 12) : stol ? u.W * .055 : 15, gora = fz ? (u.poziomo ? 8 : 16) : u.poziomo ? 12 : stol ? u.H * .05 : 16;
+    const P = { x: strona_ === 'l' ? zew : grz, y: gora, w: u.W - grz - zew, h: u.H - gora * (fz ? 2 : stol ? 2 : 1.7) };
     // co trzecia strona dostaje na brzegu rząd naklejek; miejsce odkładamy, zanim rozłożymy zdjęcia
-    const wz = sz.wz, los_ = skrot(a.surowaNazwa + a.rok), rzadek = !skromnie && filmy.length && (wz ? wz.p && P.h > 440 : (los_ + nr) % 3 === 0 && P.h > (stol ? 480 : 610)); let pasek_ = null;
+    const los_ = skrot(a.surowaNazwa + a.rok), rzadek = !fz && !skromnie && filmy.length && (los_ + nr) % 3 === 0 && P.h > (stol ? 480 : 610); let pasek_ = null;
     if (rzadek) {
-      const o = szereg(r, (los_ >>> 3) + Math.floor(nr / 3), stol ? miedzy(56, u.W * .105, 74) : 60, P.w), dol = wz ? wz.p === 'd' : sz.h || r() < .5;
+      const o = szereg(r, (los_ >>> 3) + Math.floor(nr / 3), stol ? miedzy(56, u.W * .105, 74) : 60, P.w), dol = sz.h || r() < .5;
       pasek_ = { ...o, x: P.x + (P.w - o.w) * r(.08, .92), y: dol ? P.y + P.h - o.h : P.y }; P.h -= o.h + 12; if (!dol) P.y += o.h + 12;
     }
     const pole = ([x, y, w, h]) => ({ x: P.x + x * P.w, y: P.y + y * P.h, w: w * P.w, h: h * P.h });
@@ -379,11 +374,19 @@
         sz = { h: [0, 0, 1, H], f: zb[skrot(nazwa) % zb.length].f.map(([x, y, w, k, ...n]) => [x, H + .015 + y * (.985 - H), w, k * (.985 - H), ...n]) };
       }
     }
+    if (fz) { // pola zdjęć pod nagłówkiem (jeśli jest)
+      const gora_ = sz.h ? sz.h[3] * P.h + 8 : 0, W = P.w, H = P.h - gora_, odstep = stol ? 12 : 8;
+      const u_ = wybierz(filmy, W, H, odstep, r, sz.ostatnie || []);
+      if (sz.wybrany) sz.wybrany(u_.nr);
+      sz = { h: sz.h, fz, f: u_.pola.map(([x, y, w, h]) => [x / P.w, (gora_ + y) / P.h, w / P.w, h / P.h, 'f', 'd', .5]) };
+    }
     // Wycinamy od jednej trzeciej do połowy zdjęć, nigdy wszystkich w albumie; co czwarta strona ma same prostokąty.
-    const ile = wz ? 0 : [[], [0, 1, 0, 1], [0, 1, 1, 1], [0, 2, 1, 2], [0, 2, 2, 3]][filmy.length][((los_ >>> 5) + nr) % 4] * (skromnie < 2), kszt = (los_ >>> 7) + nr * 3;
+    const ile = fz ? 0 : [[], [0, 1, 0, 1], [0, 1, 1, 1], [0, 2, 1, 2], [0, 2, 2, 3]][filmy.length][((los_ >>> 5) + nr) % 4] * (skromnie < 2), kszt = (los_ >>> 7) + nr * 3;
     // Małe pola zostają prostokątne, bo przycisk zasłoniłby pół wyciętego zdjęcia.
-    const tne = wz ? new Set() : new Set(filmy.map((_, i) => [i, (sz.f[i][4] === 'l' ? 0 : .5) + r()]).filter(([i]) => Math.min(sz.f[i][2] * P.w, sz.f[i][3] * P.h * 1.1) > 170).sort((x, y) => x[1] - y[1]).slice(0, ile).map(([i]) => i));
-    const zdj = filmy.map((f, i) => { const [x, y, w, h, o, g, ax] = sz.f[i]; const z = zdjecie(f, pole([x, y, w, h]), o, g, ax, r, M, wz ? wz.f[i][4] : tne.has(i) ? (kszt + i * 2) % KSZTALTY.length : -1); zajete.push(...z.zajete); return z; });
+    // wykrój tylko na mniejszym zdjęciu: owal na pół strony obcinałby za dużo
+    const male = fz ? sz.f.map((x, i) => (x[2] * x[3] < .3 ? i : -1)).filter((i) => i >= 0) : [];
+    const tne = fz ? new Set(male.length && r() < .55 ? [male[Math.floor(r(0, male.length - .01))]] : []) : new Set(filmy.map((_, i) => [i, (sz.f[i][4] === 'l' ? 0 : .5) + r()]).filter(([i]) => Math.min(sz.f[i][2] * P.w, sz.f[i][3] * P.h * 1.1) > 170).sort((x, y) => x[1] - y[1]).slice(0, ile).map(([i]) => i));
+    const zdj = filmy.map((f, i) => { const [x, y, w, h, o, g, ax] = sz.f[i]; const z = zdjecie(f, pole([x, y, w, h]), o, g, ax, r, M, tne.has(i) ? (kszt + i * 2) % KSZTALTY.length : -1); zajete.push(...z.zajete); return z; });
     if (sz.h) {
       const h = pole(sz.h), szeroki = sz.h[2] === 1;
       let drugie = px(miedzy(24, Math.min(h.w * .17, h.h * .24), stol ? 40 : 32)), trzecie = px(M.pismo * .86);
@@ -410,15 +413,21 @@
     }
     html += zdj.map((z) => z.html).join('');
     // jedna naklejka, potem kreski dookoła wyciętych zdjęć albo rzędy kółek przy zwykłych
-    const n0 = stol ? u.W * .13 : 62, cel = wz && wz.n ? [P.x + wz.n[0] * P.w, P.y + wz.n[1] * P.h] : srodek || [r() < .5 ? P.x : P.x + P.w, r() < .5 ? P.y + P.h * .5 : P.y + P.h];
+    const n0 = fz ? (stol ? 62 : 44) : stol ? u.W * .13 : 62, cel = srodek || [r() < .5 ? P.x : P.x + P.w, r() < .5 ? P.y + P.h * .5 : P.y + P.h];
     const kreski = [], barwa = r() < .6 ? 'zielona' : 'czerwona', omijaj = [...zdj.flatMap((z) => z.podpis), ...zajete.slice(zdj.length * 2)]; let nak = null;
-    if (wz ? wz.n : pasek_ ? srodek && !same : sz.h || nr % 2) for (const [s, m] of [[n0, 18], [n0, 8], [n0 * .78, 8]]) if ((nak = znajdz(s, s, ...cel, m))) { zajete.push(nak); omijaj.push(nak); html += `<i class="naklejka" style="${naStrone(nak)};--o:${r(-12, 12).toFixed(0)}deg" aria-hidden="true">${naklejka(a, nr)}</i>`; break; }
+    if (!fz && (pasek_ ? srodek && !same : sz.h || nr % 2)) for (const [s, m] of [[n0, 18], [n0, 8], [n0 * .78, 8]]) if ((nak = znajdz(s, s, ...cel, m))) { zajete.push(nak); omijaj.push(nak); html += `<i class="naklejka" style="${naStrone(nak)};--o:${r(-12, 12).toFixed(0)}deg" aria-hidden="true">${naklejka(a, nr)}</i>`; break; }
+    // na stronach ze zdjęciami mała naklejka w luce albo zahaczona o róg zdjęcia
+    if (fz && r() < .6) {
+      const z = zdj[Math.floor(r(0, zdj.length - .01))].foto, s = n0 * .9;
+      nak = znajdz(s, s, z.x + z.w, z.y, 2) || { x: miedzy(2, z.x + (r() < .5 ? -s * .5 : z.w - s * .5), u.W - s - 2), y: miedzy(2, z.y - s * .45, u.H - s - 2), w: s, h: s };
+      omijaj.push(nak); html += `<i class="naklejka nad" style="${naStrone(nak)};--o:${r(-12, 12).toFixed(0)}deg" aria-hidden="true">${naklejka(a, nr)}</i>`;
+    }
     if (pasek_) omijaj.push(obrocone(pasek_, 1.2));
     if (pasek_) html += `<i class="naklejka" style="${naStrone(pasek_)};--o:${r(-1.2, 1.2).toFixed(1)}deg" aria-hidden="true">${pasek_.html}</i>`;
     const w_ = (o, x, y, m) => x > o.x - m && x < o.x + o.w + m && y > o.y - m && y < o.y + o.h + m;
     const pusto = (m, bez) => (x, y) => x > P.x - (stol ? 14 : 9) && x < P.x + P.w + (stol ? 14 : 8) && y > P.y - 8 && y < P.y + P.h + 8 && !omijaj.some((o) => o !== bez && w_(o, x, y, m)) && !zdj.some((z) => z !== bez && w_(z.pole, x, y, m));
     const rysuj = (kawalki, klasa) => { for (const l of kawalki) { kreski.push(`<path class="${klasa}" d="${otwarta(l)}"/>`); for (let i = 0; i < l.length - 1; i += 2) { const q = l.slice(i, i + 3), x = Math.min(...q.map((o) => o[0])), y = Math.min(...q.map((o) => o[1])); zajete.push({ x, y, w: Math.max(...q.map((o) => o[0])) - x, h: Math.max(...q.map((o) => o[1])) - y }); } } };
-    const wyciete = zdj.filter((z) => z.ciete), zolta = wz ? (wz.z !== undefined ? zdj[wz.z] : null) : wyciete.length && r() < .4 ? wyciete[Math.floor(r(0, wyciete.length - .01))] : null;
+    const wyciete = zdj.filter((z) => z.ciete), zolta = wyciete.length && r() < .4 ? wyciete[Math.floor(r(0, wyciete.length - .01))] : null;
     for (const z of wyciete) {
       if (z === zolta) rysuj(dookola(r, z.pierscien, 9, .5, r() < .5 ? 2 : 3, pusto(6, z)), 'zakreslacz');
       rysuj(dookola(r, z.pierscien, z === zolta ? 16 : 10, stol ? 6.5 : 4.5, Math.floor(r(1, 3.6)), pusto(5, z)), wyciete.length > 2 && r() < .3 ? (barwa === 'zielona' ? 'czerwona' : 'zielona') : barwa);
@@ -434,7 +443,7 @@
     const k = stol ? 24 : 17, krok = k * 1.75; let rzedow = 0;
     const rzad = (o) => { zajete.push(o); rzedow++; html += `<i class="kolka" style="${naStrone(o)};--o:${r(-2, 2).toFixed(1)}deg" aria-hidden="true">${kolka(r, k, o.h)}</i>`; };
     for (const { foto: z } of zdj.filter((z) => !z.ciete).sort(() => r() - .5)) for (const x of r() < .5 ? [z.x - k - 10, z.x + z.w + 10] : [z.x + z.w + 10, z.x - k - 10]) {
-      if (rzedow >= (zolta ? 0 : wyciete.length ? 1 : stol ? 3 : 2)) break;
+      if (rzedow >= (zolta ? 0 : wyciete.length || fz ? 1 : stol ? 3 : 2)) break;
       let naj = null; // najdłuższy wolny odcinek obok zdjęcia
       for (let y = z.y + 6; y < z.y + z.h - krok * 4; y += krok / 2) for (let h = z.y + z.h - 6 - y; h >= krok * 4; h -= krok / 2) { const o = { x, y, w: k, h }; if (naj && h <= naj.h) break; if (wolne(o, 6)) { naj = o; break; } }
       if (naj) rzad(naj);
@@ -454,9 +463,15 @@
     };
     const zTytulem = (ile) => (nr) => { const zb = (nr ? DALSZE : PIERWSZE)[ile]; return zb[(start + nr) % zb.length]; };
     let od = 0; // ile zdjęć poszło na stronę z nazwą albumu
+    // układ każdej strony pamiętamy, żeby następne mogły wybrać inny; strony powstają w dowolnej kolejności
+    const wybrane = [], poprzednie = (nr) => [nr - 1, nr - 2].map((i) => wybrane[i]);
+    const zdjeciami = (co, h) => dodaj(co, (nr) => {
+      for (let i = Math.max(0, nr - 2); i < nr; i++) if (wybrane[i] === undefined) void strony[i].el;
+      return { fz: true, h, f: [], ostatnie: poprzednie(nr), wybrany: (x) => { wybrane[nr] = x; } };
+    });
     if (a.filmy.length || !a.fotki.length) { let i = 0; rozloz(a.filmy.length, u).forEach((ile) => dodaj(a.filmy.slice(i, i += ile), zTytulem(ile))); }
-    else { od = a.fotki.length === 4 ? 2 : Math.min(3, a.fotki.length); dodaj(a.fotki.slice(0, od), zTytulem(od)); }
-    for (const { nr, co } of stronyZdjec(a, od)) dodaj(co, () => uklad_(nr));
+    else { od = a.fotki.length <= 4 ? a.fotki.length : a.fotki.length <= 30 ? 2 : 3; zdjeciami(a.fotki.slice(0, od), [0, 0, 1, u.poziomo ? .28 : u.tryb === 'stol' ? .2 : .22]); }
+    for (const co of porcje(a, u, od)) zdjeciami(co);
     return { rodzaj: 'album', album: a, strony };
   }
   // pusta kartka po prawej: naklejka i kółka, żeby nie wyglądała na niedokończoną
