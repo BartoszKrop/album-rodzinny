@@ -26,7 +26,7 @@ img { display: block; }
 .tytul, .podtytul, .podpis, .okrzyk, .wpis .opis, .okl-lata { font-family: var(--pismo); -webkit-text-stroke: .35px currentColor; } /* pisak odrobinę mocniejszy, czytelny z daleka */
 
 /* ---------- hasło: ta sama okładka, na niej biała karteczka ---------- */
-#brama { position: fixed; inset: 0; z-index: 40; overflow-y: auto; display: grid; place-items: center; padding: 20px max(20px, env(safe-area-inset-right, 0px)) 20px max(20px, env(safe-area-inset-left, 0px)); background: #6b5442 url(../grafika/stol.webp) center / cover; }
+#brama { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; overflow-y: auto; display: grid; place-items: center; padding: 20px max(20px, env(safe-area-inset-right, 0px)) 20px max(20px, env(safe-area-inset-left, 0px)); background: #6b5442 url(../grafika/stol.webp) center / cover; }
 /* proporcje takie same jak okładki z album.js (uklad), tylko mniejsze: dzięki temu jedna płynnie przechodzi w drugą */
 #wejscie { --sk: .88; --okl-w: calc(100vw - 3px); --okl-h: calc(100vh - 74px - max(0px, env(safe-area-inset-bottom, 0px) - 10px)); position: relative; width: calc(var(--okl-w) * var(--sk)); height: calc(var(--okl-h) * var(--sk)); display: grid; align-items: end; border-radius: 4px 12px 12px 4px; }
 @supports (height: 100dvh) { #wejscie { --okl-h: calc(100dvh - 74px - max(0px, env(safe-area-inset-bottom, 0px) - 10px)); } }
@@ -42,13 +42,13 @@ img { display: block; }
 #komunikat { min-height: 1.25em; margin-top: 6px; color: #a11d14; }
 /* karteczka potrzebuje miejsca pod napisem, więc na małych ekranach okładka trochę rośnie */
 #wejscie:not(.czeka) { min-width: min(400px, 100%); min-height: 530px; }
-#wejscie:not(.czeka) .obrazek { --w: min(74cqw, 50cqh); top: 17.500%; } /* miś wygląda znad karteczki */
+#wejscie:not(.czeka) .obrazek { --w: min(var(--cw) * 74, var(--ch) * 50); top: 17.500%; } /* miś wygląda znad karteczki */
 @media (max-height: 539px) { #wejscie:not(.czeka) { height: auto; min-height: 0; padding-top: 70px; } #wejscie:not(.czeka) .etykieta { top: 36px; font-size: 40px; } #wejscie:not(.czeka) .kartecz { margin-bottom: 14px; } #wejscie:not(.czeka) .obrazek { display: none; } }
 
 /* ---------- książka ---------- */
-#album { position: fixed; inset: 0; overflow: hidden; }
-#strefa { position: absolute; inset: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-#scena { position: absolute; inset: 0; perspective: 2600px; perspective-origin: 50% 42%; }
+#album { position: fixed; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; }
+#strefa { position: absolute; top: 0; right: 0; bottom: 0; left: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+#scena { position: absolute; top: 0; right: 0; bottom: 0; left: 0; perspective: 2600px; perspective-origin: 50% 42%; }
 .ksiega { position: absolute; left: 50%; top: calc((100% - var(--pas)) / 2); width: calc(var(--W) * 2); height: var(--H); margin-left: calc(var(--W) * -1); margin-top: calc(var(--H) / -2); transform-style: preserve-3d; will-change: transform; }
 /* brzeg okładki i plik kartek wystające spod strony */
 .deska { position: absolute; top: calc(var(--obY) * -1); bottom: calc(var(--obY) * -1); width: calc(50% + var(--ob)); background: linear-gradient(180deg, rgba(255,255,255,.4), rgba(255,255,255,0) 3px calc(100% - 3px), rgba(110,66,28,.35)), linear-gradient(rgba(206,150,98,.3) 0 0), #f0d6b9 url(../grafika/okladka-papier.webp) 0 0 / 460px; }
@@ -58,15 +58,15 @@ img { display: block; }
 .brzeg { position: absolute; top: 0; bottom: 0; width: 50%; background: #f4f3f0; --a: calc(var(--k) * var(--ob) * .17 * var(--s)); --b: calc(var(--k) * var(--obY) * .13);
   box-shadow: calc(var(--a) * .3) calc(var(--b) * .3) 0 #fbfaf7, calc(var(--a) * .4) calc(var(--b) * .4) 0 #aaa59c, calc(var(--a) * .63) calc(var(--b) * .63) 0 #fbfaf7, calc(var(--a) * .73) calc(var(--b) * .73) 0 #aaa59c, var(--a) var(--b) 0 #fbfaf7, calc(var(--a) * 1.08) calc(var(--b) * 1.12) 1px rgba(20,30,10,.6); }
 .brzeg.p { right: 0; --s: 1; --k: var(--kP, 3); } .brzeg.l { left: 0; --s: -1; --k: var(--kL, 1); }
-.ksiega:not(.otwarta) :is(.brzeg.l, .deska.l) { visibility: hidden; }
+.ksiega:not(.otwarta) .brzeg.l, .ksiega:not(.otwarta) .deska.l { visibility: hidden; }
 .slot { position: absolute; top: 0; width: 50%; height: 100%; }
 .slot.l { left: 0; } .slot.p { left: 50%; }
 .kartka { position: absolute; left: 50%; top: 0; width: 50%; height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; visibility: hidden; will-change: transform; }
 .kartka.widac { visibility: visible; }
-.lico, .odwrot { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.lico, .odwrot { position: absolute; top: 0; right: 0; bottom: 0; left: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .odwrot { transform: rotateY(180deg); }
-.wnetrze { position: absolute; inset: calc(var(--obY) * -1) 0 calc(var(--obY) * -1) calc(var(--ob) * -1); border-radius: 8px 0 0 8px; border: var(--obY) solid transparent; border-left-width: var(--ob); border-right: 0; background: linear-gradient(#f4f0e9 0 0) padding-box, linear-gradient(rgba(206,150,98,.3) 0 0) border-box, #f0d6b9 url(../grafika/okladka-papier.webp) 0 0 / 460px border-box; box-shadow: inset 0 0 0 1px rgba(140,90,45,.3); }
-.cien { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.wnetrze { position: absolute; top: calc(var(--obY) * -1); right: 0; bottom: calc(var(--obY) * -1); left: calc(var(--ob) * -1); border-radius: 8px 0 0 8px; border: var(--obY) solid transparent; border-left-width: var(--ob); border-right: 0; background: linear-gradient(#f4f0e9 0 0) padding-box, linear-gradient(rgba(206,150,98,.3) 0 0) border-box, #f0d6b9 url(../grafika/okladka-papier.webp) 0 0 / 460px border-box; box-shadow: inset 0 0 0 1px rgba(140,90,45,.3); }
+.cien { position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0; pointer-events: none; }
 .lico .cien, .slot.p .cien { background: linear-gradient(90deg, rgba(52,48,62,.7), rgba(52,48,62,.16) 40%, rgba(52,48,62,.34)); }
 .odwrot .cien, .slot.l .cien { background: linear-gradient(270deg, rgba(52,48,62,.7), rgba(52,48,62,.16) 40%, rgba(52,48,62,.34)); }
 /* zginana kartka z pasków */
@@ -74,18 +74,18 @@ img { display: block; }
 .gnij.perg { transform: translateZ(1px); }
 .gnij.widac { visibility: visible; }
 .pas { position: absolute; top: 0; height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; will-change: transform; }
-.przod, .tyl { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #f6f5f2; }
+.przod, .tyl { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #f6f5f2; }
 .tyl { transform: rotateY(180deg); }
 .przod .tu, .tyl .tu { position: absolute; top: 0; width: var(--W); height: 100%; }
-.mrok { position: absolute; inset: 0; background: #34303e; opacity: 0; will-change: opacity; }
+.mrok { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #34303e; opacity: 0; will-change: opacity; }
 .perg .mrok { display: none; }
 @media (hover: hover) { [data-tryb="stol"]:not([data-widok="okladka"]) .slot { cursor: grab; } .trzyma, .trzyma * { cursor: grabbing !important; } }
-.perg :is(.przod, .tyl) { background: #eeeff0 url(../grafika/pergamin.webp); }
+.perg .przod, .perg .tyl { background: #eeeff0 url(../grafika/pergamin.webp); }
 
 /* ---------- strona ---------- */
-.strona { position: absolute; inset: 0; overflow: hidden; background: #f9f8f5 url(../grafika/papier.webp); }
+.strona { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; background: #f9f8f5 url(../grafika/papier.webp); }
 /* wygięcie kartki przy grzbiecie */
-.strona::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(58,52,72,.42), rgba(58,52,72,.17) 2.5%, rgba(58,52,72,.07) 7%, transparent 15%, rgba(255,255,255,.13) 21%, transparent 34%, transparent 82%, rgba(58,52,72,.05)); }
+.strona::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; background: linear-gradient(90deg, rgba(58,52,72,.42), rgba(58,52,72,.17) 2.5%, rgba(58,52,72,.07) 7%, transparent 15%, rgba(255,255,255,.13) 21%, transparent 34%, transparent 82%, rgba(58,52,72,.05)); }
 .strona.lewa::after { transform: scaleX(-1); }
 .tytul { color: var(--turkus); line-height: 1.08; }
 .linia { display: block; white-space: nowrap; }
@@ -100,11 +100,11 @@ img { display: block; }
 .foto .odbitka { position: absolute; display: block; padding: 4px; background: #fff; transform: rotate(var(--o, 0deg)); box-shadow: 0 0 1px rgba(40,34,50,.55), 1px 1px 2px rgba(40,34,50,.34), 2px 4px 7px rgba(40,34,50,.2); transition: transform .25s cubic-bezier(.2,.8,.3,1); }
 .foto .mini { width: 100%; height: 100%; aspect-ratio: auto; }
 .foto .wycieta { padding: 0; background: none; box-shadow: none; }
-.wycieta > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke-linejoin: round; }
+.wycieta > svg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; overflow: visible; stroke-linejoin: round; }
 .wycieta > svg path { fill: #2b2436; stroke: #2b2436; stroke-width: 7; opacity: .1; transform: translate(2px, 4px); }
 .wycieta > svg path:nth-child(2) { stroke-width: 6; opacity: .3; transform: translate(.4px, .8px); }
 .wycieta > svg path:nth-child(3) { fill: #fff; stroke: #fff; stroke-width: 5; opacity: 1; transform: none; }
-.wykroj { position: absolute; inset: 0; }
+.wykroj { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 .foto .mini img { object-position: 50% 36%; } /* głowy są zwykle w górnej połowie kadru */
 .wycieta .odtworz { right: auto; bottom: auto; }
 .foto .podpis { position: absolute; display: block; color: #1f642a; line-height: 1.08; transform: rotate(var(--o, 0deg)); }
@@ -123,7 +123,7 @@ img { display: block; }
 .naklejka svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .winyl { display: block; width: 100%; height: 100%; }
 /* luźne kreski cienkopisem i zakreślacz dookoła wyciętych zdjęć */
-.kreski { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.600; }
+.kreski { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.600; }
 .kreski .zielona { stroke: #1f5a3c; }
 .kreski .czerwona { stroke: #c9364d; }
 .kreski .zakreslacz { stroke: #f6ee4a; stroke-width: 7; opacity: .85; }
@@ -132,16 +132,16 @@ img { display: block; }
 
 .mini { position: relative; display: block; overflow: hidden; aspect-ratio: 4 / 3; background: #cfccc7; }
 .mini img { width: 100%; height: 100%; object-fit: cover; }
-.mini::after { content: ''; position: absolute; inset: 0; background: linear-gradient(120deg, #e4e2de, #cfccc7); transition: opacity .5s ease-out; }
+.mini::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(120deg, #e4e2de, #cfccc7); transition: opacity .5s ease-out; }
 .mini.gotowa::after { opacity: 0; }
 
 /* koperta z odbitkami: odnośnik do Zdjęć Google */
 .bilet { position: absolute; z-index: 1; display: grid; align-items: end; justify-items: center; padding-bottom: 5px; text-decoration: none; color: #1f4f22; transform: rotate(3deg); }
-.bilet svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.bilet svg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; overflow: visible; }
 .bilet b { position: relative; font: 400 21px/1.1 var(--druk); background: #e9efc2; padding: 0 5px; border-radius: 3px; }
 
 /* ---------- spis treści ---------- */
-.spis { position: absolute; inset: 0; padding: 0 15px 0 28px; }
+.spis { position: absolute; top: 0; right: 0; bottom: 0; left: 0; padding: 0 15px 0 28px; }
 [data-tryb="stol"] .spis { padding: 0 5.5% 0 7.5%; }
 [data-tryb="stol"] .lewa .spis { padding: 0 7.5% 0 5.5%; }
 .spis .tytul { position: absolute; top: calc(var(--tyt) * .24); font-size: calc(var(--tyt) * .54); letter-spacing: .03em; transform: rotate(-1.5deg); }
@@ -151,20 +151,24 @@ img { display: block; }
 /* ---------- okładka: ten sam obraz i napis w tym samym miejscu co na ekranie hasła ---------- */
 /* kremowy papier z włóknami, z lewej zaokrąglony grzbiet i rowek zawiasu; wszystko w procentach, żeby pasowało w każdej wielkości */
 .okladka, #wejscie { background: linear-gradient(90deg, rgba(120,72,32,.42), rgba(150,96,50,.1) 1.4%, rgba(255,255,255,.55) 2.6%, rgba(255,255,255,.12) 4%, rgba(140,88,44,.2) 5%, rgba(110,64,28,.46) 5.7%, rgba(255,255,255,.6) 6.4%, rgba(255,255,255,0) 8.2%), linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,0) 40%, rgba(150,96,50,.12)), #f3dcc4 url(../grafika/okladka-papier.webp) 0 0 / 100% auto; }
-.okladka { position: absolute; inset: calc(var(--obY) * -1) calc(var(--ob) * -1) calc(var(--obY) * -1) 0; border-radius: 4px 8px 8px 4px; cursor: pointer; box-shadow: inset 1px 1px 1px rgba(255,255,255,.7), inset -1px -2px 2px rgba(120,72,32,.4); }
+.okladka { position: absolute; top: calc(var(--obY) * -1); right: calc(var(--ob) * -1); bottom: calc(var(--obY) * -1); left: 0; border-radius: 4px 8px 8px 4px; cursor: pointer; box-shadow: inset 1px 1px 1px rgba(255,255,255,.7), inset -1px -2px 2px rgba(120,72,32,.4); }
 #wejscie { box-shadow: inset 1px 1px 1px rgba(255,255,255,.7), inset -1px -2px 2px rgba(120,72,32,.4), 0 2px 3px rgba(20,12,4,.5), 10px 20px 36px rgba(20,12,4,.45); }
-.okl-w { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; container-type: size; }
-.okl-w::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(46% 24% at 80% 86%, rgba(255,255,255,.5), rgba(255,255,255,.18) 45%, rgba(255,255,255,0)), linear-gradient(118deg, rgba(255,255,255,0) 24%, rgba(255,255,255,.17) 37%, rgba(255,255,255,.05) 48%, rgba(255,255,255,0) 49%); } /* połysk folii */
+/* setna część szerokości i wysokości okładki: starsze przeglądarki liczą ją ze zmiennych */
+.okladka { --cw: calc((var(--W) + var(--ob)) / 100); --ch: calc((var(--H) + var(--obY) * 2) / 100); }
+#wejscie { --cw: calc(var(--okl-w) * var(--sk) / 100); --ch: calc(var(--okl-h) * var(--sk) / 100); }
+@supports (width: 1cqw) { .okl-w > * { --cw: 1cqw; --ch: 1cqh; } }
+.okl-w { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: inherit; overflow: hidden; container-type: size; }
+.okl-w::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; background: radial-gradient(46% 24% at 80% 86%, rgba(255,255,255,.5), rgba(255,255,255,.18) 45%, rgba(255,255,255,0)), linear-gradient(118deg, rgba(255,255,255,0) 24%, rgba(255,255,255,.17) 37%, rgba(255,255,255,.05) 48%, rgba(255,255,255,0) 49%); } /* połysk folii */
 /* obrazek ma stałe proporcje 25:27 i mieści się między napisem a latami */
-.obrazek { --w: min(82cqw, 63cqh); position: absolute; width: var(--w); aspect-ratio: 25 / 27; left: calc(53% - var(--w) / 2); top: calc(54.500% - var(--w) * .54); pointer-events: none; }
-.okl-w .etykieta { position: absolute; left: 6%; right: 0; top: 11%; transform: translateY(-50%); font-size: min(14cqw, 14cqh); line-height: 1.2; padding: .1em 0; }
-.okl-lata { position: absolute; left: 6%; right: 0; bottom: 3%; text-align: center; color: var(--fiolet); font-size: min(9cqw, 6cqh); line-height: 1.1; }
+.obrazek { --w: min(var(--cw) * 82, var(--ch) * 63); position: absolute; width: var(--w); height: auto; left: calc(53% - var(--w) / 2); top: calc(54.500% - var(--w) * .54); pointer-events: none; }
+.okl-w .etykieta { position: absolute; left: 6%; right: 0; top: 11%; transform: translateY(-50%); font-size: min(var(--cw) * 14, var(--ch) * 14); line-height: 1.2; padding: .1em 0; }
+.okl-lata { position: absolute; left: 6%; right: 0; bottom: 3%; text-align: center; color: var(--fiolet); font-size: min(var(--cw) * 9, var(--ch) * 6); line-height: 1.1; }
 
 /* ---------- nawigacja: papierowe zakładki wystające spod albumu ---------- */
 #pasek { position: absolute; left: 0; right: 0; top: var(--pasY); display: flex; align-items: flex-start; justify-content: center; gap: 10px; pointer-events: none; }
 #pasek button { pointer-events: auto; color: var(--atrament); }
 #pasek .w-srodku { font-size: 21px; min-height: 54px; padding: 0 22px; background: linear-gradient(180deg, rgba(40,34,20,.42), rgba(40,34,20,0) 9px), var(--k, #f6f3ea); border-radius: 0 0 9px 9px; box-shadow: 0 1px 2px rgba(0,0,0,.4), 1px 5px 9px rgba(0,0,0,.26); }
-#pasek :is(.z-spis, .z-szukaj) { --k: #dfe8a4; }
+#pasek .z-spis, #pasek .z-szukaj { --k: #dfe8a4; }
 #pasek .w-srodku[aria-disabled="true"] { --k: #cfc8b8; color: #5b5a52; }
 #pasek .w-srodku:not([aria-disabled="true"]):active { filter: brightness(.93); }
 @media (hover: hover) { #pasek .w-srodku:not([aria-disabled="true"]):hover { filter: brightness(1.05); } }
@@ -177,30 +181,30 @@ img { display: block; }
 [data-tryb="telefon"] .ksiega { left: 0; top: var(--obY); width: var(--W); margin: 0; transform-origin: 0 0; }
 [data-tryb="telefon"] .deska.p { left: 0; width: calc(100% + var(--ob)); }
 [data-tryb="telefon"] .brzeg.p { width: 100%; }
-[data-tryb="telefon"] :is(.slot.p, .kartka, .gnij) { left: 0; width: 100%; }
-[data-tryb="telefon"] :is(.slot.l, .deska.l, .brzeg.l) { display: none; }
+[data-tryb="telefon"] .slot.p, [data-tryb="telefon"] .kartka, [data-tryb="telefon"] .gnij { left: 0; width: 100%; }
+[data-tryb="telefon"] .slot.l, [data-tryb="telefon"] .deska.l, [data-tryb="telefon"] .brzeg.l { display: none; }
 [data-tryb="telefon"] #pasek { gap: 6px; padding: 0 8px; }
 [data-tryb="telefon"] #pasek .w-srodku { flex: 1 1 0; max-width: 150px; min-width: 0; flex-direction: column; gap: 3px; min-height: 64px; padding: 5px 0 0; font-size: 18px; line-height: 1; }
 [data-tryb="telefon"] #pasek .ik { order: -1; width: 26px; height: 26px; }
 
 /* ---------- telefon na boku: zakładki po obu stronach, środek wolny na wycięcie aparatu ---------- */
-[data-poziomo="tak"] #pasek { inset: 0; display: block; }
+[data-poziomo="tak"] #pasek { top: 0; right: 0; bottom: 0; left: 0; display: block; }
 [data-poziomo="tak"] #pasek .w-srodku { position: absolute; width: 58px; height: 92px; min-width: 0; padding: 0; flex-direction: column; gap: 5px; font-size: 17px; line-height: 1; white-space: normal; text-align: center; }
 [data-poziomo="tak"] #pasek .ik { order: -1; width: 26px; height: 26px; }
-[data-poziomo="tak"] #pasek :is(.z-spis, .z-poprzednia) { right: calc(100% - var(--bok) + var(--ob)); border-radius: 9px 0 0 9px; background: linear-gradient(270deg, rgba(40,34,20,.42), rgba(40,34,20,0) 9px), var(--k, #f6f3ea); }
-[data-poziomo="tak"] #pasek :is(.z-szukaj, .z-nastepna) { left: calc(100% - var(--bok) + var(--ob)); border-radius: 0 9px 9px 0; background: linear-gradient(90deg, rgba(40,34,20,.42), rgba(40,34,20,0) 9px), var(--k, #f6f3ea); }
-[data-poziomo="tak"] #pasek :is(.z-spis, .z-szukaj) { top: 30px; }
-[data-poziomo="tak"] #pasek :is(.z-poprzednia, .z-nastepna) { bottom: 30px; }
+[data-poziomo="tak"] #pasek .z-spis, [data-poziomo="tak"] #pasek .z-poprzednia { right: calc(100% - var(--bok) + var(--ob)); border-radius: 9px 0 0 9px; background: linear-gradient(270deg, rgba(40,34,20,.42), rgba(40,34,20,0) 9px), var(--k, #f6f3ea); }
+[data-poziomo="tak"] #pasek .z-szukaj, [data-poziomo="tak"] #pasek .z-nastepna { left: calc(100% - var(--bok) + var(--ob)); border-radius: 0 9px 9px 0; background: linear-gradient(90deg, rgba(40,34,20,.42), rgba(40,34,20,0) 9px), var(--k, #f6f3ea); }
+[data-poziomo="tak"] #pasek .z-spis, [data-poziomo="tak"] #pasek .z-szukaj { top: 30px; }
+[data-poziomo="tak"] #pasek .z-poprzednia, [data-poziomo="tak"] #pasek .z-nastepna { bottom: 30px; }
 [data-poziomo="tak"] #pasek .glowny { position: absolute; top: 50%; right: calc((50% - var(--W) / 2) / 2); transform: translate(50%, -50%); padding: 0 16px; font-size: 22px; }
 
 /* ---------- okna ---------- */
 .odswiezanie .karta-szukaj { width: min(380px, calc(100vw - 40px)); padding: 28px 24px; text-align: center; font-size: 24px; line-height: 1.2; overflow: hidden; }
 .odswiezanie .karta-szukaj .guzik { margin-top: 18px; }
 .odczyt { position: absolute; left: 0; top: 0; width: 200px; height: 200px; opacity: .01; pointer-events: none; z-index: -1; }
-.okno { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; }
-.okno .tlo { position: absolute; inset: 0; background: rgba(26,28,24,.76); }
-.szukaj { align-items: start; padding-top: clamp(8px, 7vh, 72px); }
-.karta-szukaj { position: relative; width: min(600px, calc(100vw - 24px)); max-height: min(720px, calc(100dvh - 24px)); display: flex; flex-direction: column; padding: 20px 22px; background: var(--papier) url(../grafika/papier.webp); box-shadow: 0 20px 50px rgba(0,0,0,.5); border-radius: 4px; }
+.okno { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; display: grid; place-items: center; }
+.okno .tlo { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(26,28,24,.76); }
+.szukaj { align-items: start; padding-top: max(8px, min(7vh, 72px)); }
+.karta-szukaj { position: relative; width: min(600px, calc(100vw - 24px)); max-height: min(720px, calc(100vh - 24px)); max-height: min(720px, calc(100dvh - 24px)); display: flex; flex-direction: column; padding: 20px 22px; background: var(--papier) url(../grafika/papier.webp); box-shadow: 0 20px 50px rgba(0,0,0,.5); border-radius: 4px; }
 .szukaj-gora { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .szukaj-gora h2 { font: 400 38px/1.1 var(--pismo); color: var(--turkus); -webkit-text-stroke: .4px currentColor; }
 .karta-szukaj .guzik { background: var(--butelka); color: #fff; border-radius: 4px; font-size: 21px; }
@@ -211,7 +215,7 @@ img { display: block; }
 .szukaj-stan { margin: 10px 0 6px; font: 400 18px/1.35 var(--druk); color: var(--atrament); min-height: 22px; }
 .wyniki { overflow-y: auto; overscroll-behavior: contain; min-height: 0; margin: 0 -8px; padding: 4px 8px; }
 .wyniki button { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 5px 8px 5px 4px; text-align: left; font: 400 27px/1.08 var(--pismo); color: var(--zielen); -webkit-text-stroke: .35px currentColor; border-bottom: 1px solid rgba(40,108,34,.22); }
-.wyniki .mini { width: 84px; border: 2px solid #fff; box-shadow: 0 0 1px rgba(40,34,50,.6), 1px 2px 4px rgba(40,34,50,.3); }
+.wyniki .mini { width: 84px; height: 63px; border: 2px solid #fff; box-shadow: 0 0 1px rgba(40,34,50,.6), 1px 2px 4px rgba(40,34,50,.3); }
 .wyniki button:hover { background: rgba(40,108,34,.08); }
 .w-czas { font: 400 18px/1 var(--druk); color: var(--turkus); -webkit-text-stroke: 0; }
 
@@ -235,7 +239,7 @@ img { display: block; }
 /* film: tam, gdzie można, na całym ekranie; na iPhonie zwykły odtwarzacz YouTube */
 .odtwarzacz { display: flex; flex-direction: column; background: #000; width: 100%; height: 100%; }
 .od-ekran { position: relative; flex: 1; min-height: 0; }
-.od-ekran iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.od-ekran iframe { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; border: 0; }
 .od-zamknij { background: var(--butelka); color: #fff; font-size: 22px; min-height: 64px; flex: none; }
 .od-dol { padding: 18px 16px; text-align: center; color: #fff; }
 .od-dol p { font: 400 30px/1.15 var(--pismo); margin: 0 0 8px; }

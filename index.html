@@ -13,7 +13,7 @@
 <link rel="preload" href="czcionki/oooh-baby-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="grafika/mis.webp" as="image" type="image/webp">
 <link rel="preload" href="grafika/okladka-papier.webp" as="image" type="image/webp">
-<link rel="stylesheet" href="css/album.css?v=14">
+<link rel="stylesheet" href="css/album.css?v=15">
 </head>
 <body tabindex="-1">
 <h1 class="ukryte">Album rodzinny</h1>
@@ -23,7 +23,7 @@
 </div>
 <main id="brama">
   <form id="wejscie" class="czeka">
-    <div class="okl-w" aria-hidden="true"><img class="obrazek" src="grafika/mis.webp" alt="" draggable="false" decoding="sync"><p class="etykieta">Album rodzinny</p></div>
+    <div class="okl-w" aria-hidden="true"><img class="obrazek" src="grafika/mis.webp" alt="" onerror="this.onerror=null;this.src='grafika/mis.png'" draggable="false" decoding="sync"><p class="etykieta">Album rodzinny</p></div>
     <div class="kartecz">
     <label for="haslo">Hasło</label>
     <input id="haslo" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
@@ -34,6 +34,6 @@
   </form>
 </main>
 <div id="glos" class="ukryte" aria-live="polite"></div>
-<script src="js/brama.js?v=14"></script>
+<script src="js/brama.js?v=15"></script>
 </body>
 </html>

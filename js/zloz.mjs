@@ -4,7 +4,7 @@ export function czytajDate(t) {
   const m = t.match(/^\s*(?:(0?[1-9]|1[0-2])[\s.\-–\/_]+|(0[1-9]|1[0-2]))?((?:19|20)\d{2})(?!\d)[\s.\-–:,_]*(.*?)\s*$/s);
   return m ? { miesiac: Number(m[1] || m[2] || 0), rok: m[3], reszta: m[4] } : null;
 }
-const rokZ = (t) => (t.match(/(?<!\d)(?:19|20)\d{2}(?!\d)/) || [''])[0];
+const rokZ = (t) => (t.match(/(?:^|\D)((?:19|20)\d{2})(?!\d)/) || ['', ''])[1];
 // Od najstarszych: rok, potem miesiąc. W danym roku albumy bez miesiąca są po tych z miesiącem, a bez roku na samym końcu.
 export const porownaj = (a, b) => (a.rok || '9999').slice(0, 4).localeCompare((b.rok || '9999').slice(0, 4)) || (a.miesiac || 13) - (b.miesiac || 13) || a.nazwa.localeCompare(b.nazwa, 'pl', { numeric: true });
 
