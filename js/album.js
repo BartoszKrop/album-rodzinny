@@ -1,4 +1,4 @@
-/* Wygląd „papierowy album”: białe kartki, wklejone odbitki, podpisy cienkopisem, zielona okładka.
+/* Wygląd „papierowy album”: białe kartki, wklejone odbitki, podpisy cienkopisem, kremowa okładka z misiem.
    Kompozycję strony liczymy w pikselach: szablon daje pola, a resztę (kółka, naklejki, kopertę)
    dokładamy tam, gdzie zostało wolne miejsce. Losowość pochodzi z ziarna, więc strona zawsze wygląda tak samo. */
 (() => {
@@ -272,7 +272,7 @@
   }
 
   // ---------- scena ----------
-  const okladka = () => wezel(`<div class="okladka" data-akcja="otworz"><div class="okl-w"><div class="etykieta">Album rodzinny</div>${zakres ? `<p class="okl-lata">${zakres}</p>` : ''}</div></div>`);
+  const okladka = () => wezel(`<div class="okladka" data-akcja="otworz"><div class="okl-w"><img class="obrazek" src="grafika/mis.webp" alt="" draggable="false" decoding="sync"><div class="etykieta">Album rodzinny</div>${zakres ? `<p class="okl-lata">${zakres}</p>` : ''}</div></div>`);
   const S = {};
   let tryb;
   function podzial(u) {

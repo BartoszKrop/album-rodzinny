@@ -1,9 +1,9 @@
-/* Papierowy album: białe kartki, odbitki, podpisy cienkopisem, zielona błyszcząca okładka. */
+/* Papierowy album: białe kartki, odbitki, podpisy cienkopisem, kremowa błyszcząca okładka z misiem. */
 @font-face { font-family: 'Oooh Baby'; font-display: swap; src: url(../czcionki/oooh-baby-latin-ext-400-normal.woff2) format('woff2'); unicode-range: U+0100-02FF; }
 @font-face { font-family: 'Oooh Baby'; font-display: swap; src: url(../czcionki/oooh-baby-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }
 @font-face { font-family: Mynerve; font-display: swap; src: url(../czcionki/mynerve-latin-ext-400-normal.woff2) format('woff2'); unicode-range: U+0100-02FF; }
 @font-face { font-family: Mynerve; font-display: swap; src: url(../czcionki/mynerve-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }
-:root { --atrament: #263a33; --turkus: #0a657b; --zielen: #286c22; --czerwien: #cf3f58; --butelka: #226329; --papier: #fcfbf8;
+:root { --atrament: #263a33; --turkus: #0a657b; --zielen: #286c22; --czerwien: #cf3f58; --butelka: #226329; --papier: #fcfbf8; --fiolet: #44307c;
   --pismo: 'Oooh Baby', 'Segoe Print', 'Bradley Hand', cursive; --druk: Mynerve, 'Segoe Print', 'Trebuchet MS', sans-serif; }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -22,21 +22,28 @@ img { display: block; }
 [aria-disabled="true"] { cursor: default; }
 .guzik { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; min-width: 52px; padding: 0 20px; white-space: nowrap; }
 
-.etykieta { font-family: var(--pismo); color: #fff; -webkit-text-stroke: .5px currentColor; text-align: center; white-space: nowrap; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.etykieta { font-family: var(--pismo); color: var(--fiolet); -webkit-text-stroke: .5px currentColor; text-align: center; white-space: nowrap; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .tytul, .podtytul, .podpis, .okrzyk, .wpis .opis, .okl-lata { font-family: var(--pismo); -webkit-text-stroke: .35px currentColor; } /* pisak odrobinę mocniejszy, czytelny z daleka */
 
 /* ---------- hasło: ta sama okładka, na niej biała karteczka ---------- */
 #brama { position: fixed; inset: 0; z-index: 40; overflow-y: auto; display: grid; place-items: center; padding: 20px max(20px, env(safe-area-inset-right, 0px)) 20px max(20px, env(safe-area-inset-left, 0px)); background: #6b5442 url(../grafika/stol.webp) center / cover; }
-#wejscie { width: min(400px, 100%); height: clamp(530px, 84vh, 640px); display: grid; grid-template-rows: 15% 23% 1fr; background: #3f8a35 url(../grafika/okladka.svg) center / 100% 100%; border-radius: 4px 12px 12px 4px; box-shadow: inset 14px 0 12px -10px rgba(4,30,8,.55), 0 2px 3px rgba(20,12,4,.5), 10px 20px 36px rgba(20,12,4,.45); }
-#wejscie .etykieta { grid-row: 2; align-self: center; font-size: min(54px, 13vw); line-height: 1.2; padding: 6px 0; }
-.kartecz { grid-row: 3; align-self: center; margin: 0 22px 12px 26px; padding: 14px 18px 8px; display: grid; background: var(--papier) url(../grafika/papier.webp); box-shadow: 0 1px 2px rgba(10,30,10,.5), 2px 6px 12px rgba(10,30,10,.3); transform: rotate(-.6deg); }
+/* proporcje takie same jak okładki z album.js (uklad), tylko mniejsze: dzięki temu jedna płynnie przechodzi w drugą */
+#wejscie { --sk: .88; --okl-w: calc(100vw - 3px); --okl-h: calc(100vh - 74px - max(0px, env(safe-area-inset-bottom, 0px) - 10px)); position: relative; width: calc(var(--okl-w) * var(--sk)); height: calc(var(--okl-h) * var(--sk)); display: grid; align-items: end; border-radius: 4px 12px 12px 4px; }
+@supports (height: 100dvh) { #wejscie { --okl-h: calc(100dvh - 74px - max(0px, env(safe-area-inset-bottom, 0px) - 10px)); } }
+@media (min-width: 600px) and (orientation: portrait) { #wejscie { --sk: .54; } }
+@media (orientation: landscape) { #wejscie { --sk: .58; --str: min(50vw - 32px, 120vh - 151px); --okl-w: calc(var(--str) + 15px); --okl-h: calc(min(100vh - 126px, var(--str) * 1.25) + 20px); } }
+@media (orientation: landscape) and (max-height: 539px) { #wejscie { --sk: .84; --str: min(50vw - 68px, 120vh - 19px); --okl-w: calc(var(--str) + 9px); --okl-h: calc(100vh - 4px); } }
+.kartecz { position: relative; margin: 0 20px 22px 32px; padding: 14px 18px 8px; display: grid; background: var(--papier) url(../grafika/papier.webp); box-shadow: 0 1px 2px rgba(70,40,15,.5), 2px 6px 14px rgba(70,40,15,.4); transform: rotate(-.6deg); }
 .czeka .kartecz { visibility: hidden; } /* najpierw sprawdzamy, czy hasło jest w ogóle potrzebne */
 #haslo { height: 52px; margin-top: 4px; padding: 0 14px; font: 400 21px/1 var(--druk); background: #fff; border: 2px solid var(--turkus); border-radius: 3px; width: 100%; }
 .pamietaj { display: flex; align-items: center; gap: 12px; min-height: 52px; line-height: 1.1; cursor: pointer; }
 .pamietaj input { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--butelka); }
 #wejscie .guzik { background: var(--butelka); color: #fff; font-size: 23px; border-radius: 4px; min-height: 54px; }
 #komunikat { min-height: 1.25em; margin-top: 6px; color: #a11d14; }
-@media (max-height: 560px) { #wejscie { height: auto; grid-template-rows: auto auto; } #wejscie .etykieta { grid-row: 1; font-size: 36px; padding: 8px 0; } .kartecz { grid-row: 2; } }
+/* karteczka potrzebuje miejsca pod napisem, więc na małych ekranach okładka trochę rośnie */
+#wejscie:not(.czeka) { min-width: min(400px, 100%); min-height: 530px; }
+#wejscie:not(.czeka) .obrazek { --w: min(74cqw, 50cqh); top: 17.500%; } /* miś wygląda znad karteczki */
+@media (max-height: 539px) { #wejscie:not(.czeka) { height: auto; min-height: 0; padding-top: 70px; } #wejscie:not(.czeka) .etykieta { top: 36px; font-size: 40px; } #wejscie:not(.czeka) .kartecz { margin-bottom: 14px; } #wejscie:not(.czeka) .obrazek { display: none; } }
 
 /* ---------- książka ---------- */
 #album { position: fixed; inset: 0; overflow: hidden; }
@@ -44,10 +51,10 @@ img { display: block; }
 #scena { position: absolute; inset: 0; perspective: 2600px; perspective-origin: 50% 42%; }
 .ksiega { position: absolute; left: 50%; top: calc((100% - var(--pas)) / 2); width: calc(var(--W) * 2); height: var(--H); margin-left: calc(var(--W) * -1); margin-top: calc(var(--H) / -2); transform-style: preserve-3d; will-change: transform; }
 /* brzeg okładki i plik kartek wystające spod strony */
-.deska { position: absolute; top: calc(var(--obY) * -1); bottom: calc(var(--obY) * -1); width: calc(50% + var(--ob)); background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 3px calc(100% - 3px), rgba(0,30,5,.35)), linear-gradient(180deg, #2f7f33 0 15%, #256e2c 0 38%, #c9da31 0 59%, #7dbb3d 0 73%, #d3dd2f 0 82%, #2f7f33 0); }
-.deska.l { left: calc(var(--ob) * -1); border-radius: 8px 0 0 8px; box-shadow: inset 1px 0 1px rgba(255,255,255,.4); }
-.deska.p { left: 50%; border-radius: 0 8px 8px 0; box-shadow: inset -1px 0 1px rgba(0,30,5,.45), 0 3px 4px rgba(20,12,4,.45), 0 12px 24px rgba(20,12,4,.5); }
-.ksiega.otwarta .deska.l { box-shadow: inset 1px 0 1px rgba(255,255,255,.4), 0 3px 4px rgba(20,12,4,.45), 0 12px 24px rgba(20,12,4,.5); }
+.deska { position: absolute; top: calc(var(--obY) * -1); bottom: calc(var(--obY) * -1); width: calc(50% + var(--ob)); background: linear-gradient(180deg, rgba(255,255,255,.4), rgba(255,255,255,0) 3px calc(100% - 3px), rgba(110,66,28,.35)), linear-gradient(rgba(206,150,98,.3) 0 0), #f0d6b9 url(../grafika/okladka-papier.webp) 0 0 / 460px; }
+.deska.l { left: calc(var(--ob) * -1); border-radius: 8px 0 0 8px; box-shadow: inset 1px 0 1px rgba(255,255,255,.5), inset 0 0 0 1px rgba(140,90,45,.35); }
+.deska.p { left: 50%; border-radius: 0 8px 8px 0; box-shadow: inset -1px 0 1px rgba(110,66,28,.45), inset 0 0 0 1px rgba(140,90,45,.35), 0 3px 4px rgba(20,12,4,.45), 0 12px 24px rgba(20,12,4,.5); }
+.ksiega.otwarta .deska.l { box-shadow: inset 1px 0 1px rgba(255,255,255,.5), inset 0 0 0 1px rgba(140,90,45,.35), 0 3px 4px rgba(20,12,4,.45), 0 12px 24px rgba(20,12,4,.5); }
 .brzeg { position: absolute; top: 0; bottom: 0; width: 50%; background: #f4f3f0; --a: calc(var(--k) * var(--ob) * .17 * var(--s)); --b: calc(var(--k) * var(--obY) * .13);
   box-shadow: calc(var(--a) * .3) calc(var(--b) * .3) 0 #fbfaf7, calc(var(--a) * .4) calc(var(--b) * .4) 0 #aaa59c, calc(var(--a) * .63) calc(var(--b) * .63) 0 #fbfaf7, calc(var(--a) * .73) calc(var(--b) * .73) 0 #aaa59c, var(--a) var(--b) 0 #fbfaf7, calc(var(--a) * 1.08) calc(var(--b) * 1.12) 1px rgba(20,30,10,.6); }
 .brzeg.p { right: 0; --s: 1; --k: var(--kP, 3); } .brzeg.l { left: 0; --s: -1; --k: var(--kL, 1); }
@@ -58,7 +65,7 @@ img { display: block; }
 .kartka.widac { visibility: visible; }
 .lico, .odwrot { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .odwrot { transform: rotateY(180deg); }
-.wnetrze { position: absolute; inset: calc(var(--obY) * -1) 0 calc(var(--obY) * -1) calc(var(--ob) * -1); border-radius: 8px 0 0 8px; background: #f1f0ec; border: var(--obY) solid #3b8636; border-left-width: var(--ob); border-right: 0; }
+.wnetrze { position: absolute; inset: calc(var(--obY) * -1) 0 calc(var(--obY) * -1) calc(var(--ob) * -1); border-radius: 8px 0 0 8px; border: var(--obY) solid transparent; border-left-width: var(--ob); border-right: 0; background: linear-gradient(#f4f0e9 0 0) padding-box, linear-gradient(rgba(206,150,98,.3) 0 0) border-box, #f0d6b9 url(../grafika/okladka-papier.webp) 0 0 / 460px border-box; box-shadow: inset 0 0 0 1px rgba(140,90,45,.3); }
 .cien { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .lico .cien, .slot.p .cien { background: linear-gradient(90deg, rgba(52,48,62,.7), rgba(52,48,62,.16) 40%, rgba(52,48,62,.34)); }
 .odwrot .cien, .slot.l .cien { background: linear-gradient(270deg, rgba(52,48,62,.7), rgba(52,48,62,.16) 40%, rgba(52,48,62,.34)); }
@@ -124,10 +131,16 @@ img { display: block; }
 .spis li { height: var(--wys); }
 
 /* ---------- okładka: ten sam obraz i napis w tym samym miejscu co na ekranie hasła ---------- */
-.okladka { position: absolute; inset: calc(var(--obY) * -1) calc(var(--ob) * -1) calc(var(--obY) * -1) 0; border-radius: 4px 8px 8px 4px; cursor: pointer; background: #3f8a35 url(../grafika/okladka.svg) center / 100% 100%; box-shadow: inset 14px 0 12px -10px rgba(4,30,8,.55), inset 1px 1px 1px rgba(255,255,255,.5), inset -1px -2px 2px rgba(0,40,8,.35); }
-.okl-w { position: absolute; inset: 0; container-type: size; }
-.okladka .etykieta { position: absolute; left: 0; right: 0; top: 26.500%; transform: translateY(-50%); font-size: min(14.500cqw, 14cqh); line-height: 1.2; padding: .1em 0; }
-.okl-lata { position: absolute; left: 0; width: 72%; bottom: 3%; text-align: center; color: #fff; font-size: min(9cqw, 6cqh); line-height: 1.1; }
+/* kremowy papier z włóknami, z lewej zaokrąglony grzbiet i rowek zawiasu; wszystko w procentach, żeby pasowało w każdej wielkości */
+.okladka, #wejscie { background: linear-gradient(90deg, rgba(120,72,32,.42), rgba(150,96,50,.1) 1.4%, rgba(255,255,255,.55) 2.6%, rgba(255,255,255,.12) 4%, rgba(140,88,44,.2) 5%, rgba(110,64,28,.46) 5.7%, rgba(255,255,255,.6) 6.4%, rgba(255,255,255,0) 8.2%), linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,0) 40%, rgba(150,96,50,.12)), #f3dcc4 url(../grafika/okladka-papier.webp) 0 0 / 100% auto; }
+.okladka { position: absolute; inset: calc(var(--obY) * -1) calc(var(--ob) * -1) calc(var(--obY) * -1) 0; border-radius: 4px 8px 8px 4px; cursor: pointer; box-shadow: inset 1px 1px 1px rgba(255,255,255,.7), inset -1px -2px 2px rgba(120,72,32,.4); }
+#wejscie { box-shadow: inset 1px 1px 1px rgba(255,255,255,.7), inset -1px -2px 2px rgba(120,72,32,.4), 0 2px 3px rgba(20,12,4,.5), 10px 20px 36px rgba(20,12,4,.45); }
+.okl-w { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; container-type: size; }
+.okl-w::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(46% 24% at 80% 86%, rgba(255,255,255,.5), rgba(255,255,255,.18) 45%, rgba(255,255,255,0)), linear-gradient(118deg, rgba(255,255,255,0) 24%, rgba(255,255,255,.17) 37%, rgba(255,255,255,.05) 48%, rgba(255,255,255,0) 49%); } /* połysk folii */
+/* obrazek ma stałe proporcje 25:27 i mieści się między napisem a latami */
+.obrazek { --w: min(82cqw, 63cqh); position: absolute; width: var(--w); aspect-ratio: 25 / 27; left: calc(53% - var(--w) / 2); top: calc(54.500% - var(--w) * .54); pointer-events: none; }
+.okl-w .etykieta { position: absolute; left: 6%; right: 0; top: 11%; transform: translateY(-50%); font-size: min(14cqw, 14cqh); line-height: 1.2; padding: .1em 0; }
+.okl-lata { position: absolute; left: 6%; right: 0; bottom: 3%; text-align: center; color: var(--fiolet); font-size: min(9cqw, 6cqh); line-height: 1.1; }
 
 /* ---------- nawigacja: papierowe zakładki wystające spod albumu ---------- */
 #pasek { position: absolute; left: 0; right: 0; top: var(--pasY); display: flex; align-items: flex-start; justify-content: center; gap: 10px; pointer-events: none; }
