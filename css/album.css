@@ -91,6 +91,7 @@ img { display: block; }
 .linia { display: block; white-space: nowrap; }
 .t-album { position: absolute; transform: rotate(var(--o)); transform-origin: 0 0; }
 .t-album .tytul { letter-spacing: .05em; }
+.podtytul { padding-top: 2px; }
 .podtytul .rok { display: block; color: var(--turkus); line-height: 1.15; letter-spacing: .04em; }
 .podtytul.obok { display: flex; align-items: baseline; white-space: nowrap; }
 .podtytul .ile { display: block; color: var(--zielen); line-height: 1.25; white-space: nowrap; }
@@ -98,7 +99,18 @@ img { display: block; }
 .foto { position: absolute; display: block; text-align: left; }
 .foto .odbitka { position: absolute; display: block; padding: 4px; background: #fff; transform: rotate(var(--o, 0deg)); box-shadow: 0 0 1px rgba(40,34,50,.55), 1px 1px 2px rgba(40,34,50,.34), 2px 4px 7px rgba(40,34,50,.2); transition: transform .25s cubic-bezier(.2,.8,.3,1); }
 .foto .mini { width: 100%; height: 100%; aspect-ratio: auto; }
-.foto .podpis { position: absolute; display: block; color: var(--zielen); line-height: 1.08; transform: rotate(var(--o, 0deg)); }
+.foto .wycieta { padding: 0; background: none; box-shadow: none; }
+.wycieta > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke-linejoin: round; }
+.wycieta > svg path { fill: #2b2436; stroke: #2b2436; stroke-width: 7; opacity: .1; transform: translate(2px, 4px); }
+.wycieta > svg path:nth-child(2) { stroke-width: 6; opacity: .3; transform: translate(.4px, .8px); }
+.wycieta > svg path:nth-child(3) { fill: #fff; stroke: #fff; stroke-width: 5; opacity: 1; transform: none; }
+.wykroj { position: absolute; inset: 0; }
+.foto .mini img { object-position: 50% 36%; } /* głowy są zwykle w górnej połowie kadru */
+.wycieta .odtworz { right: auto; bottom: auto; }
+.foto .podpis { position: absolute; display: block; color: #1f642a; line-height: 1.08; transform: rotate(var(--o, 0deg)); }
+.foto .duzymi { letter-spacing: .05em; -webkit-text-stroke-width: .55px; }
+.luk { overflow: visible; }
+.luk text { fill: currentColor; stroke: currentColor; stroke-width: .55px; font-family: var(--pismo); -webkit-text-stroke: 0; }
 .odtworz { position: absolute; right: 11px; bottom: 11px; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.93); color: var(--butelka); box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 .odtworz .ik { width: 23px; height: 23px; transform: translateX(1.500px); }
 @media (hover: hover) { .foto:hover .odbitka { transform: rotate(var(--o, 0deg)) translateY(-4px) scale(1.015); } }
@@ -109,6 +121,12 @@ img { display: block; }
 .kolka, .naklejka { position: absolute; display: block; pointer-events: none; transform: rotate(var(--o, 0deg)); }
 .kolka svg { display: block; overflow: visible; fill: none; stroke: var(--czerwien); stroke-width: 1.500; stroke-linecap: round; opacity: .85; }
 .naklejka svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.winyl { display: block; width: 100%; height: 100%; }
+/* luźne kreski cienkopisem i zakreślacz dookoła wyciętych zdjęć */
+.kreski { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.600; }
+.kreski .zielona { stroke: #1f5a3c; }
+.kreski .czerwona { stroke: #c9364d; }
+.kreski .zakreslacz { stroke: #f6ee4a; stroke-width: 7; opacity: .85; }
 .okrzyk { position: absolute; color: var(--zielen); line-height: 1.35; white-space: nowrap; pointer-events: none; }
 .okrzyk span { display: block; transform: rotate(-14deg); transform-origin: 50% 50%; }
 

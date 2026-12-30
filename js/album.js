@@ -60,6 +60,46 @@
     }
     return `<svg width="${w}" height="${px(n * krok)}" viewBox="0 0 ${w} ${px(n * krok)}"><path d="${d}"/></svg>`;
   }
+  /* ---------- zdjęcia wycięte nożyczkami ----------
+     Kształt to pierścień punktów w pikselach. Wykrój zdjęcia robi clip-path: path(), a biały margines i cień to ta sama
+     ścieżka w zwykłym SVG pod spodem: bez filtrów i bez identyfikatorów, bo kartka przy przewracaniu jest powielana. */
+  const PUNKTY = 36, TAU = Math.PI * 2, f1 = (v) => +v.toFixed(1);
+  // krągłość rogów (2 to elipsa, im więcej, tym bardziej kanciasto) kolejno: prawy dolny, lewy dolny, lewy górny, prawy górny
+  const KSZTALTY = [
+    (r) => ({ n: Array(4).fill(r(2.15, 2.45)) }), // owal
+    (r) => ({ n: Array(4).fill(r(2.3, 2.6)), jajo: r(.17, .26) * (r() < .5 ? -1 : 1) }),
+    (r) => ({ n: [0, 0, 0, 0].map(() => r(2.5, 5)) }), // otoczak
+    (r) => ({ n: [r(6, 9), r(6, 9), r(2.6, 3.2), r(2.6, 3.2)] }), // bochenek: prosty dół, okrągła góra
+    (r) => ({ n: [0, 0, 0, 0].map(() => r(2.8, 3.8)), fala: r(.07, .1), faza: r(0, TAU) })
+  ];
+  function wytnij(r, w, h, rodzaj) {
+    const { n, jajo = 0, fala = 0, faza = 0 } = KSZTALTY[rodzaj](r), pkt = [];
+    for (let i = 0; i < PUNKTY; i++) {
+      const k = i / PUNKTY * TAU, c = Math.cos(k), s = Math.sin(k), m = (k / TAU * 4 + 3.5) % 4, a = Math.floor(m), u = m - a, g = u * u * (3 - 2 * u), e = n[a] * (1 - g) + n[(a + 1) % 4] * g;
+      // fala głównie na dole i po bokach, żeby u góry nie obcinać głów
+      const f = (Math.abs(c) ** e + Math.abs(s) ** e) ** (-1 / e) * (1 + fala * (s < 0 ? .4 : 1) * Math.cos(4 * k + faza) + r(-.005, .005));
+      pkt.push([c * f, s * f * (1 + jajo * c)]);
+    }
+    const [x0, x1, y0, y1] = [0, 0, 1, 1].map((o, i) => Math[i % 2 ? 'max' : 'min'](...pkt.map((p) => p[o])));
+    return pkt.map(([x, y]) => [(x - x0) / (x1 - x0) * w, (y - y0) / (y1 - y0) * h]);
+  }
+  const srod = (a, b) => `${f1((a[0] + b[0]) / 2)} ${f1((a[1] + b[1]) / 2)}`;
+  const zamknieta = (p) => `M${srod(p[p.length - 1], p[0])}${p.map((a, i) => `Q${f1(a[0])} ${f1(a[1])} ${srod(a, p[(i + 1) % p.length])}`).join('')}Z`;
+  const otwarta = (p) => `M${f1(p[0][0])} ${f1(p[0][1])}${p.slice(1, -1).map((a, i) => `Q${f1(a[0])} ${f1(a[1])} ${i === p.length - 3 ? `${f1(p[i + 2][0])} ${f1(p[i + 2][1])}` : srod(a, p[i + 2])}`).join('')}`;
+  // punkty odsunięte od kształtu na zewnątrz
+  const odsun_ = (p, ile) => p.map((a, i) => { const b = p[(i + p.length - 1) % p.length], c = p[(i + 1) % p.length], x = c[1] - b[1], y = b[0] - c[0], l = Math.hypot(x, y) || 1, o = ile(i); return [a[0] + x / l * o, a[1] + y / l * o]; });
+  /* Luźna kreska dookoła: faluje, omija wszystko, co leży na stronie, i nigdy się nie domyka.
+     moze(x, y) mówi, czy w tym miejscu jest pusty papier. Zwraca kawałki kreski. */
+  function dookola(r, ksztalt, odstep, fala, przerwy, moze) {
+    const N = ksztalt.length, [a, b, k] = [r(0, TAU), r(0, TAU), r() < .5 ? 3 : 4], ok = Array(N).fill(true);
+    const p = odsun_(ksztalt, (i) => odstep + fala * (1 + Math.sin(i / N * TAU * (k - 1) + a) + .55 * Math.sin(i / N * TAU * (k + 3) + b)));
+    let g = r(0, N); for (let i = 0; i < przerwy; i++, g += N / przerwy + r(-2, 2)) for (let j = 0, ile = r(2, 5); j < ile; j++) ok[Math.floor(g + j) % N] = false;
+    p.forEach((q, i) => { const w = p[(i + 1) % N]; if (!moze(...q) || !moze((q[0] + w[0]) / 2, (q[1] + w[1]) / 2)) ok[i] = false; });
+    const od = ok.indexOf(false), kawalki = []; let l = [];
+    for (let i = 1; i <= N; i++) { const j = (od + i) % N; if (ok[j]) l.push(p[j]); else { if (l.length > 5) kawalki.push(l); l = []; } }
+    return kawalki;
+  }
+
   // [kształt, kolor, kolor boku]; dalej drobne szczegóły na wierzchu
   const NAKLEJKI = {
     slonce: [[['M50 6l8 14 14-9 1 17 17-2-8 15 14 9-14 9 8 15-17-2-1 17-14-9-8 14-8-14-14 9-1-17-17 2 8-15-14-9 14-9-8-15 17 2 1-17 14 9z', '#f3a52c', '#b8720f'], ['M50 27a23 23 0 1 1-.1 0z', '#fbd33f', '#d79a17']], '<path d="M42 45v4M58 45v4M41 56q9 9 18 0" stroke="#6a4310"/>'],
@@ -72,9 +112,21 @@
     serce: [[['M50 88C22 66 10 50 12 34 15 15 40 11 50 32 60 11 85 15 88 34c2 16-10 32-38 54z', '#df4a4a', '#8f2222']], '<path d="M50 78C29 61 20 48 21 36c2-12 19-15 29 7 10-22 27-19 29-7 1 12-8 25-29 42z" stroke="#fff" stroke-opacity=".75" stroke-width="2" stroke-dasharray="5 5"/>']
   };
   const TEMATY = [[/wigili|swiet|boze nar|mikolaj|choin/, 'choinka'], [/nart|sank|zakop|gor[ayze]|tatr|rabk|zim|ferie|bieszcz/, 'narty'], [/morz|leb|hel|plaz|balt|jezior|mazur|wakac|rejs|sopot|gda/, 'zaglowka'], [/urodz|imien|rocz|chrzc|komuni/, 'tort'], [/wesel|slub|rand|walen/, 'serce'], [/dzialk|ogrod|wiosn|wielkan|majow/, 'kwiatek']];
+  /* Błyszczące naklejki z arkusza to gotowe pliki, wstawiane jako tło: jeden element zamiast setki.
+     W pliku leżą obok siebie; [ile sztuk, szerokość pola, wysokość]. */
+  const ARKUSZE = { prosiaki: [5, 110, 130], raczki: [4, 120, 130], buzki: [4, 120, 130], pociag: [1, 312, 110] };
+  for (const n in ARKUSZE) new Image().src = `grafika/${n}.svg`;
+  const winyl = (n, od, ile = 1) => { const [m] = ARKUSZE[n]; return `<span class="winyl" style="background:url(grafika/${n}.svg) ${m > ile ? f1(od / (m - ile) * 100) : 0}% 50%/${f1(m / ile * 100)}% auto no-repeat"></span>`; };
+  // rząd prosiaków, rączek albo pociąg na brzeg strony
+  function szereg(r, ktory, wys, szer) {
+    const n = ['prosiaki', 'pociag', 'raczki'][ktory % 3], [m, w, h] = ARKUSZE[n], sk = wys / h, ile = Math.min(m, Math.floor(szer / (w * sk)), n === 'prosiaki' ? px(r(3.5, 5.4)) : 3) || 1;
+    return { w: w * sk * ile, h: wys, html: winyl(n, Math.floor(r(0, m - ile + .99)), ile) };
+  }
   function naklejka(a, nr) {
-    const t = a.surowaNazwa.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), temat = TEMATY.find(([wz]) => wz.test(t)), inne = ['slonce', 'mis', 'kwiatek', 'zaglowka'];
-    const nazwa = temat && nr % 2 === 0 ? temat[1] : inne[(skrot(t) + nr) % 4], [czesci, detale] = NAKLEJKI[nazwa];
+    const t = a.surowaNazwa.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), temat = TEMATY.find(([wz]) => wz.test(t)), inne = ['slonce', 0, 'mis', 1, 'kwiatek', 2, 'zaglowka', 3, 4];
+    const nazwa = temat && nr % 2 === 0 ? temat[1] : inne[(skrot(t) + nr) % 9];
+    if (nazwa >= 0) return nazwa < 4 ? winyl('buzki', nazwa) : winyl('raczki', skrot(t) % 4);
+    const [czesci, detale] = NAKLEJKI[nazwa];
     // cień na kartce, bok pianki, wierzch z włochatym brzegiem filcu
     const w = (dx, dy, f) => `<g transform="translate(${dx} ${dy})">${czesci.map(f).join('')}</g>`;
     return `<svg viewBox="-3 -3 110 110">${w(5, 7, ([d]) => `<path d="${d}" fill="#2b2436" fill-opacity=".2"/>`)}${czesci.map(([d, k, b]) => `<path d="${d}" transform="translate(1.800 3.600)" fill="${b}" stroke="${b}" stroke-width="3"/><path d="${d}" fill="${k}" stroke="${k}" stroke-width="3" stroke-dasharray=".5 2.600" stroke-linecap="round"/><path d="${d}" transform="translate(-.6 -.8)" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.200"/>`).join('')}<g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${detale}</g></svg>`;
@@ -134,32 +186,95 @@
 
   // ---------- jedna strona ----------
   const naStrone = (r) => `left:${px(r.x)}px;top:${px(r.y)}px;width:${px(r.w)}px;height:${px(r.h)}px`;
-  function zdjecie(f, k, orient, gdzie, ax, r, M) {
-    const pion = orient === 'p', [aMin, aMax] = pion ? [.78, .95] : [1.2, 1.48], t = podpis(f);
-    let d, pw, ph, foto, tekst;
+  const obrot = (x, y, kat) => { const c = Math.cos(kat * Math.PI / 180), s = Math.sin(kat * Math.PI / 180); return [x * c - y * s, x * s + y * c]; };
+  // najmniejszy prostokąt, w którym mieści się pole obrócone wokół środka
+  const obrocone = (o, kat) => { const c = Math.cos(kat * Math.PI / 180), s = Math.abs(Math.sin(kat * Math.PI / 180)), w = o.w * c + o.h * s, h = o.w * s + o.h * c; return { x: o.x + (o.w - w) / 2, y: o.y + (o.h - h) / 2, w, h }; };
+  const wSrodku = (p, x, y) => { let t = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) t = !t; return t; };
+  // Krótkie podpisy wielkimi literami, jak w papierowym albumie; długie zwykłym pismem.
+  const DUZE = .05, wielkie = (t) => (t.length <= 20 ? t.toLocaleUpperCase('pl') : t);
+  /* Podpis biegnący po łuku nad zdjęciem albo pod nim. Każda litera dostaje własne miejsce i obrót (atrybuty x, y, rotate),
+     więc nie trzeba textPath, który wymaga identyfikatora. Zwraca null, gdy łuk byłby za stromy, żeby dało się go czytać. */
+  function luk(t, ksztalt, w, gora, r) {
+    const N = PUNKTY, zn = [...t], akcent = /[ĆŃÓŚŹŻ]/.test(t), odl = gora ? 10 + (/[ĄĘ]/.test(t) ? w * .16 : 0) : 12 + w * (akcent ? .98 : .8);
+    if (zn.length !== t.length || zn.length < 4) return null;
+    const p = odsun_(ksztalt, () => odl), od = (gora ? N * .75 : N * .25), baza = Array.from({ length: 17 }, (_, i) => { const j = Math.round(gora ? od - 8 + i : od + 8 - i), q = (o) => p[(j + o + N) % N]; return [0, 1].map((o) => (q(-1)[o] + 2 * q(0)[o] + q(1)[o]) / 4); });
+    const dl = [0]; for (let i = 1; i < baza.length; i++) dl.push(dl[i - 1] + Math.hypot(baza[i][0] - baza[i - 1][0], baza[i][1] - baza[i - 1][1]));
+    const miejsce = (s) => { let i = 1; while (i < dl.length - 1 && dl[i] < s) i++; const u = (s - dl[i - 1]) / (dl[i] - dl[i - 1]); return [0, 1].map((o) => baza[i - 1][o] + (baza[i][o] - baza[i - 1][o]) * u); };
+    const sz = zn.map((l) => szerokosc(l, w, .07)), suma = sz.reduce((x, y) => x + y, 0); let s = dl[8] - suma / 2 + suma * r(-.08, .08);
+    if (s < 8 || s + suma > dl[16] - 8) return null;
+    const X = [], Y = [], K = [], pola = [];
+    for (const l of sz) {
+      const c = miejsce(s + l / 2), a = miejsce(s + l / 2 - w * .7), b = miejsce(s + l / 2 + w * .7), kat = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      if (Math.abs(kat) > .74) return null;
+      X.push(c[0] - Math.cos(kat) * l / 2); Y.push(c[1] - Math.sin(kat) * l / 2 + r(-.7, .7)); K.push(kat * 180 / Math.PI);
+      const sx = c[0] + Math.sin(kat) * w * .36, sy = c[1] - Math.cos(kat) * w * .36, m = Math.max(l, w * .8) / 2 + 1; pola.push({ x: sx - m, y: sy - w * .52, w: 2 * m, h: w * 1.04 }); s += l;
+    }
+    return { w, X, Y, K, pola };
+  }
+  const ramkaPol = (l) => { const x = Math.min(...l.map((o) => o.x)), y = Math.min(...l.map((o) => o.y)); return { x, y, w: Math.max(...l.map((o) => o.x + o.w)) - x, h: Math.max(...l.map((o) => o.y + o.h)) - y }; };
+
+  // wyciete: -1 zwykła odbitka, inaczej numer kształtu
+  function zdjecie(f, k, orient, gdzie, ax, r, M, wyciete = -1) {
+    const ciete = wyciete >= 0, pion = orient === 'p' && !ciete, [aMin, aMax] = ciete ? [1.2, 1.5] : pion ? [.78, .95] : [1.2, 1.48], t0 = podpis(f), t = M.wielkie ? wielkie(t0) : t0;
+    if (ciete) { const o = Math.min(10, (k.w - 138) / 2); if (o > 0) k = { x: k.x + o, y: k.y + 7, w: k.w - 2 * o, h: k.h - 12 }; } // miejsce na kreski dookoła
+    // najpierw wielkimi literami, a gdy się nie mieszczą, zwykłym pismem
+    const napis = (szer, wys, o) => { const d = t !== t0 && dopasuj(t, szer, wys, px(M.pismo * .9), 22, { odstep: DUZE, sila: false }); return d && d.linie.length < 3 ? { ...d, odstep: DUZE } : dopasuj(t0, szer, wys, M.pismo, M.pismoMin, o); };
+    if (ciete && t !== t0 && r() < .35) gdzie = 'd'; // miejsce na podpis po łuku
+    let d, pw, ph, foto, tekst, skos = r(-1.6, .4), pierscien = null, l = null;
     if (gdzie !== 'd') { // podpis obok
       ph = Math.min(k.h, k.w * (pion ? .6 : .66) / aMin); pw = Math.min(k.w * (pion ? .6 : .66), ph * aMax);
       const cw = Math.min(k.w - pw - 16, M.pismo * 9);
-      d = cw > 84 && dopasuj(t, cw, ph * .8, M.pismo, M.pismoMin, { sila: false });
+      d = cw > 84 && napis(cw, ph * .8, { sila: false });
       if (d) {
         const y = (k.h - ph) * r(.2, .8), x = gdzie === 'p' ? Math.min(ax, .2) * (k.w - pw - cw - 16) : k.w - pw;
         foto = { x, y, w: pw, h: ph };
         tekst = { x: gdzie === 'p' ? x + pw + 14 : x - 14 - cw, y: y + (ph - d.wys) * r(.3, .8), w: cw, h: d.wys };
+        skos = d.linie.length > 1 ? r(-5, -2) : r(-1.6, .4);
+        // czasem wyraźnie po skosie, jeśli po obrocie dalej mieści się w swoim polu
+        const tw = Math.max(...d.linie.map((o) => szerokosc(o, d.w, d.odstep || 0))) + 4, kat = r(8, 18), { w: bw, h: bh } = obrocone({ x: 0, y: 0, w: tw, h: d.wys }, kat);
+        if (r() < .8 && bw < cw + 4 && bh < ph * .95) { skos = -kat; tekst = { x: tekst.x + (cw - tw) * r(.35, .65), y: y + (ph - d.wys) / 2, w: tw, h: d.wys }; }
       }
     }
-    if (!d) {
-      d = dopasuj(t, k.w - 4, Math.min(k.h * .36, M.pismoMin * 4.6), M.pismo, M.pismoMin);
+    if (!d && ciete && t !== t0 && r() < .85) for (let w = px(M.pismo * .88); !l && w >= 22; w -= 2) { // podpis po łuku
+      const gora = r() < .4, zapas = 12 + w * 1.2;
+      pw = px(Math.min(k.w, (k.h - zapas) * aMax)); ph = px(Math.min(k.h - zapas, pw / aMin));
+      if (pw >= 134) {
+        pierscien = wytnij(r, pw, ph, wyciete); l = luk(t, pierscien, w, gora, r);
+        if (l) {
+          const x = (k.w - pw) * ax, y = (gora ? zapas : 0) + (k.h - zapas - ph) * r(.1, .6); foto = { x, y, w: pw, h: ph };
+          const o = ramkaPol(l.pola); tekst = { x: x + o.x, y: y + o.y, w: o.w, h: o.h };
+          if (tekst.x < -4 || tekst.x + tekst.w > k.w + 4) l = null;
+        }
+        if (!l) pierscien = null;
+      }
+    }
+    if (!d && !l) {
+      d = napis(k.w - 4, Math.min(k.h * .36, M.pismoMin * 4.6), {});
       const wolne = k.h - d.wys - 9; pw = Math.min(k.w, wolne * aMax); pw = Math.max(pw, Math.min(k.w, 134)); ph = Math.min(wolne, pw / aMin);
       const y = (wolne - ph) * r(.1, .6), x = (k.w - pw) * ax, cw = Math.min(k.w, Math.max(pw, d.szer + 24));
       foto = { x, y, w: pw, h: ph }; tekst = { x: miedzy(0, x + (pw - cw) * ax, k.w - cw), y: y + ph + 9, w: cw, h: d.wys };
     }
+    if (ciete) { foto.w = px(foto.w); foto.h = px(foto.h); pierscien = pierscien || wytnij(r, foto.w, foto.h, wyciete); }
     // przycisk obejmuje dokładnie odbitkę i podpis
     const x0 = Math.min(foto.x, tekst.x), y0 = Math.min(foto.y, tekst.y), x1 = Math.max(foto.x + foto.w, tekst.x + tekst.w), y1 = Math.max(foto.y + foto.h, tekst.y + tekst.h);
     const w = (o) => naStrone({ x: o.x - x0, y: o.y - y0, w: o.w, h: o.h }), abs = (o) => ({ x: k.x + o.x, y: k.y + o.y, w: o.w, h: o.h });
-    const kat = r(.4, 1.5) * (r() < .5 ? -1 : 1), skos = gdzie !== 'd' && d.linie.length > 1 ? r(-5, -2) : r(-1.6, .4);
+    const kat = r(.4, 1.5) * (r() < .5 ? -1 : 1);
+    const poObrocie = l ? tekst : obrocone(tekst, skos); // ozdoby mają go nie dotykać
+    let odbitka = `<span class="odbitka" style="${w(foto)};--o:${kat.toFixed(2)}deg">${mini(f)}<span class="odtworz">${IKONY.graj}</span></span>`;
+    if (ciete) {
+      const sc = zamknieta(pierscien); let gx = foto.w - 30, gy = foto.h - 30; // przycisk zjeżdża z rogu ku środkowi, aż cały leży na zdjęciu
+      while (gx > foto.w / 2 && !Array.from({ length: 12 }, (_, i) => i * TAU / 12).every((q) => wSrodku(pierscien, gx + 28 * Math.cos(q), gy + 28 * Math.sin(q)))) { gx -= foto.w * .012; gy -= foto.h * .012; }
+      odbitka = `<span class="odbitka wycieta" style="${w(foto)};--o:${kat.toFixed(2)}deg"><svg aria-hidden="true"><path d="${sc}"/><path d="${sc}"/><path d="${sc}"/></svg><span class="wykroj" style="clip-path:path('${sc}')">${mini(f)}</span><span class="odtworz" style="left:${px(gx - 21)}px;top:${px(gy - 21)}px">${IKONY.graj}</span></span>`;
+    }
+    const lista = (o, dx) => o.map((v) => f1(v + dx)).join(' ');
+    const opis = l ? `<svg class="podpis luk" style="left:0;top:0;width:${px(x1 - x0)}px;height:${px(y1 - y0)}px"><text font-size="${l.w}" x="${lista(l.X, foto.x - x0)}" y="${lista(l.Y, foto.y - y0)}" rotate="${lista(l.K, 0)}">${esc(t)}</text></svg>`
+      : `<span class="podpis${d.odstep ? ' duzymi' : ''}" style="${w(tekst)};font-size:${d.w}px;--o:${skos.toFixed(2)}deg">${pisz(d, tekst.w - 2, r)}</span>`;
     return {
-      zajete: [abs(foto), abs(tekst)], foto: abs(foto),
-      html: `<button type="button" class="foto" data-film="${f.id}" style="${naStrone(abs({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }))}" aria-label="Odtwórz film ${f.tytul}${f.czas ? `, ${f.czas}` : ''}"><span class="odbitka" style="${w(foto)};--o:${kat.toFixed(2)}deg">${mini(f)}<span class="odtworz">${IKONY.graj}</span></span><span class="podpis" style="${w(tekst)};font-size:${d.w}px;--o:${skos.toFixed(2)}deg">${pisz(d, tekst.w - 2, r)}</span></button>`
+      zajete: [abs(foto), abs(poObrocie)], przycisk: abs({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }), foto: abs(foto), pole: abs(obrocone(foto, kat)), ciete,
+      // to samo dokładniej, dla kresek: litery z osobna i kształt już na stronie, z obrotem
+      podpis: l ? l.pola.map((o) => abs({ x: o.x + foto.x, y: o.y + foto.y, w: o.w, h: o.h })) : [abs(poObrocie)],
+      pierscien: ciete && pierscien.map(([x, y]) => { const [a, b] = obrot(x - foto.w / 2, y - foto.h / 2, kat); return [k.x + foto.x + foto.w / 2 + a, k.y + foto.y + foto.h / 2 + b]; }),
+      html: `<button type="button" class="foto" data-film="${f.id}" style="${naStrone(abs({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }))}" aria-label="Odtwórz film ${f.tytul}${f.czas ? `, ${f.czas}` : ''}">${odbitka}${opis}</button>`
     };
   }
   const KOPERTA = `<svg viewBox="0 0 120 84" preserveAspectRatio="none" aria-hidden="true"><path d="M16 4l80-3 3 40H18z" fill="#fff" stroke="#c9c4ba" stroke-width=".8"/><path d="M21 8l70-2.500 2 28H22z" fill="#8fbccb"/><path d="M22 34l18-15 14 10 16-16 23 21z" fill="#5f9a4c"/><path d="M2 24h116v58H2z" fill="#e9efc2" stroke="#b7c27a" stroke-width="1"/><path d="M2 24l58 27 58-27" fill="#dfe8ad" stroke="#b7c27a" stroke-width="1.200"/></svg>`;
@@ -170,13 +285,20 @@
   const szerO = (a, w) => szerokosc(`${a.surowaNazwa} !`, w, 0) + w * 2;
   const okrzyk = (a, m, w) => `<div class="okrzyk" style="${naStrone(m)};font-size:${w}px" aria-hidden="true">${[0, .5, 1.1].map((o) => `<span style="margin-left:${px(o * w)}px">${a.nazwa} !</span>`).join('')}</div>`;
 
-  function zloz(a, filmy, sz, u, nr, strona_) {
+  function zloz(a, filmy, sz, u, nr, strona_, skromnie = 0) {
+    const sz0 = sz;
     const stol = u.tryb === 'stol', r = los(`${a.surowaNazwa}|${a.rok}|${nr}`), zajete = [];
     // margines przy grzbiecie jest większy
     const grz = stol ? u.W * .075 : 28, zew = stol ? u.W * .055 : 15, gora = u.poziomo ? 12 : stol ? u.H * .05 : 16;
     const P = { x: strona_ === 'l' ? zew : grz, y: gora, w: u.W - grz - zew, h: u.H - gora * (stol ? 2 : 1.7) };
+    // co trzecia strona dostaje na brzegu rząd naklejek; miejsce odkładamy, zanim rozłożymy zdjęcia
+    const los_ = skrot(a.surowaNazwa + a.rok), rzadek = !skromnie && filmy.length && (los_ + nr) % 3 === 0 && P.h > (stol ? 480 : 610); let pasek_ = null;
+    if (rzadek) {
+      const o = szereg(r, (los_ >>> 3) + Math.floor(nr / 3), stol ? miedzy(56, u.W * .105, 74) : 60, P.w), dol = sz.h || r() < .5;
+      pasek_ = { ...o, x: P.x + (P.w - o.w) * r(.08, .92), y: dol ? P.y + P.h - o.h : P.y }; P.h -= o.h + 12; if (!dol) P.y += o.h + 12;
+    }
     const pole = ([x, y, w, h]) => ({ x: P.x + x * P.w, y: P.y + y * P.h, w: w * P.w, h: h * P.h });
-    const M = { pismo: px(stol ? miedzy(26, u.W * .046, 33) : miedzy(27, u.W * .074, 34)), pismoMin: stol ? 22 : 23 };
+    const M = { pismo: px(stol ? miedzy(26, u.W * .046, 33) : miedzy(27, u.W * .074, 34)), pismoMin: stol ? 22 : 23, wielkie: skromnie < 2 };
     const wolne = (o, m = 6) => o.x >= P.x - 2 && o.y >= P.y - 2 && o.x + o.w <= P.x + P.w + 2 && o.y + o.h <= P.y + P.h + 2 && !zajete.some((z) => o.x < z.x + z.w + m && z.x < o.x + o.w + m && o.y < z.y + z.h + m && z.y < o.y + o.h + m);
     // pierwsze wolne miejsce, zaczynając od wskazanego punktu
     const znajdz = (w, h, cx, cy, m) => { let naj = null; for (let y = P.y; y <= P.y + P.h - h; y += 8) for (let x = P.x; x <= P.x + P.w - w; x += 8) { const o = { x, y, w, h }, d = Math.hypot(x + w / 2 - cx, y + h / 2 - cy); if ((!naj || d < naj.d) && wolne(o, m)) naj = { ...o, d }; } return naj; };
@@ -189,7 +311,11 @@
         sz = { h: [0, 0, 1, H], f: zb[skrot(nazwa) % zb.length].f.map(([x, y, w, k, ...n]) => [x, H + .015 + y * (.985 - H), w, k * (.985 - H), ...n]) };
       }
     }
-    const zdj = filmy.map((f, i) => { const [x, y, w, h, o, g, ax] = sz.f[i]; const z = zdjecie(f, pole([x, y, w, h]), o, g, ax, r, M); zajete.push(...z.zajete); return z; });
+    // Wycinamy od jednej trzeciej do połowy zdjęć, nigdy wszystkich w albumie; co czwarta strona ma same prostokąty.
+    const ile = [[], [0, 1, 0, 1], [0, 1, 1, 1], [0, 2, 1, 2], [0, 2, 2, 3]][filmy.length][((los_ >>> 5) + nr) % 4] * (skromnie < 2), kszt = (los_ >>> 7) + nr * 3;
+    // Małe pola zostają prostokątne, bo przycisk zasłoniłby pół wyciętego zdjęcia.
+    const tne = new Set(filmy.map((_, i) => [i, (sz.f[i][4] === 'l' ? 0 : .5) + r()]).filter(([i]) => Math.min(sz.f[i][2] * P.w, sz.f[i][3] * P.h * 1.1) > 170).sort((x, y) => x[1] - y[1]).slice(0, ile).map(([i]) => i));
+    const zdj = filmy.map((f, i) => { const [x, y, w, h, o, g, ax] = sz.f[i]; const z = zdjecie(f, pole([x, y, w, h]), o, g, ax, r, M, tne.has(i) ? (kszt + i * 2) % KSZTALTY.length : -1); zajete.push(...z.zajete); return z; });
     if (sz.h) {
       const h = pole(sz.h), szeroki = sz.h[2] === 1;
       let drugie = px(miedzy(24, Math.min(h.w * .17, h.h * .24), stol ? 40 : 32)), trzecie = px(M.pismo * .86);
@@ -205,28 +331,47 @@
       zajete.push(ramka); srodek = [ramka.x + ramka.w * .6, ramka.y + ramka.h + 50];
       html += `<div class="t-album" style="${naStrone(ramka)};--o:${r(-2.4, -.6).toFixed(1)}deg" data-naglowek tabindex="-1"><h2 class="tytul" style="font-size:${d.w}px">${pisz(d, ramka.w - 2, r)}</h2><p class="podtytul${szeroki ? ' obok' : ''}"><span class="rok" style="font-size:${drugie}px;margin-left:${px(odsun)}px">${a.miesiac ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span> <span class="ile" style="font-size:${trzecie}px;margin-left:${px(szeroki ? 14 : odsun * .6)}px">${ile}</span></p></div>`;
       if (a.zdjecia) {
-        let k; for (const m of [1, .85, .72]) if ((k = same ? znajdz(kw * m, kh * m, P.x + P.w * .5, P.y + P.h * (u.poziomo ? .7 : .58), 4) : szeroki ? znajdz(kw * m, kh * m, P.x + P.w, P.y, 4) : znajdz(kw * m, kh * m, h.x + h.w * .55, ramka.y + ramka.h + kh * .6, 4))) break;
+        const szukaj = () => { for (const m of [1, .85, .72]) { const k = same ? znajdz(kw * m, kh * m, P.x + P.w * .5, P.y + P.h * (u.poziomo ? .7 : .58), 4) : szeroki ? znajdz(kw * m, kh * m, P.x + P.w, P.y, 4) : znajdz(kw * m, kh * m, h.x + h.w * .55, ramka.y + ramka.h + kh * .6, 4); if (k) return k; } };
+        // najpierw miejsce poza całymi przyciskami zdjęć, dopiero potem w pustym rogu obok podpisu
+        const bylo = zajete.length; zajete.push(...zdj.map((z) => z.przycisk));
+        let k = szukaj(); zajete.length = bylo; k = k || szukaj();
+        if (!k && skromnie < 2) return zloz(a, filmy, sz0, u, nr, strona_, skromnie + 1); // koperta jest ważniejsza niż rząd naklejek, a potem niż wycinanki
         k = k || { x: h.x + h.w - kw, y: h.y + h.h - kh, w: kw, h: kh };
-        zajete.push(k); html += koperta(a, k, same);
+        zajete.push(obrocone(k, 3)); html += koperta(a, k, same); // koperta leży trochę krzywo
       }
     }
     html += zdj.map((z) => z.html).join('');
-    // jedna naklejka, potem rzędy kółek przy zdjęciach
+    // jedna naklejka, potem kreski dookoła wyciętych zdjęć albo rzędy kółek przy zwykłych
     const n0 = stol ? u.W * .13 : 62, cel = srodek || [r() < .5 ? P.x : P.x + P.w, r() < .5 ? P.y + P.h * .5 : P.y + P.h];
-    if (sz.h || nr % 2) for (const s of [n0, n0 * .78]) { const m = znajdz(s, s, ...cel, 8); if (m) { zajete.push(m); html += `<i class="naklejka" style="${naStrone(m)};--o:${r(-12, 12).toFixed(0)}deg" aria-hidden="true">${naklejka(a, nr)}</i>`; break; } }
+    const kreski = [], barwa = r() < .6 ? 'zielona' : 'czerwona', omijaj = [...zdj.flatMap((z) => z.podpis), ...zajete.slice(zdj.length * 2)]; let nak = null;
+    if (pasek_ ? srodek && !same : sz.h || nr % 2) for (const [s, m] of [[n0, 18], [n0, 8], [n0 * .78, 8]]) if ((nak = znajdz(s, s, ...cel, m))) { zajete.push(nak); omijaj.push(nak); html += `<i class="naklejka" style="${naStrone(nak)};--o:${r(-12, 12).toFixed(0)}deg" aria-hidden="true">${naklejka(a, nr)}</i>`; break; }
+    if (pasek_) omijaj.push(obrocone(pasek_, 1.2));
+    if (pasek_) html += `<i class="naklejka" style="${naStrone(pasek_)};--o:${r(-1.2, 1.2).toFixed(1)}deg" aria-hidden="true">${pasek_.html}</i>`;
+    const w_ = (o, x, y, m) => x > o.x - m && x < o.x + o.w + m && y > o.y - m && y < o.y + o.h + m;
+    const pusto = (m, bez) => (x, y) => x > P.x - (stol ? 14 : 9) && x < P.x + P.w + (stol ? 14 : 8) && y > P.y - 8 && y < P.y + P.h + 8 && !omijaj.some((o) => o !== bez && w_(o, x, y, m)) && !zdj.some((z) => z !== bez && w_(z.pole, x, y, m));
+    const rysuj = (kawalki, klasa) => { for (const l of kawalki) { kreski.push(`<path class="${klasa}" d="${otwarta(l)}"/>`); for (let i = 0; i < l.length - 1; i += 2) { const q = l.slice(i, i + 3), x = Math.min(...q.map((o) => o[0])), y = Math.min(...q.map((o) => o[1])); zajete.push({ x, y, w: Math.max(...q.map((o) => o[0])) - x, h: Math.max(...q.map((o) => o[1])) - y }); } } };
+    const wyciete = zdj.filter((z) => z.ciete), zolta = wyciete.length && r() < .4 ? wyciete[Math.floor(r(0, wyciete.length - .01))] : null;
+    for (const z of wyciete) {
+      if (z === zolta) rysuj(dookola(r, z.pierscien, 9, .5, r() < .5 ? 2 : 3, pusto(6, z)), 'zakreslacz');
+      rysuj(dookola(r, z.pierscien, z === zolta ? 16 : 10, stol ? 6.5 : 4.5, Math.floor(r(1, 3.6)), pusto(5, z)), wyciete.length > 2 && r() < .3 ? (barwa === 'zielona' ? 'czerwona' : 'zielona') : barwa);
+    }
+    if (nak && r() < .45) { // czasem obwódka wokół naklejki, tylko gdy jest na nią miejsce prawie dookoła
+      const o = wytnij(r, nak.w, nak.h, 2).map(([x, y]) => [nak.x + x, nak.y + y]), l = dookola(r, o, 6.5, 1.8, 1, pusto(4, nak)); if (l.reduce((n, q) => n + q.length, 0) > PUNKTY * .7) rysuj(l, barwa);
+    }
+    if (kreski.length) html += `<svg class="kreski" aria-hidden="true">${kreski.join('')}</svg>`;
     if (filmy.length === 1 && a.filmy.length < 3 && !stol && krotka(a)) {
       const w = 30, m = znajdz(szerO(a, w), w * 4.6, P.x + P.w * (sz.h && sz.h[0] > .3 ? 1 : .2), P.y + P.h, 8);
       if (m) { zajete.push(m); html += okrzyk(a, m, w); }
     }
     const k = stol ? 24 : 17, krok = k * 1.75; let rzedow = 0;
     const rzad = (o) => { zajete.push(o); rzedow++; html += `<i class="kolka" style="${naStrone(o)};--o:${r(-2, 2).toFixed(1)}deg" aria-hidden="true">${kolka(r, k, o.h)}</i>`; };
-    for (const { foto: z } of zdj.slice().sort(() => r() - .5)) for (const x of r() < .5 ? [z.x - k - 10, z.x + z.w + 10] : [z.x + z.w + 10, z.x - k - 10]) {
-      if (rzedow >= (stol ? 3 : 2)) break;
+    for (const { foto: z } of zdj.filter((z) => !z.ciete).sort(() => r() - .5)) for (const x of r() < .5 ? [z.x - k - 10, z.x + z.w + 10] : [z.x + z.w + 10, z.x - k - 10]) {
+      if (rzedow >= (zolta ? 0 : wyciete.length ? 1 : stol ? 3 : 2)) break;
       let naj = null; // najdłuższy wolny odcinek obok zdjęcia
       for (let y = z.y + 6; y < z.y + z.h - krok * 4; y += krok / 2) for (let h = z.y + z.h - 6 - y; h >= krok * 4; h -= krok / 2) { const o = { x, y, w: k, h }; if (naj && h <= naj.h) break; if (wolne(o, 6)) { naj = o; break; } }
       if (naj) rzad(naj);
     }
-    if (!rzedow) { const m = znajdz(k + 6, krok * 5, r() < .5 ? P.x : P.x + P.w, P.y + P.h, 6); if (m) rzad({ ...m, w: k }); }
+    if (!rzedow && !kreski.length) { const m = znajdz(k + 6, krok * 5, r() < .5 ? P.x : P.x + P.w, P.y + P.h, 6); if (m) rzad({ ...m, w: k }); }
     return strona(html, filmy);
   }
 
@@ -241,10 +386,11 @@
   }
   // pusta kartka po prawej: naklejka i kółka, żeby nie wyglądała na niedokończoną
   function pusta(r, u) {
-    if (!r.album) { const l = los('spis'), s = u.W * .16, k = (x) => `<i class="kolka" style="${naStrone({ x: u.W * x, y: u.H * .3, w: 24, h: u.H * .34 })}" aria-hidden="true">${kolka(l, 24, u.H * .34)}</i>`; return strona(`${k(.3)}${k(.68)}<i class="naklejka" style="${naStrone({ x: u.W * .43, y: u.H * .38, w: s, h: s })};--o:7deg" aria-hidden="true">${naklejka(D.albumy[0], 0)}</i>`); }
+    const brzeg = (nr, l, od) => { const o = szereg(l, nr, miedzy(56, u.W * .11, 78), u.W * .8); if (od + 24 > u.H * .94 - o.h) return ''; return `<i class="naklejka" style="${naStrone({ x: u.W * .52 - o.w / 2, y: u.H * .94 - o.h, w: o.w, h: o.h })};--o:-.8deg" aria-hidden="true">${o.html}</i>`; };
+    if (!r.album) { const l = los('spis'), s = u.W * .16, k = (x) => `<i class="kolka" style="${naStrone({ x: u.W * x, y: u.H * .3, w: 24, h: u.H * .34 })}" aria-hidden="true">${kolka(l, 24, u.H * .34)}</i>`; return strona(`${k(.3)}${k(.68)}<i class="naklejka" style="${naStrone({ x: u.W * .43, y: u.H * .38, w: s, h: s })};--o:7deg" aria-hidden="true">${naklejka(D.albumy[0], 0)}</i>${brzeg(1, l, u.H * .38 + s)}`); }
     const a = r.album, l = los(a.surowaNazwa), w = u.W, s = Math.min(w, u.H) * .17, g = u.H * .28, tekst = krotka(a), wo = Math.min(64, u.H * .085, w * .5 / (szerO(a, 10) / 10)), so = szerO(a, wo);
     const kolo = (x, h) => `<i class="kolka" style="${naStrone({ x, y: g, w: 24, h })}" aria-hidden="true">${kolka(l, 24, h)}</i>`;
-    return strona(`${tekst ? okrzyk(a, { x: (w - so) / 2, y: g, w: so, h: wo * 4.2 }, wo) : ''}<i class="naklejka" style="${naStrone({ x: w * .43, y: tekst ? g + wo * 4.7 : u.H * .38, w: s, h: s })};--o:-8deg" aria-hidden="true">${naklejka(a, 1)}</i>${kolo(w * .14, u.H * .4)}${kolo(w * .84, u.H * .4)}`);
+    return strona(`${tekst ? okrzyk(a, { x: (w - so) / 2, y: g, w: so, h: wo * 4.2 }, wo) : ''}<i class="naklejka" style="${naStrone({ x: w * .43, y: tekst ? g + wo * 4.7 : u.H * .38, w: s, h: s })};--o:-8deg" aria-hidden="true">${naklejka(a, 1)}</i>${kolo(w * .14, u.H * .4)}${kolo(w * .84, u.H * .4)}${brzeg(skrot(a.surowaNazwa) >>> 3, l, (tekst ? g + wo * 4.7 : u.H * .38) + s)}`);
   }
 
   // ---------- spis i przełącznik Wszystko / Filmy / Zdjęcia (widoczny, gdy są jakieś zdjęcia) ----------
