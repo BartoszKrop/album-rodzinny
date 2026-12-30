@@ -22,6 +22,10 @@ Po chwili album jest pod adresem `https://<twój-login>.github.io/album-rodzinny
 
     <link do playlisty> <link do albumu ze zdjęciami>
 
+## Nowy film w istniejącej playliście
+
+Na okładce (albo na ekranie z hasłem) dotknij trzy razy szybko napisu „Album rodzinny”. Przeglądarka sama odczyta playlisty z YouTube i dołoży nowe filmy, ale tylko na tym urządzeniu. Żeby zobaczyli je wszyscy, uruchom aktualizację w Actions.
+
 ## Na własnym komputerze (zamiast Actions)
 
 Potrzebny jest Node.js 20 lub nowszy. Zapisz linki w pliku `playlisty.txt` (git go pomija), uruchom `node skrypt/aktualizuj.mjs`, podaj hasło i wyślij zmieniony `dane.json`.

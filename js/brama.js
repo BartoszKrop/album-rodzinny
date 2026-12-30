@@ -22,12 +22,41 @@
   }
   const skrypt = (src) => new Promise((ok, zle) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = zle; document.body.append(s); });
 
-  async function otworz(dane) {
+  // ---------- ukryte odświeżanie: trzy szybkie dotknięcia napisu „Album rodzinny” ----------
+  const NOWSZE = 'album-nowsze', RAZ = 'album-klucz-raz';
+  let otwarty = null, poHasle = false, dotkniec = 0, zegar;
+  const kluczAes = (surowy) => crypto.subtle.importKey('raw', surowy, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  async function zapiszNowsze(dane) { // na tym urządzeniu, też zaszyfrowane
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const tresc = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await kluczAes(otwarty.surowy), new TextEncoder().encode(JSON.stringify(dane)));
+    localStorage.setItem(NOWSZE, JSON.stringify({ do: otwarty.p.iv, iv: tekst(iv), dane: tekst(tresc) }));
+    sessionStorage.setItem(RAZ, JSON.stringify({ sol: otwarty.p.sol, klucz: tekst(otwarty.surowy) }));
+  }
+  async function nowsze(surowy, p, dane) { // zapis z telefonu ustępuje, gdy na stronie pojawi się nowy dane.json
+    try { const n = JSON.parse(localStorage.getItem(NOWSZE)); if (n && n.do === p.iv) return await odszyfruj(surowy, n); if (n) localStorage.removeItem(NOWSZE); } catch { /* zostają dane ze strony */ }
+    return dane;
+  }
+  async function odswiez() { (await import('./odswiez.mjs?v=4')).odswiez(otwarty.dane, zapiszNowsze); }
+  document.addEventListener('click', (e) => {
+    const napis = e.target.closest('.etykieta');
+    if (!napis || (!otwarty && !napis.closest('#brama'))) return;
+    e.stopPropagation(); clearTimeout(zegar);
+    if (++dotkniec >= 3) {
+      dotkniec = 0;
+      if (otwarty) odswiez(); else { poHasle = true; komunikat.textContent = 'Po wpisaniu hasła sprawdzę, czy są nowe filmy.'; }
+      return;
+    }
+    zegar = setTimeout(() => { const raz = dotkniec === 1; dotkniec = 0; if (raz && otwarty) window.__album.idz(1); }, 450); // jedno dotknięcie okładki otwiera album jak zwykle
+  }, true);
+
+  async function otworz(dane0, surowy, p) {
+    const dane = await nowsze(surowy, p, dane0);
+    otwarty = { surowy, p, dane: structuredClone(dane) };
     window.DANE = dane;
     await document.fonts.load('700 20px Caveat').catch(() => {});
     $('album').hidden = false;
-    await skrypt('js/silnik.js?v=3');
-    await skrypt('js/album.js?v=3');
+    await skrypt('js/silnik.js?v=4');
+    await skrypt('js/album.js?v=4');
     await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
     const b = $('brama'), scena = $('scena'), karta = formularz.getBoundingClientRect();
     const bezRuchu = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -44,11 +73,11 @@
       const wejscie = scena.animate([{ transform: `translate(${-dx}px,${-dy}px) scale(${1 / s})` }, { transform: 'none' }], ruch);
       formularz.animate([{ transform: 'none' }, { transform: `translate(${dx}px,${dy}px) scale(${s})` }], ruch);
       formularz.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-in-out', fill: 'both' });
-      setTimeout(otwieraj, 330); // okładka zaczyna się otwierać, zanim zbliżenie się skończy, więc ruch nie staje
+      if (!poHasle) setTimeout(otwieraj, 330); // okładka zaczyna się otwierać, zanim zbliżenie się skończy, więc ruch nie staje
       await wejscie.finished; wejscie.cancel(); scena.style.transformOrigin = '';
     }
     b.remove();
-    otwieraj();
+    if (poHasle) odswiez(); else otwieraj();
     setTimeout(() => document.body.classList.remove('samo'), 1500);
   }
 
@@ -57,25 +86,25 @@
     if (guzik.disabled) return;
     pole.blur(); // chowa klawiaturę telefonu, zanim ruszy animacja
     guzik.disabled = true; guzik.textContent = 'Otwieram…'; komunikat.textContent = '';
-    let p, dane;
+    let p, dane, surowy;
     try { p = await paczka; } catch { komunikat.textContent = 'Nie udało się pobrać albumu. Sprawdź internet i odśwież stronę.'; }
     if (p) {
       try {
-        const surowy = await wyprowadz(pole.value.trim(), p);
+        surowy = await wyprowadz(pole.value.trim(), p);
         dane = await odszyfruj(surowy, p);
         pamiec.pisz($('pamietaj').checked ? { sol: p.sol, klucz: tekst(surowy) } : null);
       } catch { komunikat.textContent = 'To hasło nie pasuje. Spróbuj jeszcze raz.'; pole.select(); }
     }
     guzik.disabled = false; guzik.textContent = 'Otwórz album';
-    if (dane) otworz(dane);
+    if (dane) otworz(dane, surowy, p);
   });
 
   (async () => {
-    const z = pamiec.czytaj();
+    let z = null;
+    try { z = JSON.parse(sessionStorage.getItem(RAZ)); sessionStorage.removeItem(RAZ); } catch { /* brak */ }
+    z = z || pamiec.czytaj();
     if (z) {
-      let dane;
-      try { const p = await paczka; if (z.sol === p.sol) dane = await odszyfruj(bajty(z.klucz), p); } catch { /* zapytamy o hasło */ }
-      if (dane) return otworz(dane);
+      try { const p = await paczka; if (z.sol === p.sol) return void await otworz(await odszyfruj(bajty(z.klucz), p), bajty(z.klucz), p); } catch { /* zapytamy o hasło */ }
     }
     if (matchMedia('(hover: hover)').matches) pole.focus();
   })();

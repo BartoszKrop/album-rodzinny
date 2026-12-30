@@ -9,6 +9,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { webcrypto as krypto } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
+import { zlozAlbum } from '../js/zloz.mjs';
 
 const PLIK = new URL('../dane.json', import.meta.url);
 const LISTA = new URL('../playlisty.txt', import.meta.url);
@@ -94,19 +95,6 @@ async function pobierzFilm(id) {
   return { nazwa: '', filmy: [{ yt: id, tytul: o.title, czas: '' }] };
 }
 
-// ---------- jedna playlista to jeden album: nazwa z playlisty, rok z playlisty albo z filmów "2009 Zakopane 01" ----------
-export function zlozAlbum({ nazwa, filmy }, zdjecia) {
-  const wzor = /^\s*((?:19|20)\d{2})\s+(.+?)(?:\s+(\d{1,3}))?\s*$/;
-  const opisane = filmy.map((f) => ({ f, m: f.tytul.match(wzor) }));
-  const zPlaylisty = nazwa.match(/^\s*((?:19|20)\d{2})\s+(.+?)\s*$/);
-  const lata = opisane.filter((x) => x.m).map((x) => x.m[1]).sort();
-  const od = lata[0] || '', doRoku = lata[lata.length - 1] || '';
-  const rok = zPlaylisty ? zPlaylisty[1] : od === doRoku ? od : `${od}\u2013${doRoku.slice(2)}`;
-  // Gdy wszystkie tytuły mają rok, układamy filmy po kolei. W przeciwnym razie zostaje kolejność z playlisty.
-  if (opisane.every((x) => x.m)) opisane.sort(({ m: a }, { m: b }) => a[1].localeCompare(b[1]) || a[2].localeCompare(b[2], 'pl') || (a[3] ?? 0) - (b[3] ?? 0));
-  return { rok, nazwa: zPlaylisty ? zPlaylisty[2] : nazwa.trim() || opisane[0].m?.[2] || filmy[0].tytul, zdjecia, filmy: opisane.map((x) => x.f) };
-}
-
 // ---------- szyfrowanie: PBKDF2-SHA256 i AES-256-GCM, to samo robi przeglądarka w js/brama.js ----------
 const b64 = (b) => Buffer.from(b).toString('base64');
 async function klucz(haslo, sol, iteracje) {
@@ -137,7 +125,7 @@ async function main() {
 
   const albumy = [];
   for (const l of linki) {
-    try { albumy.push(zlozAlbum(l.lista ? await pobierzPlayliste(l.lista) : await pobierzFilm(l.film), l.zdjecia)); }
+    try { albumy.push(zlozAlbum({ lista: l.lista, zdjecia: l.zdjecia, ...(l.lista ? await pobierzPlayliste(l.lista) : await pobierzFilm(l.film)) })); }
     catch (e) { throw new Blad(`Wiersz ${l.nr}: ${e instanceof Blad ? e.message : 'nie rozumiem odpowiedzi YouTube'}.`); }
   }
   albumy.sort((a, b) => (a.rok || '9999').localeCompare(b.rok || '9999'));

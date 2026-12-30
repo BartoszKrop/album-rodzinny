@@ -23,7 +23,7 @@ img { display: block; }
 
 .tasma { position: absolute; width: 32%; aspect-ratio: 3; opacity: .9; pointer-events: none; background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.5) 0 4px, transparent 4px 10px); clip-path: polygon(0 0, 3% 12%, 0 25%, 3% 37%, 0 50%, 3% 62%, 0 75%, 3% 88%, 0 100%, 100% 100%, 97% 88%, 100% 75%, 97% 62%, 100% 50%, 97% 37%, 100% 25%, 97% 12%, 100% 0); }
 .stempel { position: absolute; font-family: var(--maszyna); font-weight: 700; opacity: .74; pointer-events: none; overflow: visible; }
-.etykieta { background: var(--papier); box-shadow: 0 1px 2px rgba(0,0,0,.5), 3px 6px 9px rgba(0,0,0,.28); text-align: center; white-space: nowrap; }
+.etykieta { background: var(--papier); box-shadow: 0 1px 2px rgba(0,0,0,.5), 3px 6px 9px rgba(0,0,0,.28); text-align: center; white-space: nowrap; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 
 /* ---------- hasło ---------- */
 #brama { position: fixed; inset: 0; z-index: 40; overflow-y: auto; display: grid; place-items: center; padding: 20px; background: #8b8f8f url(../grafika/stol.webp) center / cover; }
@@ -148,6 +148,9 @@ img { display: block; }
 [data-poziomo="tak"] .tytul { font-size: 36px; }
 
 /* ---------- okna ---------- */
+.odswiezanie .karta-szukaj { width: min(380px, calc(100vw - 40px)); padding: 28px 24px; text-align: center; font-size: 30px; line-height: 1.1; overflow: hidden; }
+.odswiezanie .karta-szukaj .guzik { margin-top: 18px; }
+.odczyt { position: absolute; left: 0; top: 0; width: 200px; height: 200px; opacity: .01; pointer-events: none; z-index: -1; }
 .okno { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; }
 .okno .tlo { position: absolute; inset: 0; background: rgba(28,20,12,.76); }
 .szukaj { align-items: start; padding-top: clamp(8px, 7vh, 72px); }
