@@ -47,7 +47,7 @@ img { display: block; }
 
 /* ---------- książka ---------- */
 #album { position: fixed; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; }
-#strefa { position: absolute; top: 0; right: 0; bottom: 0; left: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+#strefa { position: absolute; top: 0; right: 0; bottom: 0; left: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
 #scena { position: absolute; top: 0; right: 0; bottom: 0; left: 0; perspective: 2600px; perspective-origin: 50% 42%; }
 .ksiega { position: absolute; left: 50%; top: calc((100% - var(--pas)) / 2); width: calc(var(--W) * 2); height: var(--H); margin-left: calc(var(--W) * -1); margin-top: calc(var(--H) / -2); transform-style: preserve-3d; will-change: transform; }
 /* brzeg okładki i plik kartek wystające spod strony */

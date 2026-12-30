@@ -216,7 +216,7 @@
       const dx = e.clientX - gest.x, dy = e.clientY - gest.y;
       if (!gest.trwa) {
         if (Math.abs(dx) < 9 && Math.abs(dy) < 9) return;
-        if (Math.abs(dy) > Math.abs(dx)) { gest = null; return; }
+        if (Math.abs(dy) > Math.abs(dx) * (akt === 0 ? 2 : 1)) { gest = null; return; } // na okładce wybaczamy ruch po skosie
         gest.trwa = true; gest.wPrzod = dx < 0; tlumKlik = true; gest.x = e.clientX;
         try { strefa.setPointerCapture(e.pointerId); } catch { /* wskaźnik mógł już zniknąć */ }
         const n = akt + (gest.wPrzod ? 1 : -1);
@@ -251,7 +251,9 @@
         return;
       }
       const v = g.wPrzod ? -g.v : g.v;
-      const dalej = !przerwany && (v > .35 || (g.u > (uklad.tryb === 'stol' ? .4 : .28) && v > -.2));
+      // Zamkniętą okładkę otwiera każde przesunięcie w lewo, także krótkie i powolne albo przerwane przez przeglądarkę.
+      const zOkladki = akt === 0 && g.wPrzod && g.dx < -24;
+      const dalej = zOkladki || (!przerwany && (v > .35 || (g.u > (uklad.tryb === 'stol' ? .4 : .28) && v > -.2)));
       if (!ruch) { if (dalej) idz(g.n); return; }
       const ob = ruch, doT = dalej === g.wPrzod ? 1 : 0;
       const zostalo = Math.abs(doT - ob.t);
@@ -259,6 +261,15 @@
     }
     strefa.addEventListener('pointerup', (e) => koniecGestu(e));
     strefa.addEventListener('pointercancel', (e) => koniecGestu(e, true));
+    if (!window.PointerEvent) { // bardzo stare tablety znają tylko zdarzenia dotyku
+      let start = null;
+      strefa.addEventListener('touchstart', (e) => { start = e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
+      strefa.addEventListener('touchend', (e) => {
+        const t = e.changedTouches[0], dx = start ? t.clientX - start.clientX : 0;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(t.clientY - start.clientY)) { e.preventDefault(); idz(cel() + (dx < 0 ? 1 : -1)); }
+        start = null;
+      });
+    }
 
     // ---------- klik i klawisze ----------
     function wykonaj(akcja) {
