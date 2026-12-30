@@ -443,7 +443,7 @@
       pt.style.cssText = `left:${-i * w}px`; tt.style.cssText = `left:${-(N - 1 - i) * w}px`;
       rodzic.append(p); rodzic = p; paski.push({ p, pt, pm, tt, tm });
     }
-    const kopia = (s) => { if (!s) return []; const k = s.el.cloneNode(true); k.querySelectorAll('img').forEach((o) => { o.decoding = 'sync'; }); return [k]; };
+    const kopia = (s) => { if (!s) return []; const k = s.el.cloneNode(true); k.querySelectorAll('img').forEach((o) => { o.decoding = 'sync'; }); k.querySelectorAll('.mini:not(.gotowa)').forEach((m) => m.classList.remove('wdrodze')); return [k]; };
     return {
       wloz(przod, tyl) { for (const q of paski) { q.pt.replaceChildren(...kopia(przod)); q.tt.replaceChildren(...kopia(tyl)); } },
       pokaz(tak) { el.classList.toggle('widac', tak); if (!tak) el.style.opacity = ''; },
@@ -483,7 +483,8 @@
     return (t) => {
       const druga = !!tyl && t >= .5;
       if (druga !== strona_) { strona_ = druga; wstaw(S.lico, ...[druga ? tyl : przod].filter(Boolean)); S.lico.style.transform = druga ? 'scaleX(-1)' : ''; }
-      S.kartka.style.transform = `scaleX(${tyl ? 1 - 2 * t : 1 - t})`;
+      // skewY unosi wolny brzeg, dzięki temu widać, że to kartka, a nie zasłona
+      S.kartka.style.transform = `scaleX(${tyl ? 1 - 2 * t : 1 - t}) skewY(${-6 * Math.sin(Math.PI * t)}deg)`;
     };
   }
 

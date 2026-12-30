@@ -73,6 +73,12 @@ img { display: block; }
 .lekki #scena { perspective: none; }
 .lekki .ksiega, .lekki .kartka { transform-style: flat; }
 .lekki .gnij, .lekki .odwrot, .lekki .cien { display: none; }
+/* po połowie drogi kartka jest odbita (ujemna skala), więc nie może się chować jak tył w 3D; treść dostaje zwrotne odbicie */
+.lekki .lico { backface-visibility: visible; -webkit-backface-visibility: visible; }
+.lekki .lico .tu { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+/* lecąca kartka ma być widoczna: cienki brzeg, cień i lekkie przyciemnienie (jednolite, więc tanie) */
+.lekki.w-ruchu .lico { box-shadow: 0 0 0 1px rgba(90,70,50,.5), 0 8px 18px rgba(40,30,20,.35); }
+.lekki.w-ruchu .lico::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; background: rgba(52,48,62,.09); }
 /* zginana kartka z pasków */
 .gnij { position: absolute; left: 50%; top: 0; width: 50%; height: 100%; transform-style: preserve-3d; transform: translateZ(2px); visibility: hidden; pointer-events: none; }
 .gnij.perg { transform: translateZ(1px); }

@@ -208,6 +208,7 @@
       }
       const wPrzod = n > akt, a = widoki[Math.min(n, akt)], b = widoki[Math.max(n, akt)];
       const ob = { n, t: wPrzod ? 0 : 1, tr: K.przejscie(a, b, widoki) };
+      doczytaj(scena); // zdjęcia także na lecącej kartce, żeby nie przewracały się puste ramki
       ruch = ob; document.body.classList.add('w-ruchu');
       ob.tr.postep(ob.t); scena.inert = true;
       biegnij(ob, wPrzod ? 1 : 0, K.czas(a, b) * (document.body.classList.contains('lekki') ? .6 : 1), K.lagodz, () => zakoncz(ob, n, opcje));
@@ -235,6 +236,7 @@
         if (gest.n !== null && !bezRuchu.matches) {
           const a = widoki[Math.min(n, akt)], b = widoki[Math.max(n, akt)];
           ruch = { n, t: gest.wPrzod ? 0 : 1, tr: K.przejscie(a, b, widoki) };
+          doczytaj(scena);
           gest.a = a; gest.b = b; document.body.classList.add('trzyma');
           ruch.tr.postep(ruch.t); document.body.classList.add('w-ruchu');
         }
