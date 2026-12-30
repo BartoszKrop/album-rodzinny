@@ -129,7 +129,7 @@ async function main() {
     const r = createInterface({ input: process.stdin, output: process.stdout });
     haslo = (await r.question('Hasło do albumu: ')).trim(); r.close();
   }
-  if (!haslo || haslo.length < 8) throw new Blad('Hasło do albumu musi mieć co najmniej 8 znaków (sekret HASLO).');
+  if (!haslo || haslo.length < 4) throw new Blad('Brakuje hasła do albumu albo jest za krótkie (sekret HASLO).');
 
   const albumy = [];
   for (const l of linki) {
