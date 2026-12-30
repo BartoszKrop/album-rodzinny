@@ -2,7 +2,7 @@
    dane.json prosto z repozytorium, więc dwa urządzenia nie nadpisują sobie nawzajem pracy. Operacje, których nie
    udało się wysłać, czekają na tym urządzeniu (zaszyfrowane) i idą przy następnej okazji.
    Klucz GitHuba leży tylko w pamięci przeglądarki i jest wysyłany wyłącznie do api.github.com. */
-import { porownaj } from './zloz.mjs?v=30';
+import { porownaj } from './zloz.mjs?v=31';
 
 const PLIK = 'https://api.github.com/repos/BartoszKrop/album-rodzinny/contents/dane.json';
 export const KLUCZ = 'album-token';

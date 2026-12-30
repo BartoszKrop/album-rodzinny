@@ -631,9 +631,11 @@
     const N = PASKI, w = u.W / N, paski = []; let rodzic = el;
     for (let i = 0; i < N; i++) {
       const p = wezel(`<div class="pas"><div class="przod"><div class="tu"></div><div class="mrok"></div></div><div class="tyl"><div class="tu"></div><div class="mrok"></div></div></div>`);
-      p.style.cssText = `left:${i ? w : 0}px;width:${w + (i < N - 1 ? .6 : 0)}px`; // włos zakładki, żeby między paskami nie było szpar
+      // zakładka na sąsiedni pasek: przy węższej w skali 125–150% było widać jasne pionowe kreski
+      const zak = i < N - 1 ? 2 : 0;
+      p.style.cssText = `left:${i ? w : 0}px;width:${w + zak}px`;
       const [pt, pm, tt, tm] = p.querySelectorAll('.tu, .mrok');
-      pt.style.cssText = `left:${-i * w}px`; tt.style.cssText = `left:${-(N - 1 - i) * w}px`;
+      pt.style.cssText = `left:${-i * w}px`; tt.style.cssText = `left:${-(N - 1 - i) * w + zak}px`; // tył jest odbity, więc zakładkę ma z drugiej strony
       rodzic.append(p); rodzic = p; paski.push({ p, pt, pm, tt, tm });
     }
     const kopia = (s) => { if (!s) return []; const k = s.el.cloneNode(true); k.querySelectorAll('img').forEach((o) => { o.decoding = 'sync'; }); k.querySelectorAll('.mini:not(.gotowa)').forEach((m) => m.classList.remove('wdrodze')); return [k]; };
