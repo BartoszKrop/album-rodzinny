@@ -272,6 +272,15 @@ img { display: block; }
 .usuniete figcaption { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .usuniete a { color: var(--turkus); min-height: 44px; display: flex; align-items: center; }
 
+/* przybliżanie strony */
+.lupka { position: absolute; z-index: 5; top: max(8px, env(safe-area-inset-top, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); display: none; gap: 6px; }
+[data-widok="album"] .lupka { display: flex; }
+.lupka button { min-width: 44px; height: 44px; padding: 0 10px; border-radius: 22px; background: rgba(250,249,244,.92); color: var(--atrament); font: 400 24px/1 var(--druk); box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+.lupka [data-z="0"] { font-size: 18px; }
+@media (hover: none) { .lupka button[data-z="1.4"], .lupka button[data-z="0.714"] { display: none; } } /* na ekranie dotykowym wystarczy szczypanie */
+.przyblizone #strefa { cursor: grab; }
+.w-ruchu .lupka { visibility: hidden; }
+
 /* zdjęcie w powiększeniu */
 .lupa { display: flex; flex-direction: column; background: #14120f; color: #fff; }
 .lu-gora, .lu-dol { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 10px; flex: none; }

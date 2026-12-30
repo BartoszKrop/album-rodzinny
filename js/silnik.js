@@ -168,6 +168,7 @@
       if (zmierz() === rozmiar) return; // np. klawiatura telefonu: strona ma nadal ten sam rozmiar
       if (ruch || gest) { zegarRozmiaru = setTimeout(przebuduj, 120); return; }
       rozmiar = zmierz();
+      if (window.Lupka) window.Lupka.zeruj();
       zbuduj();
       akt = szukajWidoku(kotwica);
       K.ustaw(widoki[akt], widoki);
@@ -232,6 +233,7 @@
     }
     function idz(n, opcje = {}) {
       n = miedzy(0, n, widoki.length - 1);
+      if (window.Lupka) window.Lupka.zeruj();
       if (opcje.fokus === undefined) opcje.fokus = scena.contains(document.activeElement);
       if (ruch) { ruch.kolejka = { n, opcje }; ruch.tempo = 2.6; return; }
       if (n === akt) { if (opcje.film) poZmianie(opcje); return; }
