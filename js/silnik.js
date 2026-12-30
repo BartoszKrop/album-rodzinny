@@ -597,12 +597,18 @@
       }
     }
 
-    // „Do druku”: na komputerze, przy spisie treści; kod dociągany dopiero po kliknięciu
+    // „Do druku”: przy spisie treści; kod dociągany dopiero po kliknięciu. Na telefonie mówi, że plik robi się na komputerze.
     const drukuj = wezel('<button type="button" class="do-druku" hidden>Zapisz do druku</button>');
     $('#album').append(drukuj);
     const komputer = matchMedia('(hover: hover) and (pointer: fine)');
-    document.addEventListener('album-widok', () => { drukuj.hidden = !(komputer.matches && widoki[akt] && widoki[akt].rodzaj === 'spis'); });
-    drukuj.addEventListener('click', async () => { try { (await import('./druk.mjs?v=37')).druk(); } catch { powiedz('Nie udało się wczytać drukowania. Sprawdź internet.'); } });
+    document.addEventListener('album-widok', () => { drukuj.hidden = !(widoki[akt] && widoki[akt].rodzaj === 'spis'); });
+    drukuj.addEventListener('click', async () => {
+      if (!komputer.matches) {
+        const el = wezel('<div class="okno pytanie" role="dialog" aria-modal="true" aria-label="Zapisz do druku"><div class="tlo"></div><div class="karta-szukaj"><h2>Zapisz do druku</h2><p>Plik do druku robi się na komputerze. Otwórz tam ten album, wejdź w spis treści i kliknij „Zapisz do druku”.</p><div class="przyciski"><button type="button" class="guzik tak2">Rozumiem</button></div></div></div>');
+        $$('.tlo, .tak2', el).forEach((x) => x.addEventListener('click', () => zamknijOkno()));
+        return otworzOkno(el, () => {});
+      }
+      try { (await import('./druk.mjs?v=38')).druk(); } catch { powiedz('Nie udało się wczytać drukowania. Sprawdź internet.'); } });
 
     let zegarRozmiaru;
     addEventListener('resize', () => { clearTimeout(zegarRozmiaru); zegarRozmiaru = setTimeout(przebuduj, 90); });
