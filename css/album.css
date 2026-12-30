@@ -289,6 +289,8 @@ img { display: block; }
 }
 @media (hover: none) { .lupka button[data-z="1.4"], .lupka button[data-z="0.714"] { display: none; } } /* na ekranie dotykowym wystarczy szczypanie */
 .przyblizone #strefa { cursor: grab; }
+#scena.plynnie { transition: transform .22s cubic-bezier(.25,.7,.3,1); }
+.lekki #scena.plynnie { transition-duration: .12s; }
 .w-ruchu .lupka { visibility: hidden; }
 
 /* ozdabianie */
@@ -325,17 +327,29 @@ img { display: block; }
 .wa-znaczki .kreski { position: static; display: block; }
 .wa-znaczki .kolka-w svg { stroke-width: 3; opacity: 1; }
 
-/* zdjęcie w powiększeniu */
-.lupa { display: flex; flex-direction: column; background: #14120f; color: #fff; }
-.lu-gora, .lu-dol { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 10px; flex: none; }
-.lu-ekran { position: relative; flex: 1; min-height: 0; width: 100%; }
-.lu-ekran img { position: absolute; width: 100%; height: 100%; object-fit: contain; }
-.lu-blad { position: absolute; left: 0; right: 0; top: 45%; text-align: center; }
-.lupa .guzik { background: rgba(255,255,255,.14); color: #fff; border-radius: 4px; padding: 0 12px; gap: 6px; font-size: 19px; }
-.lupa .guzik[aria-disabled="true"] { opacity: .3; }
-.lu-dol a { color: #fff; font-size: 16px; line-height: 1.2; text-align: center; padding: 10px 4px; }
-.lu-zamknij { background: var(--butelka) !important; }
-@media (max-width: 430px) { .lu-dol .guzik span { display: none; } }
+/* zdjęcie w powiększeniu: odbitka z białą ramką na ciepłym, spokojnym tle */
+.lupa { display: flex; flex-direction: column; color: #f6efe0; }
+.lu-tlo { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: radial-gradient(ellipse at 50% 42%, #4a3b2e 0%, #2a211a 75%); }
+.lu-gora, .lu-dol { position: relative; display: flex; align-items: center; gap: 16px; width: 100%; flex: none; }
+.lu-gora { justify-content: space-between; padding: max(14px, env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) 4px max(20px, env(safe-area-inset-left, 0px)); }
+.lu-gora p { opacity: .72; font-size: 18px; }
+.lu-dol { justify-content: center; flex-wrap: wrap; padding: 4px 18px max(12px, env(safe-area-inset-bottom, 0px)); min-height: 52px; }
+.lu-ekran { position: relative; flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; }
+.lu-odbitka { position: relative; margin: 0; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.35), 0 14px 34px rgba(0,0,0,.4); }
+.lu-odbitka img { position: absolute; top: 10px; left: 10px; width: calc(100% - 20px); height: calc(100% - 20px); object-fit: contain; }
+.lu-duza { opacity: 0; transition: opacity .18s ease-out; }
+.lu-duza.jest { opacity: 1; }
+.lu-blad { position: absolute; left: 10px; right: 10px; bottom: 10px; padding: 8px; text-align: center; background: rgba(255,255,255,.92); color: var(--atrament); }
+.lupa .guzik { background: linear-gradient(180deg, #fbf9f2, #efeadc); color: var(--atrament); border-radius: 10px; padding: 0 14px; min-height: 46px; gap: 6px; font-size: 19px; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.lupa .guzik[aria-disabled="true"] { opacity: .25; }
+.lupa .lu-strzalka { position: absolute; top: 50%; margin-top: -28px; width: 56px; height: 56px; min-width: 0; padding: 0; justify-content: center; border-radius: 50%; }
+.lu-strzalka[data-krok="-1"] { left: max(14px, env(safe-area-inset-left, 0px)); }
+.lu-strzalka[data-krok="1"] { right: max(14px, env(safe-area-inset-right, 0px)); }
+@media (max-width: 700px) { .lupa .lu-strzalka { width: 42px; height: 42px; margin-top: -21px; opacity: .8; } .lu-strzalka[data-krok="-1"] { left: 4px; } .lu-strzalka[data-krok="1"] { right: 4px; } }
+.lu-dol a { color: #f6efe0; opacity: .7; font-size: 16px; line-height: 1.2; text-align: center; padding: 12px 4px; }
+.lu-usun { min-height: 44px; padding: 0 8px; color: #f6efe0; opacity: .55; font-size: 16px; text-decoration: underline; }
+@media (min-width: 701px) { .lu-usun { position: absolute; right: max(20px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); } }
+@media (hover: hover) { .lu-dol a:hover, .lu-usun:hover { opacity: 1; } .lupa .guzik:hover { filter: brightness(1.06); } }
 
 .wpis { display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; text-align: left; text-decoration: none; border-bottom: 1px solid rgba(10,101,123,.16); font: 400 var(--mal)/1.1 var(--pismo); -webkit-text-stroke: .35px currentColor; }
 .wpis .nazwa { flex: 1; min-width: 0; line-height: 1.05; color: var(--turkus); }

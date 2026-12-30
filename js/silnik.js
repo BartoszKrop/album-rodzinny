@@ -523,45 +523,78 @@
     function powieksz(pierwsze) {
       if (okna.length || ruch) return;
       const L = pierwsze.album.fotki, el = wezel(`<div class="okno lupa" role="dialog" aria-modal="true" aria-label="Zdjęcie w powiększeniu">
-        <div class="lu-gora"><p role="status"></p>${mozeZmieniac() ? '<button type="button" class="guzik lu-usun">Usuń</button>' : ''}<button type="button" class="guzik lu-zamknij">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>
-        <div class="lu-ekran"><img alt="" referrerpolicy="no-referrer" draggable="false"><p class="lu-blad" hidden>Nie udało się wczytać zdjęcia.</p></div>
-        <div class="lu-dol"><button type="button" class="guzik" data-krok="-1">${IKONY.lewo}<span>Poprzednie</span></button><a href="${pierwsze.album.zdjecia}" target="_blank" rel="noopener noreferrer">Otwórz w Zdjęciach Google</a><button type="button" class="guzik" data-krok="1"><span>Następne</span>${IKONY.prawo}</button></div></div>`);
-      const img = $('img', el), blad = $('.lu-blad', el), licznik = $('.lu-gora p', el);
+        <div class="lu-tlo"></div>
+        <div class="lu-gora"><p role="status"></p><button type="button" class="guzik lu-zamknij">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>
+        <div class="lu-ekran"><figure class="lu-odbitka"><img class="lu-mala" alt="" referrerpolicy="no-referrer" draggable="false"><img class="lu-duza" alt="" referrerpolicy="no-referrer" draggable="false"><p class="lu-blad" hidden>Nie udało się wczytać zdjęcia.</p></figure>
+          <button type="button" class="guzik lu-strzalka" data-krok="-1" aria-label="Poprzednie zdjęcie">${IKONY.lewo}</button><button type="button" class="guzik lu-strzalka" data-krok="1" aria-label="Następne zdjęcie">${IKONY.prawo}</button></div>
+        <div class="lu-dol"><a href="${pierwsze.album.zdjecia}" target="_blank" rel="noopener noreferrer">Otwórz w Zdjęciach Google</a>${mozeZmieniac() ? '<button type="button" class="lu-usun">Usuń zdjęcie</button>' : ''}</div></div>`);
+      const ekran = $('.lu-ekran', el), odbitka = $('.lu-odbitka', el), mala = $('.lu-mala', el), img = $('.lu-duza', el), blad = $('.lu-blad', el), licznik = $('.lu-gora p', el);
+      const lekko = () => document.body.classList.contains('lekki');
       kotwica = { ...kotwica, film: pierwsze.id }; // po obrocie i zamknięciu wraca strona z tym zdjęciem
       // rozmiar pod ekran: stary laptop nie musi dekodować pełnego zdjęcia z aparatu
       const bok = Math.min(2048, Math.ceil(Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) / 320) * 320);
       const adres = (f) => `${f.baza}=w${bok}-h${bok}`;
-      let i = pierwsze.n;
-      const usun = $('.lu-usun', el); if (usun) usun.addEventListener('click', () => zapytajUsun(L[i]));
-      img.addEventListener('dblclick', () => { if (mozeZmieniac()) zapytajUsun(L[i]); });
-      const pokaz = () => {
-        blad.hidden = true; img.hidden = false; img.src = adres(L[i]); img.alt = `Zdjęcie ${i + 1} z ${L.length}`;
-        licznik.textContent = `${i + 1} z ${L.length}`;
-        $$('[data-krok]', el).forEach((b) => b.setAttribute('aria-disabled', String(!L[i + Number(b.dataset.krok)])));
+      // miniatura z kartki jest już wczytana, więc widać ją od razu
+      const naKartce = (f) => [...scena.querySelectorAll(`[data-film="${f.id}"] .mini`)].find((m) => { const r = m.getBoundingClientRect(); return r.width && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; });
+      let i = pierwsze.n, zegar = 0;
+      const wymierz = () => {
+        const f = L[i], a = (f.w && f.h) ? f.w / f.h : img.naturalWidth ? img.naturalWidth / img.naturalHeight : 4 / 3;
+        const bokiem = ekran.clientWidth > 700 ? 84 : 8, W = Math.max(60, ekran.clientWidth - 2 * bokiem - 20), H = Math.max(60, ekran.clientHeight - 24);
+        const w = Math.round(Math.min(W, H * a)), h = Math.round(w / a);
+        odbitka.style.width = `${w + 20}px`; odbitka.style.height = `${h + 20}px`;
       };
-      const krok = (o) => { if (L[i + o]) { i += o; pokaz(); } };
-      img.addEventListener('error', () => { img.hidden = true; blad.hidden = false; });
-      img.addEventListener('load', () => { if (L[i + 1]) { const n = new Image(); n.referrerPolicy = 'no-referrer'; n.src = adres(L[i + 1]); } });
+      const usun = $('.lu-usun', el); if (usun) usun.addEventListener('click', () => zapytajUsun(L[i]));
+      odbitka.addEventListener('dblclick', () => { if (mozeZmieniac()) zapytajUsun(L[i]); });
+      const wczytaj = () => { img.src = adres(L[i]); };
+      const pokaz = (zwloka = 0) => {
+        const f = L[i], m = naKartce(f), z = m && m.querySelector('img');
+        blad.hidden = true; img.classList.remove('jest'); img.removeAttribute('src');
+        const src = z ? z.currentSrc || z.src : `${f.baza}=w640`;
+        if (mala.getAttribute('src') !== src) mala.src = src;
+        img.alt = `Zdjęcie ${i + 1} z ${L.length}`; licznik.textContent = `${i + 1} z ${L.length}`;
+        $$('[data-krok]', el).forEach((b) => b.setAttribute('aria-disabled', String(!L[i + Number(b.dataset.krok)])));
+        wymierz(); clearTimeout(zegar); if (zwloka) zegar = setTimeout(wczytaj, zwloka); else wczytaj();
+      };
+      const krok = (o) => { if (L[i + o]) { i += o; pokaz(); if (!bezRuchu.matches) odbitka.animate([{ opacity: .3, transform: `translateX(${o * (lekko() ? 0 : 24)}px)` }, { opacity: 1, transform: 'none' }], { duration: lekko() ? 100 : 180, easing: 'ease-out' }); } };
+      img.addEventListener('error', () => { if (img.getAttribute('src')) blad.hidden = false; });
+      img.addEventListener('load', () => {
+        const to = img.src; (img.decode ? img.decode() : Promise.resolve()).catch(() => {}).then(() => { if (img.src === to) img.classList.add('jest'); });
+        if (!(L[i].w && L[i].h)) wymierz();
+        for (const o of [1, -1]) if (L[i + o]) { const n = new Image(); n.referrerPolicy = 'no-referrer'; n.src = adres(L[i + o]); }
+      });
       $$('[data-krok]', el).forEach((b) => b.addEventListener('click', () => krok(Number(b.dataset.krok))));
       el.addEventListener('keydown', (e) => { const o = { ArrowLeft: -1, ArrowRight: 1, PageUp: -1, PageDown: 1 }[e.key]; if (o) { e.preventDefault(); krok(o); } });
       let x0 = null;
-      const ekran = $('.lu-ekran', el);
       ekran.addEventListener('touchstart', (e) => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
       ekran.addEventListener('touchend', (e) => { const dx = x0 === null ? 0 : e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) krok(dx < 0 ? 1 : -1); x0 = null; });
       $('.lu-zamknij', el).addEventListener('click', zamknijOkno);
-      ekran.addEventListener('click', (e) => { // dotknięcie czarnego tła obok zdjęcia zamyka
-        const r = img.getBoundingClientRect(), s = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
-        if (!img.hidden && s && Math.abs(e.clientX - r.left - r.width / 2) <= img.naturalWidth * s / 2 && Math.abs(e.clientY - r.top - r.height / 2) <= img.naturalHeight * s / 2) return;
-        zamknijOkno();
-      });
+      ekran.addEventListener('click', (e) => { if (e.target === ekran) zamknijOkno(); }); // dotknięcie tła obok zdjęcia zamyka
+      // zdjęcie wyrasta ze swojego miejsca na kartce i tam wraca; tylko transform i opacity
+      const skad = (m) => {
+        const r = m.getBoundingClientRect(), d = odbitka.getBoundingClientRect(), s = Math.max(r.width / d.width, r.height / d.height);
+        return `translate(${r.left + r.width / 2 - d.left - d.width / 2}px, ${r.top + r.height / 2 - d.top - d.height / 2}px) scale(${s})`;
+      };
+      const naRozmiar = () => wymierz();
+      addEventListener('resize', naRozmiar);
       film = true; // obrót ekranu przebuduje album dopiero po zamknięciu
       otworzOkno(el, async () => {
+        removeEventListener('resize', naRozmiar); clearTimeout(zegar);
         film = false; przebuduj();
-        const m = $(`[data-film="${pierwsze.id}"]`, scena); if (m) m.focus({ preventScroll: true });
-        await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: bezRuchu.matches ? 80 : 180, fill: 'forwards' }).finished;
+        const g = $(`[data-film="${pierwsze.id}"]`, scena); if (g) g.focus({ preventScroll: true });
+        const m = !bezRuchu.matches && !lekko() && naKartce(L[i]);
+        if (m) {
+          const opcje = { duration: 220, easing: 'cubic-bezier(.3,.1,.2,1)', fill: 'forwards' };
+          for (const x of $$('.lu-tlo, .lu-gora, .lu-dol, .lu-strzalka', el)) x.animate([{ opacity: 0 }], opcje);
+          await odbitka.animate([{ transform: 'none' }, { transform: skad(m) }], opcje).finished;
+        } else await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: bezRuchu.matches ? 80 : 140, fill: 'forwards' }).finished;
       });
-      pokaz(); $('.lu-zamknij', el).focus({ preventScroll: true });
-      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
+      const zrodlo = naKartce(pierwsze);
+      pokaz(bezRuchu.matches ? 0 : 280); $('.lu-zamknij', el).focus({ preventScroll: true });
+      if (bezRuchu.matches || !zrodlo) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
+      else {
+        for (const x of $$('.lu-tlo, .lu-gora, .lu-dol, .lu-strzalka', el)) x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: lekko() ? 120 : 260 });
+        odbitka.animate(lekko() ? [{ opacity: .4, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }] : [{ transform: skad(zrodlo) }, { transform: 'none' }], { duration: lekko() ? 120 : 260, easing: 'cubic-bezier(.2,.75,.25,1)' });
+      }
     }
 
     let zegarRozmiaru;

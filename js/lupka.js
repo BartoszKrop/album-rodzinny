@@ -3,7 +3,7 @@
    przekształceniem, więc jest tanio także na starym komputerze. */
 (() => {
   const strefa = document.getElementById('strefa'), scena = document.getElementById('scena'), MAX = 3.5;
-  let z = 1, x = 0, y = 0, palce = new Map(), start = null, przesuniete = false;
+  let z = 1, x = 0, y = 0, palce = new Map(), start = null, przesuniete = false, zegar = 0;
 
   const panel = document.createElement('div');
   panel.className = 'lupka';
@@ -37,6 +37,8 @@
   panel.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const k = Number(b.dataset.z);
+    // płynny dojazd tylko po przyciskach; palce, kółko i przeciąganie reagują od razu
+    scena.classList.add('plynnie'); clearTimeout(zegar); zegar = setTimeout(() => scena.classList.remove('plynnie'), 260);
     if (!k) zeruj(); else skaluj(z * k, strefa.clientWidth / 2, strefa.clientHeight / 2);
   });
   addEventListener('wheel', (e) => {
