@@ -82,16 +82,18 @@
 
   // ---------- układ ----------
   const ustawZmienne = (o) => { for (const k in o) korzen.setProperty('--' + k, Math.round(o[k]) + 'px'); };
+  // Pionowo jedna strona, poziomo zawsze otwarty album: dwie strony. Niski ekran (telefon na boku) ma pasek z prawej.
   function uklad() {
     const { clientWidth: vw, clientHeight: vh } = document.documentElement; // bez wpływu klawiatury telefonu
-    if (vw >= 1000 && vh >= 540) {
-      const pas = 84, H0 = vh - pas - 50, W = Math.floor(Math.min((vw - 90) / 2, H0 * 1.2)), H = Math.floor(Math.min(H0, W * 1.2));
-      ustawZmienne({ W, H, pas, pasX: 0 });
-      return { tryb: 'stol', naWidok: 2, W, H };
+    if (vw > vh) {
+      const poziomo = vh < 540, pas = poziomo ? 0 : 84, pasX = poziomo ? 92 : 0;
+      const H0 = poziomo ? vh : vh - pas - 46, W = Math.floor(poziomo ? (vw - pasX) / 2 : Math.min((vw - 70) / 2, H0 * 1.2)), H = Math.floor(poziomo ? vh : Math.min(H0, W * 1.25));
+      ustawZmienne({ W, H, pas, pasX });
+      return { tryb: 'stol', naWidok: 2, W, H, poziomo };
     }
-    const poziomo = vw > vh && vh < 540, pas = poziomo ? 0 : 76, pasX = poziomo ? 104 : 0, W = vw - pasX, H = vh - pas;
-    ustawZmienne({ W, H, pas, pasX });
-    return { tryb: 'telefon', naWidok: 1, W, H, poziomo };
+    const pas = 76, W = vw, H = vh - pas;
+    ustawZmienne({ W, H, pas, pasX: 0 });
+    return { tryb: 'telefon', naWidok: 1, W, H, poziomo: false };
   }
 
   /* Szablony: h to pole nagłówka, f to pola zdjęć [x, y, szer., wys., orientacja, podpis, przesunięcie]
@@ -106,19 +108,15 @@
     1: [{ f: [[.08, .04, .84, .88, 'p', 'd', .5]] }, { f: [[0, .1, 1, .76, 'l', 'd', .5]] }],
     2: [{ f: [[0, 0, 1, .5, 'p', 'p', 0], [0, .54, 1, .46, 'l', 'l', 1]] }, { f: [[0, 0, 1, .47, 'l', 'p', 0], [0, .5, 1, .5, 'p', 'l', 1]] }, { f: [[.06, 0, .94, .47, 'l', 'd', 1], [0, .5, 1, .5, 'p', 'p', .05]] }],
     3: [{ f: [[0, 0, .45, .5, 'p', 'd', .2], [.55, .01, .45, .49, 'p', 'd', .7], [.08, .54, .84, .46, 'l', 'd', .5]] }, { f: [[0, 0, 1, .44, 'l', 'p', 0], [0, .48, .45, .52, 'p', 'd', .3], [.55, .49, .45, .51, 'p', 'd', .7]] }, { f: [[0, 0, .5, .5, 'p', 'd', 0], [.55, .02, .45, .46, 'l', 'd', .5], [0, .54, 1, .46, 'l', 'l', 1]] }],
-    4: [{ f: [[0, 0, .43, .54, 'p', 'd', 0], [.49, .01, .51, .42, 'l', 'd', 1], [0, .58, .51, .42, 'l', 'd', 0], [.57, .46, .43, .54, 'p', 'd', 1]] }]
+    4: [{ f: [[0, 0, .55, .42, 'l', 'd', 0], [.6, .02, .4, .5, 'p', 'd', .6], [0, .47, .4, .53, 'p', 'd', .2], [.45, .57, .55, .42, 'l', 'd', .8]] }, { f: [[0, 0, .46, .48, 'p', 'd', .2], [.52, .03, .48, .43, 'l', 'd', .6], [0, .53, .48, .45, 'l', 'd', .2], [.54, .5, .46, .5, 'p', 'd', .7]] }, { f: [[0, 0, .43, .54, 'p', 'd', 0], [.49, .01, .51, .42, 'l', 'd', 1], [0, .58, .51, .42, 'l', 'd', 0], [.57, .46, .43, .54, 'p', 'd', 1]] }]
   };
-  // telefon w poziomie: zdjęcia obok siebie
-  const POZIOME = {
-    p: { 0: [{ h: [0, .02, .42, .98], f: [] }], 1: [{ h: [0, .02, .33, .98], f: [[.37, 0, .63, 1, 'l', 'p', .1]] }], 2: [{ h: [0, .02, .31, .98], f: [[.34, 0, .28, 1, 'p', 'd', .5], [.65, .04, .35, .9, 'l', 'd', .5]] }] },
-    d: { 1: [{ f: [[.1, 0, .8, 1, 'l', 'p', .3]] }], 2: [{ f: [[.02, 0, .4, 1, 'p', 'p', .2], [.48, .02, .5, .96, 'l', 'd', .6]] }], 3: [{ f: [[0, 0, .29, 1, 'p', 'd', .3], [.33, .04, .36, .92, 'l', 'd', .5], [.73, 0, .27, 1, 'p', 'd', .6]] }, { f: [[0, .04, .36, .92, 'l', 'd', .3], [.4, 0, .27, 1, 'p', 'd', .5], [.7, .06, .3, .92, 'l', 'd', .6]] }] }
-  };
-
   // Ile filmów na kolejnych stronach: równo, bez samotnego filmu na końcu.
   function rozloz(n, u) {
     if (n < 2) return [n];
-    if (u.poziomo) { const k = n < 3 ? 1 : 1 + Math.ceil((n - 2) / 3), p = k === 1 ? n : n === 3 ? 1 : 2; return [p, ...rowno(n - p, k - 1)]; }
-    if (u.tryb === 'stol') return rowno(n, n <= 7 ? 2 : 2 * Math.ceil(n / 6));
+    if (u.tryb === 'stol') { // na dwóch stronach do 7 filmów (na telefonie do 3), pierwsza oddaje miejsce na nazwę
+      const naraz = u.poziomo ? 2 : 4, k = 2 * Math.ceil((n + 1) / (2 * naraz)), p = Math.min(naraz - 1, Math.floor(n / k));
+      return [p, ...rowno(n - p, k - 1)];
+    }
     return rowno(n, Math.ceil(n / 3));
   }
   function rowno(n, k) { const w = Array.from({ length: k }, () => Math.floor(n / k)); for (let i = 0; i < n % k; i++) w[(i * 2 + 1) % k + (i * 2 + 1 >= k && k % 2 === 0 ? -1 : 0)]++; return w; }
@@ -167,7 +165,7 @@
   function zloz(a, filmy, sz, u, nr, strona_) {
     const stol = u.tryb === 'stol', r = los(`${a.surowaNazwa}|${a.rok}|${nr}`), zajete = [];
     // margines przy grzbiecie jest większy
-    const grz = stol ? u.W * .075 : 28, zew = stol ? u.W * .055 : 15, gora = stol ? u.H * .05 : u.poziomo ? 14 : 16;
+    const grz = stol ? u.W * .075 : 28, zew = stol ? u.W * .055 : 15, gora = u.poziomo ? 12 : stol ? u.H * .05 : 16;
     const P = { x: strona_ === 'l' ? zew : grz, y: gora, w: u.W - grz - zew, h: u.H - gora * (stol ? 2 : 1.7) };
     const pole = ([x, y, w, h]) => ({ x: P.x + x * P.w, y: P.y + y * P.h, w: w * P.w, h: h * P.h });
     const M = { pismo: px(stol ? miedzy(26, u.W * .046, 33) : miedzy(27, u.W * .074, 34)), pismoMin: stol ? 22 : 23 };
@@ -175,11 +173,11 @@
     // pierwsze wolne miejsce, zaczynając od wskazanego punktu
     const znajdz = (w, h, cx, cy, m) => { let naj = null; for (let y = P.y; y <= P.y + P.h - h; y += 8) for (let x = P.x; x <= P.x + P.w - w; x += 8) { const o = { x, y, w, h }, d = Math.hypot(x + w / 2 - cx, y + h / 2 - cy); if ((!naj || d < naj.d) && wolne(o, m)) naj = { ...o, d }; } return naj; };
     let html = '', srodek = null;
-    const same = !filmy.length, kw = same ? Math.min(P.w * (u.poziomo ? .42 : .74), P.h * .72, 380) : stol ? miedzy(92, u.W * .19, 128) : 104, kh = kw * .7, nazwa = a.surowaNazwa.toUpperCase();
-    if (sz.h && sz.h[2] < 1 && !same) { // długa nazwa nie mieści się obok zdjęcia: nagłówek idzie na całą szerokość
-      const h = pole(sz.h), d = dopasuj(nazwa, h.w - 4, h.h - (a.zdjecia ? kh + 12 : 0) - 66, 46, 27, { odstep: .05, sila: false });
-      if (!d && !u.poziomo) {
-        const e = dopasuj(nazwa, P.w - (a.zdjecia ? kw + 14 : 4), P.h * .2, stol ? 54 : 42, 26, { odstep: .05 }), H = (e.wys + (stol ? 46 : 38)) / P.h, zb = DALSZE[filmy.length];
+    const same = !filmy.length, kw = same ? Math.min(P.w * .74, P.h * (u.poziomo ? .5 : .72), 380) : stol ? miedzy(92, u.W * .19, 128) : 104, kh = kw * .7, nazwa = a.surowaNazwa.toUpperCase();
+    if (sz.h && (sz.h[2] < 1 || u.poziomo) && !same) { // długa nazwa nie mieści się obok zdjęcia: nagłówek idzie na całą szerokość
+      const h = pole(sz.h), d = !u.poziomo && dopasuj(nazwa, h.w - 4, h.h - (a.zdjecia ? kh + 12 : 0) - 66, 46, 27, { odstep: .05, sila: false });
+      if (!d) {
+        const e = dopasuj(nazwa, P.w - (a.zdjecia ? kw + 14 : 4), P.h * .2, u.poziomo ? 36 : stol ? 54 : 42, 26, { odstep: .05 }), H = (e.wys + (stol ? 46 : 38)) / P.h, zb = DALSZE[filmy.length];
         sz = { h: [0, 0, 1, H], f: zb[skrot(nazwa) % zb.length].f.map(([x, y, w, k, ...n]) => [x, H + .015 + y * (.985 - H), w, k * (.985 - H), ...n]) };
       }
     }
@@ -190,14 +188,14 @@
       const nizej = szeroki ? drugie * 1.15 : drugie * 1.15 + trzecie * 1.25; // na szerokim rok i liczba filmów w jednej linii
       const zapas = szeroki || same || !a.zdjecia || h.h < kh + nizej + 50 ? 0 : kh + 12;
       const hw = szeroki && a.zdjecia && !same ? h.w - kw - 14 : h.w - 4;
-      const d = dopasuj(nazwa, hw, h.h - zapas - nizej - 4, stol ? 58 : u.poziomo ? 40 : 46, 24, { odstep: .05 }); d.odstep = .05;
+      const d = dopasuj(nazwa, hw, h.h - zapas - nizej - 4, u.poziomo ? 36 : stol ? 58 : 46, 24, { odstep: .05 }); d.odstep = .05;
       const naj = Math.max(...d.linie.map((l) => szerokosc(l, d.w, .05))), wys = d.wys + nizej + 4, sr = szerokosc(a.rok, drugie, .04), ile = same ? 'zdjęcia' : ileFilmow(a.filmy.length), si = szerokosc(ile, trzecie, 0), dol = szeroki ? sr + 16 + si : Math.max(sr, si), odsun = miedzy(0, naj * .22, Math.max(0, hw - dol - 2));
       const ramka = { x: h.x + (szeroki ? 4 : r(0, Math.max(0, hw - naj) * .6)), y: h.y, w: Math.min(hw, Math.max(naj, odsun + dol) + 4), h: wys };
       if (ramka.x + ramka.w > h.x + h.w) ramka.x = h.x + h.w - ramka.w;
       zajete.push(ramka); srodek = [ramka.x + ramka.w * .6, ramka.y + ramka.h + 50];
       html += `<div class="t-album" style="${naStrone(ramka)};--o:${r(-2.4, -.6).toFixed(1)}deg" data-naglowek tabindex="-1"><h2 class="tytul" style="font-size:${d.w}px">${pisz(d, ramka.w - 2, r)}</h2><p class="podtytul${szeroki ? ' obok' : ''}"><span class="rok" style="font-size:${drugie}px;margin-left:${px(odsun)}px">${a.rok || ''}</span> <span class="ile" style="font-size:${trzecie}px;margin-left:${px(szeroki ? 14 : odsun * .6)}px">${ile}</span></p></div>`;
       if (a.zdjecia) {
-        let k; for (const m of [1, .85, .72]) if ((k = same ? znajdz(kw * m, kh * m, P.x + P.w * (u.poziomo ? .75 : .5), P.y + P.h * (u.poziomo ? .5 : .58), 4) : szeroki ? znajdz(kw * m, kh * m, P.x + P.w, P.y, 4) : znajdz(kw * m, kh * m, h.x + h.w * .55, ramka.y + ramka.h + kh * .6, 4))) break;
+        let k; for (const m of [1, .85, .72]) if ((k = same ? znajdz(kw * m, kh * m, P.x + P.w * .5, P.y + P.h * (u.poziomo ? .7 : .58), 4) : szeroki ? znajdz(kw * m, kh * m, P.x + P.w, P.y, 4) : znajdz(kw * m, kh * m, h.x + h.w * .55, ramka.y + ramka.h + kh * .6, 4))) break;
         k = k || { x: h.x + h.w - kw, y: h.y + h.h - kh, w: kw, h: kh };
         zajete.push(k); html += koperta(a, k, same);
       }
@@ -226,7 +224,7 @@
   function stronyAlbumu(a, u) {
     const strony = [], start = skrot(a.surowaNazwa + a.rok) % 6; let i = 0;
     rozloz(a.filmy.length, u).forEach((ile, nr) => {
-      const zb = (u.poziomo ? (nr ? POZIOME.d : POZIOME.p) : nr ? DALSZE : PIERWSZE)[ile];
+      const zb = (nr ? DALSZE : PIERWSZE)[ile];
       strony.push(zloz(a, a.filmy.slice(i, i += ile), zb[(start + nr) % zb.length], u, nr, u.tryb === 'stol' ? (nr % 2 ? 'p' : 'l') : ''));
     });
     return { rodzaj: 'album', album: a, strony };
@@ -246,36 +244,66 @@
   const przelacznik = () => (zeZdjeciami ? `<div class="filtr" role="group" aria-label="Co pokazać">${[['wszystko', 'Wszystko'], ['filmy', 'Filmy'], ['zdjecia', 'Zdjęcia']].map(([k, n]) => `<button type="button" data-akcja="filtr-${k}" aria-pressed="${k === filtr}">${n}</button>`).join('')}</div>` : '');
   const wpis = (a, kl) => (filtr === 'zdjecia' ? `a class="${kl}" href="${a.zdjecia}" target="_blank" rel="noopener noreferrer" draggable="false" data-nic` : `button type="button" class="${kl}" data-idz="${a.id}"`);
   function spisy(u) { // zwarta lista: jeden wiersz na album, bez zdjęć, bo albumów będzie dużo
-    const stol = u.tryb === 'stol', kol = u.poziomo ? 2 : 1, L = wSpisie(), dod = zeZdjeciami && !u.poziomo ? 60 : 0;
-    const tyt0 = u.poziomo ? 62 : stol ? 100 : 80, tyt = tyt0 + dod, wys = stol ? 54 : 52, miejsce = u.H - tyt - (stol ? 34 : 18);
-    const ile = Math.max(1, Math.floor(miejsce / wys)) * kol, strony = [], duze = stol ? 31 : 29, mal = stol ? 24 : 22, sLat = szerokosc('2001\u201304', mal, 0) + 4, sIle = szerokosc('99 filmów', mal, 0) + 4;
+    const stol = u.tryb === 'stol', L = wSpisie(), dod = zeZdjeciami ? (u.poziomo ? 52 : 60) : 0;
+    const tyt0 = u.poziomo ? 58 : stol ? 100 : 80, tyt = tyt0 + dod, wys = stol ? 54 : 52, miejsce = u.H - tyt - (u.poziomo ? 8 : stol ? 34 : 18);
+    const ile = Math.max(1, Math.floor(miejsce / wys)), strony = [], duze = stol ? 31 : 29, mal = u.poziomo ? 20 : stol ? 24 : 22, sLat = szerokosc('2001\u201304', mal, 0) + 4, sIle = Math.max(...L.map((a) => szerokosc(a.filmy.length ? ileFilmow(a.filmy.length) : 'zdjęcia', mal, 0))) + 5;
     const jestZakres = L.some((a) => a.rok.length > 4), sRok = jestZakres ? sLat : szerokosc('2009', mal, 0) + 6;
-    const pole = (u.W - (stol ? u.W * .13 : 43) - (kol - 1) * 24) / kol - sRok - sIle - 20 - (zeZdjeciami ? 28 : 0);
+    const pole = (u.W - (stol ? u.W * .13 : 43)) - sRok - sIle - 20 - (zeZdjeciami ? 28 : 0);
     for (let i = 0, nr = 0; i < L.length; i += ile, nr++) {
       const cz = L.slice(i, i + ile), r = los('spis' + nr);
       const wpisy = cz.map((a) => {
-        const d = dopasuj(a.surowaNazwa, pole, wys - 2, duze, 21);
+        const d = dopasuj(a.surowaNazwa, pole, wys - 2, duze, u.poziomo ? 18 : 21);
         return `<li><${wpis(a, 'wpis')}><span class="nazwa" style="font-size:${d.w}px">${pisz(d, pole, () => 0)}</span> <span class="rok" style="width:${px(sRok)}px">${a.rok}</span> <span class="ile" style="width:${px(sIle)}px">${a.filmy.length && filtr !== 'zdjecia' ? ileFilmow(a.filmy.length) : 'zdjęcia'}</span>${zeZdjeciami ? `<span class="ma-zdjecia">${a.zdjecia && a.filmy.length && filtr === 'wszystko' ? `${IKONY.zdjecia}<span class="ukryte">i zdjęcia</span>` : ''}</span>` : ''}</${filtr === 'zdjecia' ? 'a' : 'button'}></li>`;
       }).join('');
-      const zajete = tyt + wys * Math.ceil(cz.length / kol), wolne = u.H - zajete, s = Math.min(stol ? 96 : 76, wolne - 40);
+      const zajete = tyt + wys * cz.length, wolne = u.H - zajete, s = Math.min(stol ? 96 : 76, wolne - 40);
       strony.push(strona(`<div class="spis" style="--wys:${wys}px;--mal:${mal}px;--tyt:${tyt0}px;--dod:${dod}px">${nr === 0 ? '<h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>' + przelacznik() : ''}<ul>${wpisy}</ul></div>${s > 50 ? `<i class="naklejka" style="${naStrone({ x: u.W * .68, y: u.H - s - 26 - Math.max(0, wolne - 160) * .4, w: s, h: s })};--o:8deg" aria-hidden="true">${naklejka(L[0], 1)}</i>` : ''}`));
     }
     return { rodzaj: 'spis', strony };
   }
 
   // ---------- scena ----------
-  const okladka = () => wezel(`<div class="okladka" data-akcja="otworz"><div class="okl-w"><div class="etykieta">Album rodzinny</div>${D.okladka ? `<span class="okl-foto"><img src="${D.okladka}" alt="Zdjęcie rodziny" draggable="false"></span>` : ''}${zakres ? `<p class="okl-lata">${zakres}</p>` : ''}</div></div>`);
+  const okladka = () => wezel(`<div class="okladka" data-akcja="otworz"><div class="okl-w"><div class="etykieta">Album rodzinny</div>${zakres ? `<p class="okl-lata">${zakres}</p>` : ''}</div></div>`);
   const S = {};
   let tryb;
   function podzial(u) {
     tryb = u;
     scena.innerHTML = `<div class="ksiega"><div class="deska l"></div><div class="deska p"></div><div class="brzeg l"></div><div class="brzeg p"></div>
       <div class="slot l"><div class="tu"></div><div class="cien"></div></div><div class="slot p"><div class="tu"></div><div class="cien"></div></div>
-      <div class="kartka"><div class="lico"><div class="tu"></div><div class="cien"></div></div><div class="odwrot"><div class="tu"></div><div class="cien"></div></div></div><div class="pergamin"></div></div>`;
+      <div class="kartka"><div class="lico"><div class="tu"></div><div class="cien"></div></div><div class="odwrot"><div class="tu"></div><div class="cien"></div></div></div><div class="gnij perg"></div><div class="gnij"></div></div>`;
     const q = (s) => scena.querySelector(s);
-    Object.assign(S, { ksiega: q('.ksiega'), lewa: q('.slot.l .tu'), prawa: q('.slot.p .tu'), cL: q('.slot.l .cien'), cP: q('.slot.p .cien'), slotP: q('.slot.p'), kartka: q('.ksiega .kartka'), lico: q('.ksiega .lico .tu'), odwrot: q('.ksiega .odwrot .tu'), cLico: q('.ksiega .lico .cien'), cOdw: q('.ksiega .odwrot .cien'), perg: q('.pergamin') });
+    Object.assign(S, { ksiega: q('.ksiega'), lewa: q('.slot.l .tu'), prawa: q('.slot.p .tu'), cL: q('.slot.l .cien'), cP: q('.slot.p .cien'), slotP: q('.slot.p'), kartka: q('.ksiega .kartka'), lico: q('.ksiega .lico .tu'), odwrot: q('.ksiega .odwrot .tu'), cLico: q('.ksiega .lico .cien'), cOdw: q('.ksiega .odwrot .cien') });
+    S.karta = giecie(q('.gnij:not(.perg)'), u); S.perg = giecie(q('.gnij.perg'), u);
     return [spisy(u), ...D.albumy.map((a) => stronyAlbumu(a, u))];
   }
+  /* Zginana kartka: pionowe paski połączone jak łańcuszek. Każdy pokazuje swój kawałek strony,
+     a drobna różnica kątów między nimi daje wygięcie papieru. */
+  const PASKI = 9;
+  function giecie(el, u) {
+    const N = PASKI, w = u.W / N, paski = []; let rodzic = el;
+    for (let i = 0; i < N; i++) {
+      const p = wezel(`<div class="pas"><div class="przod"><div class="tu"></div><div class="mrok"></div></div><div class="tyl"><div class="tu"></div><div class="mrok"></div></div></div>`);
+      p.style.cssText = `left:${i ? w : 0}px;width:${w + (i < N - 1 ? .6 : 0)}px`; // włos zakładki, żeby między paskami nie było szpar
+      const [pt, pm, tt, tm] = p.querySelectorAll('.tu, .mrok');
+      pt.style.cssText = `left:${-i * w}px`; tt.style.cssText = `left:${-(N - 1 - i) * w}px`;
+      rodzic.append(p); rodzic = p; paski.push({ p, pt, pm, tt, tm });
+    }
+    const kopia = (s) => { if (!s) return []; const k = s.el.cloneNode(true); k.querySelectorAll('img').forEach((o) => { o.decoding = 'sync'; }); return [k]; };
+    return {
+      wloz(przod, tyl) { for (const q of paski) { q.pt.replaceChildren(...kopia(przod)); q.tt.replaceChildren(...kopia(tyl)); } },
+      pokaz(tak) { el.classList.toggle('widac', tak); if (!tak) el.style.opacity = ''; },
+      katy(a) { // kąt każdego paska względem stołu, w stopniach
+        for (let i = 0; i < N; i++) {
+          const q = paski[i], m = Math.sin(a[i] * Math.PI / 180);
+          q.p.style.transform = `rotateY(${-(a[i] - (i ? a[i - 1] : 0))}deg)`;
+          q.pm.style.opacity = m * .2; q.tm.style.opacity = m * .16;
+        }
+      },
+      krycie(o) { el.style.opacity = o; }
+    };
+  }
+  // wygięcie: najpierw prowadzi wolny brzeg, przy opadaniu zostaje z tyłu, bo hamuje go powietrze
+  const katyKartki = (baza, wygiecie, max) => Array.from({ length: PASKI }, (_, i) => miedzy(0, baza + (i / (PASKI - 1) * 2 - 1) * wygiecie, max));
+
   const oznacz = (s, st) => { s.el.classList.toggle('lewa', st === 'l'); s.el.classList.toggle('prawa', st === 'p'); s.el.dataset.akcja = st === 'l' ? 'poprzednia' : 'nastepna'; return s.el; };
 
   const pasek = document.getElementById('pasek');
@@ -286,7 +314,7 @@
      p = 0: cały zamknięty album na stole, p = 1: otwarty album z bliska. */
   function kamera(p) {
     if (tryb.tryb === 'stol') return p === 1 ? 'none' : `translate3d(${-tryb.W / 2 * (1 - p)}px,0,0) scale(${.9 + .1 * p})`;
-    const s0 = tryb.poziomo ? .84 : .8, s = s0 + (1 - s0) * p;
+    const s0 = .8, s = s0 + (1 - s0) * p;
     return p === 1 ? 'none' : `translate3d(${((tryb.W * (1 - s0)) / 2 + 9) * (1 - p)}px,${tryb.H * (1 - s0) * .42 * (1 - p)}px,0) scale(${s})`;
   }
   let okl;
@@ -295,7 +323,7 @@
   function ustaw(w) {
     const zam = w.rodzaj === 'okladka', stol = tryb.tryb === 'stol';
     for (const c of [S.cL, S.cP]) c.style.opacity = 0;
-    S.perg.style.visibility = 'hidden';
+    S.karta.pokaz(false); S.perg.pokaz(false);
     S.ksiega.classList.toggle('otwarta', !zam);
     S.ksiega.style.transform = kamera(zam ? 0 : 1);
     pasek.style.opacity = '';
@@ -332,43 +360,43 @@
     };
   }
 
-  // Pergamin między kartkami: rusza chwilę po kartce, na końcu znika.
-  function pergamin(t, kat) {
-    S.perg.style.visibility = t > .01 && t < .99 ? 'visible' : 'hidden';
-    S.perg.style.transform = `translateZ(${1 + 2 * t}px) rotateY(${-kat(Math.max(0, (t - .1) / .9))}deg)`;
-    S.perg.style.opacity = .82 * miedzy(0, t / .12, 1) * miedzy(0, (1 - t) / .25, 1);
-  }
+  // Komputer, tablet i telefon na boku: cała kartka przechodzi z prawej strony na lewą, a za nią cienki pergamin.
   function przejscieStol(a, b) {
     if (a.rodzaj === 'okladka') return otwieranie(b);
-    wstaw(S.odwrot, oznacz(b.strony[0], 'l')); wstaw(S.lewa, oznacz(a.strony[0], 'l')); wstaw(S.lico, oznacz(a.strony[1], 'p'));
-    wstaw(S.prawa, oznacz(b.strony[1], 'p'));
-    S.kartka.classList.add('widac');
+    S.karta.wloz(oznacz(a.strony[1], 'p') && a.strony[1], oznacz(b.strony[0], 'l') && b.strony[0]);
+    const katy = (t) => katyKartki(180 * t, 34 * Math.sin(2 * Math.PI * t), 180);
+    let gotowe = false;
     return {
       postep(t) {
-        const s = Math.sin(t * Math.PI);
-        S.kartka.style.transform = `translateZ(2px) rotateY(${-180 * t}deg)`; 
-        pergamin(t, (x) => 180 * x);
-        S.cLico.style.opacity = s * .6; S.cOdw.style.opacity = s * .6;
-        S.cP.style.opacity = .5 * (1 - t); S.cL.style.opacity = t > .5 ? (1 - t) * .8 : 0;
+        S.karta.katy(katy(t));
+        const g = miedzy(0, (t - .07) / .93, 1); S.perg.katy(katy(g)); S.perg.krycie(.85 * miedzy(0, t / .1, 1) * miedzy(0, (1 - t) / .2, 1));
+        if (!gotowe) { gotowe = true; S.karta.pokaz(true); S.perg.pokaz(true); wstaw(S.lewa, oznacz(a.strony[0], 'l')); wstaw(S.prawa, oznacz(b.strony[1], 'p')); }
+        S.cP.style.opacity = .55 * (1 - t) * (1 - t); S.cL.style.opacity = t > .5 ? .6 * Math.sin(t * Math.PI) : 0;
       }, koniec() {}
     };
   }
-  // telefon: wolny brzeg kartki trzyma się palca, grzbiet jest przy lewej krawędzi ekranu
-  function katDla(x) {
-    const P = 1700, W = tryb.W, c = W / 2; let a = 0, b = Math.PI / 2;
-    for (let i = 0; i < 22; i++) { const m = (a + b) / 2, px = c + (W * Math.cos(m) - c) * P / (P - W * Math.sin(m)); if (px > x) a = m; else b = m; }
-    return a * 180 / Math.PI;
+  // Telefon: wolny brzeg kartki trzyma się palca, grzbiet jest przy lewej krawędzi ekranu.
+  function katyTelefon(x, t) {
+    const P = 1700, W = tryb.W, c = W / 2, w = W / PASKI, zg = 30 * Math.sin(Math.PI * Math.min(1, t)); let a = 0, b = 125, k;
+    for (let i = 0; i < 18; i++) {
+      const m = (a + b) / 2; let X = 0, Z = 0; k = katyKartki(m, zg, 180);
+      for (const s of k) { X += w * Math.cos(s * Math.PI / 180); Z += w * Math.sin(s * Math.PI / 180); }
+      if (c + (X - c) * P / (P - Z) > x) a = m; else b = m;
+    }
+    return k;
   }
   function przejscieTelefon(a, b) {
     if (a.rodzaj === 'okladka') return otwieranie(b);
-    wstaw(S.lico, oznacz(a.strony[0], '')); wstaw(S.prawa, oznacz(b.strony[0], ''));
-    S.kartka.classList.add('widac');
+    S.karta.wloz(oznacz(a.strony[0], '') && a.strony[0], null);
+    let gotowe = false;
     return {
       postep(t) {
-        S.kartka.style.transform = `translateZ(2px) rotateY(${-katDla(tryb.W * (1 - t))}deg)`;
-        pergamin(t, (x) => katDla(tryb.W * (1 - x)));
-        S.cLico.style.opacity = Math.min(1, t * 1.2) * .5; S.cP.style.opacity = .45 * (1 - t);
-        S.kartka.style.opacity = 1 - miedzy(0, (t - .93) / .07, 1);
+        const x = tryb.W * (1 - t * 1.04);
+        S.karta.katy(katyTelefon(x, t));
+        const g = Math.max(0, (t - .09) / .91); S.perg.katy(katyTelefon(tryb.W * (1 - g * 1.04), g)); S.perg.krycie(.8 * miedzy(0, t / .15, 1) * miedzy(0, (1 - t) / .3, 1));
+        if (!gotowe) { gotowe = true; S.karta.pokaz(true); S.perg.pokaz(true); wstaw(S.prawa, oznacz(b.strony[0], '')); }
+        S.cP.style.opacity = .5 * (1 - t);
+        S.karta.krycie(1 - miedzy(0, (t - .9) / .1, 1));
       }, koniec() {}
     };
   }
@@ -385,8 +413,17 @@
     uklad, rozdzialy: podzial, ustaw,
     pusta,
     przejscie: (a, b) => (tryb.tryb === 'stol' ? przejscieStol(a, b) : przejscieTelefon(a, b)),
-    tZPalca: (u, wPrzod) => (wPrzod ? u : 1 - u),
-    czas: (a) => (a.rodzaj === 'okladka' ? 1500 : tryb.tryb === 'stol' ? 950 : 700),
-    lagodz: (p) => p * p * p * (p * (6 * p - 15) + 10), // rusza i staje bez szarpnięcia
+    /* Kartka idzie za ręką. Rozkładówka: chwycone miejsce wędruje po łuku na drugą stronę grzbietu,
+       więc ruch od brzegu do brzegu przewraca całą kartkę. Jedna strona: brzeg trzyma się palca. */
+    tZPalca(droga, x0, wPrzod, a) {
+      let t = miedzy(0, droga / tryb.W, 1);
+      if (tryb.tryb === 'stol' && a.rodzaj !== 'okladka') {
+        const grzbiet = tryb.poziomo ? tryb.W : document.documentElement.clientWidth / 2;
+        t = Math.acos(miedzy(-1, 1 - droga / Math.max(Math.abs(x0 - grzbiet), tryb.W * .3), 1)) / Math.PI;
+      }
+      return wPrzod ? t : 1 - t;
+    },
+    czas: (a) => (a.rodzaj === 'okladka' ? 1500 : tryb.tryb === 'stol' ? 1150 : 800),
+    lagodz: (p) => (1 - Math.cos(Math.PI * Math.pow(p, .9))) / 2, // rusza od razu po dotknięciu, staje bez szarpnięcia
   });
 })();

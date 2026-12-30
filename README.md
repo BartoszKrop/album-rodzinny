@@ -36,4 +36,3 @@ Potrzebny jest Node.js 20 lub nowszy. Zapisz linki w pliku `playlisty.txt` (git 
 - Zmiana hasła: zmień sekret `HASLO` i uruchom aktualizację. Stare wersje pliku zostają w historii repozytorium i nadal otwiera je stare hasło.
 
 Okładka i naklejki to własne rysunki SVG. Kroje: Oooh Baby i Mynerve (licencja OFL, pliki w czcionki/).
-- Zdjęcie na okładce jest zaszyfrowane w `okladka.bin`. Zmiana zdjęcia albo hasła: `HASLO=... node skrypt/okladka.mjs zdjecie.webp` (najlepiej do 300 KB). Samego zdjęcia nie wkładaj do repozytorium.

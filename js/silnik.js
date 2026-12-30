@@ -7,7 +7,7 @@
    pusta(rozdzial)    -> { el, filmy: [] }  strona wyrównująca do pełnej rozkładówki
    ustaw(widok)       -> pokazuje widok w spoczynku
    przejscie(a, b)    -> { postep(t), koniec() }  a zawsze leży przed b; t = 0 to a, t = 1 to b
-   tZPalca(u, wPrzod) -> t dla przesunięcia palca u (0..1 szerokości strony)
+   tZPalca(droga, x0, wPrzod, a) -> t dla chwytu w x0 i przesunięcia o tyle pikseli
    czas(a, b), lagodz -> długość i krzywa ruchu
    filtruj(co)        -> co pokazuje spis: wszystko, filmy albo zdjecia */
 (() => {
@@ -118,6 +118,7 @@
       if (k.rodzaj === 'okladka') return 0;
       if (k.film) { const n = widoki.findIndex((w) => w.filmy && w.filmy.includes(k.film)); if (n > 0) return n; }
       const n = widoki.findIndex((w) => w.rodzaj === k.rodzaj && (!k.album || w.album.id === k.album));
+      if (n > 0 && k.czesc) return n + Math.floor(k.czesc * widoki.filter((w) => w.rodzaj === 'spis').length + .01); // obrót ekranu w środku długiego spisu
       return n < 0 ? 1 : n;
     }
     let rozmiar = '';
@@ -131,11 +132,12 @@
       akt = szukajWidoku(kotwica);
       K.ustaw(widoki[akt], widoki);
       poZmianie({ cicho: true });
+      scena.animate([{ opacity: .2 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }); // obrót telefonu bez mrugnięcia
     }
 
     function poZmianie({ fokus, film, cicho } = {}) {
       const w = widoki[akt];
-      if (!cicho) kotwica = { rodzaj: w.rodzaj, album: w.album && w.album.id, film: film || (w.filmy && w.filmy[0]) };
+      if (!cicho) kotwica = { rodzaj: w.rodzaj, czesc: w.rodzaj === 'spis' ? w.czesc / widoki.filter((x) => x.rodzaj === 'spis').length : 0, album: w.album && w.album.id, film: film || (w.filmy && w.filmy[0]) };
       document.body.dataset.widok = w.rodzaj;
       const wl = (akcja, tak) => $$(`[data-akcja="${akcja}"]`).forEach((b) => b.tagName === 'BUTTON' && b.setAttribute('aria-disabled', String(!tak)));
       wl('poprzednia', akt > 0); wl('nastepna', akt < widoki.length - 1); wl('spis', w.rodzaj !== 'spis');
@@ -198,7 +200,7 @@
     // ---------- gest palcem ----------
     const zwolnij = (p) => 1 - Math.pow(1 - p, 3);
     strefa.addEventListener('pointerdown', (e) => {
-      if (okna.length || !e.isPrimary || (e.pointerType === 'mouse' && uklad.tryb === 'stol') || e.button) return;
+      if (okna.length || !e.isPrimary || e.button) return;
       if (ruch && ruch.dokoncz) ruch.dokoncz();
       gest = { x: e.clientX, y: e.clientY, id: e.pointerId, czas: e.timeStamp, dx: 0, v: 0, ost: e.clientX, ostT: e.timeStamp };
       tlumKlik = false;
@@ -216,7 +218,7 @@
         if (gest.n !== null && !bezRuchu.matches) {
           const a = widoki[Math.min(n, akt)], b = widoki[Math.max(n, akt)];
           ruch = { n, t: gest.wPrzod ? 0 : 1, tr: K.przejscie(a, b, widoki) };
-          gest.a = a; gest.b = b;
+          gest.a = a; gest.b = b; document.body.classList.add('trzyma');
           ruch.tr.postep(ruch.t); document.body.classList.add('w-ruchu');
         }
         return;
@@ -224,14 +226,17 @@
       const dt = e.timeStamp - gest.ostT;
       if (dt > 0) { gest.v = .6 * gest.v + .4 * (e.clientX - gest.ost) / dt; gest.ost = e.clientX; gest.ostT = e.timeStamp; }
       gest.dx = dx;
-      const u = miedzy(0, (gest.wPrzod ? -dx : dx) / uklad.W, 1);
-      gest.u = u;
-      if (ruch) { ruch.t = K.tZPalca(u, gest.wPrzod, gest.a, gest.b); ruch.tr.postep(ruch.t); }
+      const droga = Math.max(0, gest.wPrzod ? -dx : dx);
+      gest.u = droga / uklad.W;
+      if (ruch) {
+        ruch.t = K.tZPalca(droga, gest.x, gest.wPrzod, gest.a); gest.u = gest.wPrzod ? ruch.t : 1 - ruch.t;
+        const ob = ruch; if (!ob.czeka) { ob.czeka = true; requestAnimationFrame(() => { ob.czeka = false; if (ruch === ob && !ob.zyje) ob.tr.postep(ob.t); }); } // najwyżej raz na klatkę
+      }
       else if (gest.n === null && !bezRuchu.matches) scena.style.transform = `translateX(${dx * .12}px)`;
     });
     function koniecGestu(e, przerwany) {
       if (!gest || e.pointerId !== gest.id) return;
-      const g = gest; gest = null;
+      const g = gest; gest = null; document.body.classList.remove('trzyma');
       if (!g.trwa) return;
       setTimeout(() => { tlumKlik = false; }, 60); // tłumimy tylko klik z tego gestu, nie następne dotknięcie paska
       if (g.n === null) {
@@ -240,7 +245,7 @@
         return;
       }
       const v = g.wPrzod ? -g.v : g.v;
-      const dalej = !przerwany && (v > .35 || (g.u > .28 && v > -.2));
+      const dalej = !przerwany && (v > .35 || (g.u > (uklad.tryb === 'stol' ? .4 : .28) && v > -.2));
       if (!ruch) { if (dalej) idz(g.n); return; }
       const ob = ruch, doT = dalej === g.wPrzod ? 1 : 0;
       const zostalo = Math.abs(doT - ob.t);
@@ -369,6 +374,7 @@
 
     let zegarRozmiaru;
     addEventListener('resize', () => { clearTimeout(zegarRozmiaru); zegarRozmiaru = setTimeout(przebuduj, 90); });
+    addEventListener('orientationchange', () => setTimeout(przebuduj, 450)); // iPhone podaje nowy rozmiar z opóźnieniem
     rozmiar = zmierz(); zbuduj(); K.ustaw(widoki[0], widoki); poZmianie({ cicho: true });
     document.body.focus();
 

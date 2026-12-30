@@ -11,14 +11,6 @@
   };
   const paczka = fetch('dane.json', { cache: 'no-cache' }).then((o) => { if (!o.ok) throw new Error('brak danych'); return o.json(); });
   paczka.catch(() => {});
-  const zdjecie = fetch('okladka.bin', { cache: 'no-cache' }).then((o) => (o.ok ? o.arrayBuffer() : null)).catch(() => null);
-  async function zdjecieOkladki(surowy) { // też zaszyfrowane; bez niego okładka jest po prostu bez zdjęcia
-    try {
-      const b = await Promise.race([zdjecie, new Promise((ok) => setTimeout(ok, 3000))]); if (!b) return null;
-      const k = await crypto.subtle.importKey('raw', surowy, 'AES-GCM', false, ['decrypt']);
-      return URL.createObjectURL(new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12))], { type: 'image/webp' }));
-    } catch { return null; }
-  }
 
   async function wyprowadz(haslo, p) {
     const m = await crypto.subtle.importKey('raw', new TextEncoder().encode(haslo.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
@@ -44,7 +36,7 @@
     try { const n = JSON.parse(localStorage.getItem(NOWSZE)); if (n && n.do === p.iv) return await odszyfruj(surowy, n); if (n) localStorage.removeItem(NOWSZE); } catch { /* zostają dane ze strony */ }
     return dane;
   }
-  async function odswiez() { (await import('./odswiez.mjs?v=7')).odswiez(otwarty.dane, zapiszNowsze); }
+  async function odswiez() { (await import('./odswiez.mjs?v=8')).odswiez(otwarty.dane, zapiszNowsze); }
   document.addEventListener('click', (e) => {
     const napis = e.target.closest('.etykieta');
     if (!napis || (!otwarty && !napis.closest('#brama'))) return;
@@ -60,11 +52,11 @@
   async function otworz(dane0, surowy, p) {
     const dane = await nowsze(surowy, p, dane0);
     otwarty = { surowy, p, dane: structuredClone(dane) };
-    window.DANE = dane; dane.okladka = await zdjecieOkladki(surowy);
+    window.DANE = dane;
     await Promise.all(['Oooh Baby', 'Mynerve'].map((k) => document.fonts.load(`20px "${k}"`, 'Zażółć 1'))).catch(() => {}); // układ stron mierzy pismo
     $('album').hidden = false;
-    await skrypt('js/silnik.js?v=7');
-    await skrypt('js/album.js?v=7');
+    await skrypt('js/silnik.js?v=8');
+    await skrypt('js/album.js?v=8');
     await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
     const b = $('brama'), scena = $('scena'), karta = formularz.getBoundingClientRect();
     const bezRuchu = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -81,11 +73,11 @@
       const wejscie = scena.animate([{ transform: `translate(${-dx}px,${-dy}px) scale(${1 / s})` }, { transform: 'none' }], ruch);
       formularz.animate([{ transform: 'none' }, { transform: `translate(${dx}px,${dy}px) scale(${s})` }], ruch);
       formularz.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-in-out', fill: 'both' });
-      if (!poHasle && !dane.okladka) setTimeout(otwieraj, 330); // okładka zaczyna się otwierać, zanim zbliżenie się skończy, więc ruch nie staje
+      if (!poHasle) setTimeout(otwieraj, 330); // okładka zaczyna się otwierać, zanim zbliżenie się skończy, więc ruch nie staje
       await wejscie.finished; wejscie.cancel(); scena.style.transformOrigin = '';
     }
     b.remove();
-    if (poHasle) odswiez(); else if (dane.okladka && !bezRuchu) setTimeout(otwieraj, 1100); else otwieraj(); // chwila na zdjęcie z okładki
+    if (poHasle) odswiez(); else otwieraj();
     setTimeout(() => document.body.classList.remove('samo'), 1500);
   }
 
