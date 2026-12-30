@@ -286,15 +286,14 @@ img { display: block; }
 /* przybliżanie strony */
 .lupka { position: absolute; z-index: 5; top: max(8px, env(safe-area-inset-top, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); display: none; flex-direction: row-reverse; gap: 6px; }
 [data-widok="album"] .lupka { display: flex; }
-.lupka button, .ozdabiaj { min-width: 42px; height: 38px; padding: 0 12px; border-radius: 9px; background: linear-gradient(180deg, #fbf9f2, #efeadc); color: var(--atrament); font: 400 26px/1 var(--druk); box-shadow: 0 1px 2px rgba(0,0,0,.4), 1px 4px 8px rgba(0,0,0,.24); }
+.lupka button { min-width: 42px; height: 38px; padding: 0 12px; border-radius: 9px; background: linear-gradient(180deg, #fbf9f2, #efeadc); color: var(--atrament); font: 400 26px/1 var(--druk); box-shadow: 0 1px 2px rgba(0,0,0,.4), 1px 4px 8px rgba(0,0,0,.24); }
 .lupka button[data-z="1.4"] { order: -1; }
-.lupka [data-z="0"], .ozdabiaj { font-size: 18px; }
-@media (hover: hover) { .lupka button:hover, .ozdabiaj:hover { filter: brightness(1.05); }
+.lupka [data-z="0"] { font-size: 18px; }
+@media (hover: hover) { .lupka button:hover { filter: brightness(1.05); }
   /* rozkładówka: przypięte do górnych rogów kartek, na samym brzegu, więc nie zasłaniają zdjęć */
   [data-tryb="stol"] .lupka { top: max(2px, calc((100% - var(--pas)) / 2 - var(--H) / 2 + 3px)); right: max(4px, calc(50% - var(--W) + 8px)); }
-  [data-tryb="stol"] .ozdabiaj { top: max(2px, calc((100% - var(--pas)) / 2 - var(--H) / 2 + 3px)); left: max(4px, calc(50% - var(--W) + 8px)); }
-  [data-tryb="stol"] .lupka button, [data-tryb="stol"] .ozdabiaj { height: 29px; min-height: 0; min-width: 38px; font-size: 22px; }
-  [data-tryb="stol"] .lupka [data-z="0"], [data-tryb="stol"] .ozdabiaj { font-size: 16px; }
+  [data-tryb="stol"] .lupka button { height: 29px; min-height: 0; min-width: 38px; font-size: 22px; }
+  [data-tryb="stol"] .lupka [data-z="0"] { font-size: 16px; }
 }
 @media (hover: none) { .lupka button[data-z="1.4"], .lupka button[data-z="0.714"] { display: none; } } /* na ekranie dotykowym wystarczy szczypanie */
 .przyblizone #strefa { cursor: grab; }
@@ -303,8 +302,6 @@ img { display: block; }
 .w-ruchu .lupka { visibility: hidden; }
 
 /* ozdabianie */
-.ozdabiaj { position: absolute; z-index: 5; top: max(8px, env(safe-area-inset-top, 0px)); left: max(8px, env(safe-area-inset-left, 0px)); }
-.w-ruchu .ozdabiaj, .przyblizone .ozdabiaj { visibility: hidden; }
 .dopisek { position: absolute; z-index: 3; white-space: nowrap; font-family: var(--pismo); line-height: 1.1; -webkit-text-stroke: .35px currentColor; transform: translate(-50%, -50%) rotate(var(--o, 0deg)); pointer-events: none; }
 .dopisek.wielkie { letter-spacing: .06em; }
 .cz-druk { font-family: var(--druk); }

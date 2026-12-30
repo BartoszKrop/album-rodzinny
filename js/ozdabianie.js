@@ -44,21 +44,6 @@
     let ile = 0; for (let i = 3; i < p.length; i += 4) if (p[i] < 200) ile++;
     return ile > 40;
   }
-  const stronyWidoku = () => (window.__album.widok().strony || []).filter((s) => s.el && s.el.model && s.el.model.el.length);
-
-  const guzik = wezel('<button type="button" class="ozdabiaj" hidden>✎ Ozdabiaj</button>');
-  $('#album').append(guzik);
-  const pokazGuzik = () => { const w = window.__album && window.__album.widok(); guzik.hidden = !(mozna() && w && w.rodzaj === 'album' && stronyWidoku().length); };
-  document.addEventListener('album-widok', () => setTimeout(pokazGuzik, 0));
-  guzik.addEventListener('click', () => {
-    const s = stronyWidoku();
-    if (s.length === 1) return otworz(s[0].el);
-    const okno = wezel('<div class="okno pytanie" role="dialog" aria-modal="true" aria-label="Którą stronę ozdobić?"><div class="tlo"></div><div class="karta-szukaj"><h2>Którą stronę?</h2><div class="przyciski"><button type="button" class="guzik tak2">Lewą</button><button type="button" class="guzik tak2">Prawą</button></div></div></div>');
-    $('.tlo', okno).addEventListener('click', () => zamknijOkno());
-    $$('.tak2', okno).forEach((b, i) => b.addEventListener('click', () => { zamknijOkno(); setTimeout(() => otworz(s[i].el), 120); }));
-    otworzOkno(okno, () => {});
-  });
-
   window.Ozdabianie = { mozna, otworz: (el) => { if (!$('.okno')) otworz(el); } };
 
   function otworz(zrodlo) {
