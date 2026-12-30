@@ -111,9 +111,9 @@ img { display: block; }
 .foto .mini { width: 100%; height: 100%; aspect-ratio: auto; }
 .foto .wycieta { padding: 0; background: none; box-shadow: none; }
 .wycieta > svg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; overflow: visible; stroke-linejoin: round; }
-.wycieta > svg path { fill: #2b2436; stroke: #2b2436; stroke-width: 7; opacity: .1; transform: translate(2px, 4px); }
-.wycieta > svg path:nth-child(2) { stroke-width: 6; opacity: .3; transform: translate(.4px, .8px); }
-.wycieta > svg path:nth-child(3) { fill: #fff; stroke: #fff; stroke-width: 5; opacity: 1; transform: none; }
+.wycieta > svg:not(.kreski) path { fill: #2b2436; stroke: #2b2436; stroke-width: 7; opacity: .1; transform: translate(2px, 4px); }
+.wycieta > svg:not(.kreski) path:nth-child(2) { stroke-width: 6; opacity: .3; transform: translate(.4px, .8px); }
+.wycieta > svg:not(.kreski) path:nth-child(3) { fill: #fff; stroke: #fff; stroke-width: 5; opacity: 1; transform: none; }
 .wykroj { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 .foto .mini img { object-position: 50% 36%; } /* głowy są zwykle w górnej połowie kadru */
 .wycieta .odtworz { right: auto; bottom: auto; }
