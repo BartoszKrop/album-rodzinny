@@ -476,12 +476,23 @@
   let okl;
   const wezOkladke = () => (okl = okl || okladka());
 
+  const lekki = () => document.body.classList.contains('lekki');
+  // Płaska kartka: zwęża się do grzbietu, a na rozkładówce rozszerza się po drugiej stronie (ujemna skala i druga, zwrotna, na treści).
+  function plasko(przod, tyl) {
+    let strona_ = null;
+    return (t) => {
+      const druga = !!tyl && t >= .5;
+      if (druga !== strona_) { strona_ = druga; wstaw(S.lico, ...[druga ? tyl : przod].filter(Boolean)); S.lico.style.transform = druga ? 'scaleX(-1)' : ''; }
+      S.kartka.style.transform = `scaleX(${tyl ? 1 - 2 * t : 1 - t})`;
+    };
+  }
+
   function ustaw(w, widoki) {
     const gdzie = w.nr / Math.max(1, widoki.length - 1), warstw = (x) => (1 + 3 * x).toFixed(2);
     S.ksiega.style.setProperty('--kP', warstw(1 - gdzie)); S.ksiega.style.setProperty('--kL', warstw(gdzie));
     const zam = w.rodzaj === 'okladka', stol = tryb.tryb === 'stol';
     for (const c of [S.cL, S.cP]) c.style.opacity = 0;
-    S.karta.pokaz(false); S.perg.pokaz(false);
+    S.karta.pokaz(false); S.perg.pokaz(false); S.lico.style.transform = '';
     S.ksiega.classList.toggle('otwarta', !zam);
     S.ksiega.style.transform = kamera(zam ? 0 : 1);
     pasek.style.opacity = '';
@@ -499,6 +510,19 @@
   // Otwieranie okładki: obrót okładki i zbliżenie to jeden ciągły ruch, bez podmiany obrazu.
   function otwieranie(b) {
     const stol = tryb.tryb === 'stol';
+    if (lekki()) {
+      wstaw(S.prawa, stol ? oznacz(b.strony[1], 'p') : oznacz(b.strony[0], ''));
+      wstaw(S.lewa); S.ksiega.classList.remove('otwarta'); S.kartka.classList.add('widac'); S.kartka.style.opacity = 1;
+      const kartka = plasko(wezOkladke(), stol ? oznacz(b.strony[0], 'l') : null);
+      let nawigacja = null;
+      return {
+        postep(t) {
+          S.ksiega.style.transform = kamera(t); kartka(t);
+          const teraz = t < .45 ? 'okladka' : 'spis';
+          if (teraz !== nawigacja) { nawigacja = teraz; document.body.dataset.widok = teraz; }
+        }, koniec() {}
+      };
+    }
     wstaw(S.lewa); wstaw(S.lico, wezOkladke());
     wstaw(S.odwrot, wezel('<div class="wnetrze"></div>'), ...(stol ? [oznacz(b.strony[0], 'l')] : []));
     wstaw(S.prawa, stol ? oznacz(b.strony[1], 'p') : oznacz(b.strony[0], ''));
@@ -521,6 +545,11 @@
   // Komputer, tablet i telefon na boku: cała kartka przechodzi z prawej strony na lewą, a za nią cienki pergamin.
   function przejscieStol(a, b) {
     if (a.rodzaj === 'okladka') return otwieranie(b);
+    if (lekki()) {
+      wstaw(S.lewa, oznacz(a.strony[0], 'l')); wstaw(S.prawa, oznacz(b.strony[1], 'p'));
+      S.kartka.classList.add('widac'); S.kartka.style.opacity = 1;
+      return { postep: plasko(oznacz(a.strony[1], 'p'), oznacz(b.strony[0], 'l')), koniec() {} };
+    }
     S.karta.wloz(oznacz(a.strony[1], 'p') && a.strony[1], oznacz(b.strony[0], 'l') && b.strony[0]);
     const katy = (t) => katyKartki(180 * t, 34 * Math.sin(2 * Math.PI * t), 180);
     let gotowe = false;
@@ -545,6 +574,10 @@
   }
   function przejscieTelefon(a, b) {
     if (a.rodzaj === 'okladka') return otwieranie(b);
+    if (lekki()) {
+      wstaw(S.prawa, oznacz(b.strony[0], '')); S.kartka.classList.add('widac'); S.kartka.style.opacity = 1;
+      return { postep: plasko(oznacz(a.strony[0], ''), null), koniec() {} };
+    }
     S.karta.wloz(oznacz(a.strony[0], '') && a.strony[0], null);
     let gotowe = false;
     return {

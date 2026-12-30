@@ -67,8 +67,12 @@ img { display: block; }
 .odwrot { transform: rotateY(180deg); }
 .wnetrze { position: absolute; top: calc(var(--obY) * -1); right: 0; bottom: calc(var(--obY) * -1); left: calc(var(--ob) * -1); border-radius: 8px 0 0 8px; border: var(--obY) solid transparent; border-left-width: var(--ob); border-right: 0; background: linear-gradient(#f4f0e9 0 0) padding-box, linear-gradient(rgba(206,150,98,.3) 0 0) border-box, #f0d6b9 url(../grafika/okladka-papier.webp) 0 0 / 460px border-box; box-shadow: inset 0 0 0 1px rgba(140,90,45,.3); }
 .cien { position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0; pointer-events: none; }
-.lico .cien, .slot.p .cien { background: linear-gradient(90deg, rgba(52,48,62,.7), rgba(52,48,62,.16) 40%, rgba(52,48,62,.34)); }
-.odwrot .cien, .slot.l .cien { background: linear-gradient(270deg, rgba(52,48,62,.7), rgba(52,48,62,.16) 40%, rgba(52,48,62,.34)); }
+/* cień w ruchu jest jednolity: gradient na całą stronę liczony w każdej klatce zacinał słabsze komputery */
+.cien { background: rgba(52,48,62,.38); }
+/* tryb lekki dla słabych komputerów: płaska kartka, bez perspektywy i pasków (włącza się sam, patrz silnik.js) */
+.lekki #scena { perspective: none; }
+.lekki .ksiega, .lekki .kartka { transform-style: flat; }
+.lekki .gnij, .lekki .odwrot, .lekki .cien { display: none; }
 /* zginana kartka z pasków */
 .gnij { position: absolute; left: 50%; top: 0; width: 50%; height: 100%; transform-style: preserve-3d; transform: translateZ(2px); visibility: hidden; pointer-events: none; }
 .gnij.perg { transform: translateZ(1px); }

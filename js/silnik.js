@@ -163,19 +163,30 @@
     function biegnij(ob, doT, czas, krzywa, poWszystkim) {
       const od = ob.t; let t0 = null;
       ob.tempo = 1; ob.zyje = true;
-      let przeszlo = 0;
+      let przeszlo = 0; const klatki = [];
       const krok = (teraz) => {
         if (!ob.zyje) return;
-        if (t0 === null) t0 = teraz;
+        if (t0 === null) t0 = teraz; else klatki.push(teraz - t0);
         przeszlo += Math.min(teraz - t0, 34) * ob.tempo; /* po zacięciu ruch idzie dalej od tego samego miejsca, bez przeskoku */ t0 = teraz;
         const p = Math.min(1, przeszlo / czas);
         ob.t = od + (doT - od) * krzywa(p);
         ob.tr.postep(ob.t);
-        if (p < 1) requestAnimationFrame(krok); else poWszystkim();
+        if (p < 1) requestAnimationFrame(krok); else { poWszystkim(); ocen(klatki); }
       };
       ob.dokoncz = () => { if (!ob.zyje) return; ob.zyje = false; ob.tr.postep(doT); poWszystkim(); };
       requestAnimationFrame(krok);
     }
+    // Jeśli pełna animacja gubi klatki (mniej więcej poniżej 40 na sekundę), to urządzenie jest za słabe: odtąd lekka.
+    function ocen(klatki) {
+      if (document.body.classList.contains('lekki') || klatki.length < 8 || document.hidden) return;
+      const s = klatki.slice().sort((x, y) => x - y);
+      if (s[s.length >> 1] > 25 || s[Math.floor(s.length * .8)] > 45) lekko();
+    }
+    function lekko() {
+      document.body.classList.add('lekki');
+      try { localStorage.setItem('album-lekki', '1'); } catch { /* tryb prywatny */ }
+    }
+    try { if (localStorage.getItem('album-lekki') === '1') lekko(); } catch { /* tryb prywatny */ }
     function zakoncz(ob, n, opcje) {
       ob.zyje = false;
       const dalej = ob.kolejka;
@@ -199,7 +210,7 @@
       const ob = { n, t: wPrzod ? 0 : 1, tr: K.przejscie(a, b, widoki) };
       ruch = ob; document.body.classList.add('w-ruchu');
       ob.tr.postep(ob.t); scena.inert = true;
-      biegnij(ob, wPrzod ? 1 : 0, K.czas(a, b), K.lagodz, () => zakoncz(ob, n, opcje));
+      biegnij(ob, wPrzod ? 1 : 0, K.czas(a, b) * (document.body.classList.contains('lekki') ? .6 : 1), K.lagodz, () => zakoncz(ob, n, opcje));
     }
     const cel = () => (ruch ? (ruch.kolejka ? ruch.kolejka.n : ruch.n) : akt);
 

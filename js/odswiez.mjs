@@ -1,6 +1,6 @@
 /* Ukryte odświeżanie. Listę filmów podaje zwykły odtwarzacz YouTube, a tytuły usługa oEmbed,
    więc nie trzeba klucza ani serwera. Wynik zostaje na tym urządzeniu. */
-import { zlozAlbum, porownaj } from './zloz.mjs?v=16';
+import { zlozAlbum, porownaj } from './zloz.mjs?v=17';
 
 let api;
 const wczytajApi = () => (api = api || new Promise((ok, zle) => {
