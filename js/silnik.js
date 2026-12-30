@@ -82,11 +82,25 @@
 
   // ---------- okna dialogowe ----------
   const okna = [];
+  // Powiększone zdjęcie i film zajmują dokładnie to, co widać. Po obrocie telefonu Safari potrafi zostać przy starym
+  // rozmiarze albo w przybliżeniu, a wtedy przycisk zamykania ucieka poza ekran.
+  function dopasujOkna() {
+    const v = window.visualViewport; if (!v) return;
+    for (const { el } of okna) if (el.matches('.lupa, .odtwarzacz')) Object.assign(el.style, { left: `${v.offsetLeft}px`, top: `${v.offsetTop}px`, width: `${v.width}px`, height: `${v.height}px`, right: 'auto', bottom: 'auto' });
+  }
+  if (window.visualViewport) { visualViewport.addEventListener('resize', dopasujOkna); visualViewport.addEventListener('scroll', dopasujOkna); }
+  addEventListener('resize', dopasujOkna);
+  addEventListener('orientationchange', () => [100, 450, 1000].forEach((ms) => setTimeout(dopasujOkna, ms)));
+  // Przycisk i gest „wstecz” w telefonie zamykają okno zamiast opuszczać album.
+  let pomin = 0;
+  addEventListener('popstate', () => { if (pomin) pomin--; else zamknijOkno(true); });
   function otworzOkno(el, poZamknieciu) {
     const tlo = $('#album');
     tlo.inert = true;
     document.body.append(el);
     okna.push({ el, poZamknieciu });
+    try { history.pushState({ okno: okna.length }, ''); } catch { /* bez historii zostaje przycisk */ }
+    dopasujOkna();
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); zamknijOkno(); }
       if (e.key !== 'Tab') return;
@@ -96,11 +110,15 @@
       else if (!e.shiftKey && (document.activeElement === o || !el.contains(document.activeElement))) { e.preventDefault(); p.focus(); }
     });
   }
-  async function zamknijOkno() {
+  // Zamknięcie nie może zależeć od animacji ani od stron pod spodem: okno znika najpóźniej po chwili, choćby coś zawiodło.
+  async function zamknijOkno(zHistorii) {
     const o = okna.pop(); if (!o) return;
-    $('#album').inert = false;
-    await o.poZamknieciu();
-    o.el.remove();
+    if (!okna.length) $('#album').inert = false;
+    o.el.style.pointerEvents = 'none';
+    const usun = () => o.el.remove();
+    setTimeout(usun, 400);
+    if (zHistorii !== true && history.state && history.state.okno) { pomin++; history.back(); }
+    try { await o.poZamknieciu(); } finally { usun(); }
   }
 
   // ---------- start ----------
@@ -382,6 +400,8 @@
         <div class="od-ekran"></div><div class="od-dol"><p>${f.tytul}</p><a href="https://youtu.be/${encodeURIComponent(f.yt)}" target="_blank" rel="noopener">Otwórz w YouTube</a></div><button type="button" class="guzik od-zamknij" aria-label="Wróć do albumu">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>`);
       const miniatura = () => $(`[data-film="${f.id}"]`, scena);
       $('.od-zamknij', el).addEventListener('click', zamknijOkno);
+      el.addEventListener('click', (e) => { if (e.target === el || e.target.className === 'od-dol') zamknijOkno(); });
+      kotwica = { ...kotwica, film: f.id };
       film = true;
       otworzOkno(el, async () => {
         const ramka = $('iframe', el); if (ramka) ramka.remove(); // od razu ucisza film
@@ -407,6 +427,7 @@
         <div class="lu-ekran"><img alt="" referrerpolicy="no-referrer" draggable="false"><p class="lu-blad" hidden>Nie udało się wczytać zdjęcia.</p></div>
         <div class="lu-dol"><button type="button" class="guzik" data-krok="-1">${IKONY.lewo}<span>Poprzednie</span></button><a href="${pierwsze.album.zdjecia}" target="_blank" rel="noopener noreferrer">Otwórz w Zdjęciach Google</a><button type="button" class="guzik" data-krok="1"><span>Następne</span>${IKONY.prawo}</button></div></div>`);
       const img = $('img', el), blad = $('.lu-blad', el), licznik = $('.lu-gora p', el);
+      kotwica = { ...kotwica, film: pierwsze.id }; // po obrocie i zamknięciu wraca strona z tym zdjęciem
       // rozmiar pod ekran: stary laptop nie musi dekodować pełnego zdjęcia z aparatu
       const bok = Math.min(2048, Math.ceil(Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) / 320) * 320);
       const adres = (f) => `${f.baza}=w${bok}-h${bok}`;
@@ -426,6 +447,11 @@
       ekran.addEventListener('touchstart', (e) => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
       ekran.addEventListener('touchend', (e) => { const dx = x0 === null ? 0 : e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) krok(dx < 0 ? 1 : -1); x0 = null; });
       $('.lu-zamknij', el).addEventListener('click', zamknijOkno);
+      ekran.addEventListener('click', (e) => { // dotknięcie czarnego tła obok zdjęcia zamyka
+        const r = img.getBoundingClientRect(), s = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+        if (!img.hidden && s && Math.abs(e.clientX - r.left - r.width / 2) <= img.naturalWidth * s / 2 && Math.abs(e.clientY - r.top - r.height / 2) <= img.naturalHeight * s / 2) return;
+        zamknijOkno();
+      });
       film = true; // obrót ekranu przebuduje album dopiero po zamknięciu
       otworzOkno(el, async () => {
         film = false; przebuduj();
@@ -446,5 +472,5 @@
   }
 
 
-  window.Silnik = { uruchom, D, FILMY, $, $$, wezel, miedzy, odmien, ileFilmow, ileW, mini, IKONY, bezRuchu };
+  window.Silnik = { otworzOkno, zamknijOkno, uruchom, D, FILMY, $, $$, wezel, miedzy, odmien, ileFilmow, ileW, mini, IKONY, bezRuchu };
 })();

@@ -2,8 +2,8 @@
    Kto ma klucz GitHuba do tego repozytorium, zapisuje zmiany dla całej rodziny. Klucz leży tylko w pamięci
    przeglądarki na jego urządzeniu i jest wysyłany wyłącznie do api.github.com. Bez klucza nic nie da się zmienić
    na stronie; „Odśwież” działa wtedy tylko na tym urządzeniu. */
-import { zlozAlbum, porownaj, czytajDate } from './zloz.mjs?v=21';
-import { wczytajApi, nowyAlbum } from './odswiez.mjs?v=21';
+import { zlozAlbum, porownaj, czytajDate } from './zloz.mjs?v=22';
+import { wczytajApi, nowyAlbum } from './odswiez.mjs?v=22';
 
 const PLIK = 'https://api.github.com/repos/BartoszKrop/album-rodzinny/contents/dane.json';
 const KLUCZ = 'album-token';
@@ -102,7 +102,7 @@ let trwa = false;
 export function ustawienia(otwarty, zapiszTutaj) {
   if (trwa) return;
   trwa = true;
-  const tlo = document.getElementById('album'), wroc = document.activeElement;
+  const wroc = document.activeElement;
   let dane = JSON.parse(JSON.stringify(otwarty.dane)), zmienione = false, zajete = false;
   const okno = document.createElement('div');
   okno.className = 'okno ustawienia'; okno.setAttribute('role', 'dialog'); okno.setAttribute('aria-modal', 'true'); okno.setAttribute('aria-label', 'Ustawienia albumu');
@@ -111,14 +111,15 @@ export function ustawienia(otwarty, zapiszTutaj) {
   const el = (tag, cechy = {}, ...dzieci) => { const e = Object.assign(document.createElement(tag), cechy); e.append(...dzieci); return e; };
   const guzik = (napis, klik, klasa = 'guzik') => el('button', { type: 'button', className: klasa, textContent: napis, onclick: klik });
 
-  function zamknij() {
-    if (zajete) return;
-    okno.remove(); tlo.inert = false; trwa = false;
-    if (zmienione) location.reload(); else if (wroc && wroc.isConnected) wroc.focus({ preventScroll: true });
+  // Zamknąć można zawsze, także w trakcie zapisu: zapis dokończy się sam.
+  const zamknij = () => window.Silnik.zamknijOkno();
+  function poZamknieciu() {
+    trwa = false;
+    if (zmienione) setTimeout(() => location.reload(), 150); else if (wroc && wroc.isConnected) wroc.focus({ preventScroll: true });
   }
   async function zrob(napis, robota) {
     if (zajete) return false;
-    zajete = true; stan.textContent = napis; okno.querySelectorAll('button, input').forEach((e) => { e.disabled = true; });
+    zajete = true; stan.textContent = napis; okno.querySelectorAll('button:not(.zamknij), input').forEach((e) => { e.disabled = true; });
     let ok = false;
     try { stan.textContent = await robota(); ok = true; } catch (b) { stan.textContent = b instanceof Blad ? b.message : 'Nie udało się. Spróbuj za chwilę.'; }
     zajete = false; okno.querySelectorAll('button, input').forEach((e) => { e.disabled = false; });
@@ -182,6 +183,6 @@ export function ustawienia(otwarty, zapiszTutaj) {
   }
 
   $('.zamknij').addEventListener('click', zamknij);
-  okno.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') zamknij(); });
-  tlo.inert = true; document.body.append(okno); rysuj(); $('.zamknij').focus();
+  $('.tlo').addEventListener('click', zamknij);
+  window.Silnik.otworzOkno(okno, poZamknieciu); rysuj(); $('.zamknij').focus();
 }
