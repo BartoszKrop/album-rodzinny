@@ -108,16 +108,6 @@ img { display: block; }
 .spis .tytul { position: absolute; top: calc(var(--tyt) * .24); font-size: calc(var(--tyt) * .54); letter-spacing: .03em; transform: rotate(-1.5deg); }
 .spis ul { padding-top: calc(var(--tyt) + var(--dod, 0px)); }
 .spis li { height: var(--wys); }
-.wpis { display: flex; gap: 20px; align-items: center; width: 100%; height: 100%; text-align: left; }
-.wpis .odb { flex: none; padding: 3px; background: #fff; box-shadow: 0 0 1px rgba(40,34,50,.55), 1px 3px 6px rgba(40,34,50,.26); transform: rotate(var(--o)); transition: transform .2s; }
-.wpis .odb .mini { width: 100%; height: 100%; aspect-ratio: auto; }
-.wpis.duzy { flex-direction: column; align-items: flex-start; gap: 16px; }
-.wpis.duzy .opis { flex: none; width: 100%; }
-.wpis .opis { flex: 1; min-width: 0; }
-.wpis .nazwa { display: block; line-height: 1.08; letter-spacing: .04em; color: var(--turkus); }
-.wpis .ile { display: block; white-space: nowrap; margin-top: 3px; line-height: 1.2; color: var(--zielen); }
-.wpis .rok { color: var(--turkus); }
-@media (hover: hover) { .wpis:hover .odb { transform: rotate(var(--o)) scale(1.05); } .wpis:hover .nazwa { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; } }
 
 /* ---------- okładka: ten sam obraz i napis w tym samym miejscu co na ekranie hasła ---------- */
 .okladka { position: absolute; inset: -9px -10px -9px 0; border-radius: 4px 12px 12px 4px; cursor: pointer; background: #3f8a35 url(../grafika/okladka.svg) center / 100% 100%; box-shadow: inset 14px 0 12px -10px rgba(4,30,8,.55), inset 1px 1px 1px rgba(255,255,255,.5), inset -1px -2px 2px rgba(0,40,8,.35); }
@@ -179,21 +169,30 @@ img { display: block; }
 .filtr button { min-height: 48px; padding: 0 13px; font: 400 21px/1 var(--druk); color: var(--turkus); border-radius: 4px; }
 .filtr [aria-pressed="true"] { background: var(--butelka); color: #fff; }
 [data-poziomo="tak"] .filtr { top: 7px; right: 15px; }
-.mini.koperta { background: #f1f2e4; display: grid; place-items: center; }
-.mini.koperta svg { width: 74%; height: 74%; overflow: visible; }
 .bilet b.duza { font-size: 25px; padding: 6px 12px; }
 
-/* film na całym ekranie */
+.wpis { display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; text-align: left; text-decoration: none; border-bottom: 1px solid rgba(10,101,123,.16); font: 400 var(--mal)/1.1 var(--pismo); -webkit-text-stroke: .35px currentColor; }
+.wpis .nazwa { flex: 1; min-width: 0; line-height: 1.05; color: var(--turkus); }
+.wpis .rok { flex: none; color: var(--turkus); }
+.wpis .ile { flex: none; white-space: nowrap; color: var(--zielen); }
+.wpis .ma-zdjecia { flex: none; width: 20px; color: var(--zielen); -webkit-text-stroke: 0; }
+.wpis .ik { display: block; width: 20px; height: 20px; }
+@media (hover: hover) { .wpis:hover .nazwa { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; } }
+
+/* film: tam, gdzie można, na całym ekranie; na iPhonie zwykły odtwarzacz YouTube */
 .odtwarzacz { display: flex; flex-direction: column; background: #000; width: 100%; height: 100%; }
 .od-ekran { position: relative; flex: 1; min-height: 0; }
 .od-ekran iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .od-zamknij { background: var(--butelka); color: #fff; font-size: 22px; min-height: 64px; flex: none; }
+.od-dol { padding: 18px 16px; text-align: center; color: #fff; }
+.od-dol p { font: 400 30px/1.15 var(--pismo); margin: 0 0 8px; }
+.od-dol a { display: inline-block; padding: 14px; font-size: 20px; color: #fff; }
+.zwykly { justify-content: center; }
+.zwykly .od-ekran { flex: none; width: 100%; height: 56.25vw; background: #16201a; }
+.zwykly .od-zamknij { margin: 0 16px; }
 @media (orientation: landscape) { /* film zajmuje wszystko, w rogu zostaje krzyżyk */
-  .od-zamknij { position: absolute; left: 14px; top: 14px; width: 54px; min-height: 54px; padding: 0; border-radius: 50%; background: rgba(20,24,20,.72); }
+  .zwykly .od-ekran { flex: 1; height: auto; }
+  .od-dol { display: none; }
+  .od-zamknij, .zwykly .od-zamknij { position: absolute; margin: 0; left: 14px; top: 14px; width: 54px; min-height: 54px; padding: 0; border-radius: 50%; background: rgba(20,24,20,.72); }
   .od-zamknij span { display: none; }
 }
-
-/* rodzinne zdjęcie na okładce (odszyfrowane w przeglądarce) */
-.okl-foto { position: absolute; left: 0; right: 0; margin: auto; width: min(86cqw, 58cqh); top: 39.5%; aspect-ratio: 1.2; box-sizing: border-box; padding: 6px; background: #fff; box-shadow: 0 2px 9px rgba(12,30,12,.45); transform: rotate(-1.4deg); }
-.okl-foto img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 74%; }
-a.wpis { text-decoration: none; }

@@ -331,14 +331,15 @@
       pole.focus();
     }
 
-    // ---------- odtwarzacz YouTube: od razu na pełnym ekranie ----------
+    // ---------- odtwarzacz YouTube: na pełnym ekranie, poza iPhonem i iPadem ----------
     let film = false;
-    const naPelny = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen; // iPhone tego nie ma
+    const apple = /iP(hone|od|ad)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1); // tam strona nie może sama włączyć filmu ani pełnego ekranu
+    const naPelny = !apple && (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
     const wPelnym = () => document.fullscreenElement || document.webkitFullscreenElement;
     function odtworz(f) {
       if (okna.length || ruch) return;
-      const el = wezel(`<div class="okno odtwarzacz" role="dialog" aria-modal="true" aria-label="Film ${f.tytul}">
-        <div class="od-ekran"></div><button type="button" class="guzik od-zamknij" aria-label="Wróć do albumu">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>`);
+      const el = wezel(`<div class="okno odtwarzacz${naPelny ? '' : ' zwykly'}" role="dialog" aria-modal="true" aria-label="Film ${f.tytul}">
+        <div class="od-ekran"></div>${naPelny ? '' : `<div class="od-dol"><p>${f.tytul}</p><a href="https://youtu.be/${encodeURIComponent(f.yt)}" target="_blank" rel="noopener">Otwórz w YouTube</a></div>`}<button type="button" class="guzik od-zamknij" aria-label="Wróć do albumu">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>`);
       const miniatura = () => $(`[data-film="${f.id}"]`, scena);
       $('.od-zamknij', el).addEventListener('click', zamknijOkno);
       film = true;
@@ -357,8 +358,8 @@
       }
       // Ramka powstaje dopiero po dotknięciu filmu, dzięki temu album otwiera się szybko.
       const r = document.createElement('iframe');
-      // Na iPhonie pełny ekran włącza sam odtwarzacz (playsinline=0).
-      r.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(f.yt)}?autoplay=1&rel=0&hl=pl&${naPelny ? 'playsinline=1&fs=0' : 'playsinline=0'}`;
+      // Na iPhonie bez autoplay: film rusza po dotknięciu „play” w odtwarzaczu, tam też jest jego pełny ekran.
+      r.src = `https://www.youtube.com/embed/${encodeURIComponent(f.yt)}?rel=0&hl=pl&playsinline=1${naPelny ? '&autoplay=1&fs=0' : ''}`;
       r.title = `Film ${f.surowy}`; r.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; r.allowFullscreen = true;
       r.referrerPolicy = 'strict-origin-when-cross-origin'; // YouTube odmawia odtwarzania bez adresu strony
       $('.od-ekran', el).append(r);
