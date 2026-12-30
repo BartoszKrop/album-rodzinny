@@ -26,16 +26,14 @@
   // ---------- układ ----------
   const ustawZmienne = (o) => { for (const k in o) korzen.setProperty('--' + k, Math.round(o[k]) + 'px'); };
   function uklad() {
-    const vw = innerWidth, vh = innerHeight;
+    const { clientWidth: vw, clientHeight: vh } = document.documentElement; // bez wpływu klawiatury telefonu
     if (vw >= 1000 && vh >= 540) {
       const pas = 84, H0 = vh - pas - 50, W = Math.floor(Math.min((vw - 90) / 2, H0 * 1.2)), H = Math.floor(Math.min(H0, W * 1.2));
-      ustawZmienne({ W, H, Wo: W, Ho: H, pas, pasX: 0 });
+      ustawZmienne({ W, H, pas, pasX: 0 });
       return { tryb: 'stol', naWidok: 2, W, H };
     }
     const poziomo = vw > vh && vh < 540, pas = poziomo ? 0 : 76, pasX = poziomo ? 104 : 0, W = vw - pasX, H = vh - pas;
-    let Wo = Math.min(W - 60, 440), Ho = Math.min(H - 100, Wo * 1.3);
-    if (poziomo) { Ho = H - 48; Wo = Math.min(W - 90, Ho * 1.35); }
-    ustawZmienne({ W, H, Wo, Ho, pas, pasX });
+    ustawZmienne({ W, H, pas, pasX });
     return { tryb: 'telefon', naWidok: 1, W, H, poziomo };
   }
 
@@ -112,37 +110,70 @@
     tryb = u;
     scena.innerHTML = `<div class="ksiega"><div class="deska l"></div><div class="deska p"></div><div class="brzeg l"></div><div class="brzeg p"></div>
       <div class="slot l"><div class="tu"></div><div class="cien"></div></div><div class="slot p"><div class="tu"></div><div class="cien"></div></div>
-      <div class="kartka"><div class="lico"><div class="tu"></div><div class="cien"></div></div><div class="odwrot"><div class="tu"></div><div class="cien"></div></div></div>${spirala}</div>
-      <div class="blok"><div class="podklad"></div><div class="kartka widac"><div class="lico"></div></div>${spirala}</div>`;
+      <div class="kartka"><div class="lico"><div class="tu"></div><div class="cien"></div></div><div class="odwrot"><div class="tu"></div><div class="cien"></div></div></div>${spirala}</div>`;
     const q = (s) => scena.querySelector(s);
-    Object.assign(S, { ksiega: q('.ksiega'), lewa: q('.slot.l .tu'), prawa: q('.slot.p .tu'), cL: q('.slot.l .cien'), cP: q('.slot.p .cien'), slotP: q('.slot.p'), kartka: q('.ksiega .kartka'), lico: q('.ksiega .lico .tu'), odwrot: q('.ksiega .odwrot .tu'), cLico: q('.ksiega .lico .cien'), cOdw: q('.ksiega .odwrot .cien'), spir: q('.ksiega .spirala'), blok: q('.blok'), blokK: q('.blok .kartka'), blokL: q('.blok .lico') });
+    Object.assign(S, { ksiega: q('.ksiega'), lewa: q('.slot.l .tu'), prawa: q('.slot.p .tu'), cL: q('.slot.l .cien'), cP: q('.slot.p .cien'), slotP: q('.slot.p'), kartka: q('.ksiega .kartka'), lico: q('.ksiega .lico .tu'), odwrot: q('.ksiega .odwrot .tu'), cLico: q('.ksiega .lico .cien'), cOdw: q('.ksiega .odwrot .cien'), });
     return [spisy(u), ...D.albumy.map((a) => stronyAlbumu(a, u))];
   }
   const oznacz = (s, st) => { s.el.classList.toggle('lewa', st === 'l'); s.el.classList.toggle('prawa', st === 'p'); s.el.dataset.akcja = st === 'l' ? 'poprzednia' : 'nastepna'; return s.el; };
 
+  const pasek = document.getElementById('pasek');
+  // Wymiana tylko wtedy, gdy trzeba: ponowne wstawienie tej samej strony mruga w Safari.
+  const wstaw = (gdzie, ...el) => { if (gdzie.childNodes.length !== el.length || el.some((e, i) => gdzie.childNodes[i] !== e)) gdzie.replaceChildren(...el); };
+
+  /* Zamknięty album i otwarta strona to ten sam przedmiot widziany z dwóch odległości.
+     p = 0: cały zamknięty album na stole, p = 1: otwarty album z bliska. */
+  function kamera(p) {
+    if (tryb.tryb === 'stol') return p === 1 ? 'none' : `translate3d(${-tryb.W / 2 * (1 - p)}px,0,0) scale(${.9 + .1 * p})`;
+    const s0 = tryb.poziomo ? .84 : .8, s = s0 + (1 - s0) * p;
+    return p === 1 ? 'none' : `translate3d(${((tryb.W * (1 - s0)) / 2 + 9) * (1 - p)}px,${tryb.H * (1 - s0) * .42 * (1 - p)}px,0) scale(${s})`;
+  }
+  let okl;
+  const wezOkladke = () => (okl = okl || okladka());
+
   function ustaw(w) {
-    const zam = w.rodzaj === 'okladka';
-    S.kartka.classList.remove('widac');
+    const zam = w.rodzaj === 'okladka', stol = tryb.tryb === 'stol';
     for (const c of [S.cL, S.cP]) c.style.opacity = 0;
-    S.slotP.style.cssText = ''; S.kartka.style.transform = ''; S.spir.style.opacity = 1;
-    S.lico.replaceChildren(); S.odwrot.replaceChildren();
     S.ksiega.classList.toggle('otwarta', !zam);
-    if (tryb.tryb === 'stol') {
-      S.ksiega.style.transform = zam ? `translateX(${-tryb.W / 2}px)` : 'none';
-      if (zam) { S.lewa.replaceChildren(); S.prawa.replaceChildren(); S.lico.replaceChildren(okladka()); S.kartka.classList.add('widac'); S.kartka.style.transform = 'translateZ(1px)'; }
-      else { S.lewa.replaceChildren(oznacz(w.strony[0], 'l')); S.prawa.replaceChildren(oznacz(w.strony[1], 'p')); }
-    } else {
-      S.blok.hidden = !zam; S.blok.style.opacity = 1; S.blokK.style.transform = 'none'; S.ksiega.style.visibility = zam ? 'hidden' : '';
-      if (zam) { S.prawa.replaceChildren(); if (!S.blokL.firstChild) S.blokL.replaceChildren(okladka()); } else S.prawa.replaceChildren(oznacz(w.strony[0], ''));
+    S.ksiega.style.transform = kamera(zam ? 0 : 1);
+    pasek.style.opacity = '';
+    if (zam) {
+      wstaw(S.lico, wezOkladke()); wstaw(S.odwrot); wstaw(S.lewa); wstaw(S.prawa);
+      S.kartka.style.transform = 'translateZ(1px)'; S.kartka.style.opacity = 1; S.kartka.classList.add('widac');
+      return;
     }
+    if (stol) wstaw(S.lewa, oznacz(w.strony[0], 'l'));
+    wstaw(S.prawa, stol ? oznacz(w.strony[1], 'p') : oznacz(w.strony[0], ''));
+    S.kartka.classList.remove('widac'); S.kartka.style.transform = ''; S.kartka.style.opacity = 1;
+    wstaw(S.lico); wstaw(S.odwrot);
+  }
+
+  // Otwieranie okładki: obrót okładki i zbliżenie to jeden ciągły ruch, bez podmiany obrazu.
+  function otwieranie(b) {
+    const stol = tryb.tryb === 'stol';
+    wstaw(S.lewa); wstaw(S.lico, wezOkladke());
+    wstaw(S.odwrot, wezel('<div class="wnetrze"></div>'), ...(stol ? [oznacz(b.strony[0], 'l')] : []));
+    wstaw(S.prawa, stol ? oznacz(b.strony[1], 'p') : oznacz(b.strony[0], ''));
+    S.ksiega.classList.remove('otwarta'); S.kartka.classList.add('widac'); S.kartka.style.opacity = 1;
+    let strona_ = null;
+    return {
+      postep(t) {
+        S.ksiega.style.transform = kamera(t);
+        S.kartka.style.transform = `translateZ(2px) rotateY(${-180 * t}deg)`;
+        S.cLico.style.opacity = Math.sin(t * Math.PI) * .35; S.cOdw.style.opacity = Math.sin(t * Math.PI) * .35;
+        S.cP.style.opacity = .55 * (1 - t) * (1 - t);
+        // pasek: przycisk znika na początku, nawigacja wchodzi na końcu
+        const teraz = t < .45 ? 'okladka' : 'spis';
+        if (teraz !== strona_) { strona_ = teraz; document.body.dataset.widok = teraz; }
+        pasek.style.opacity = t < .45 ? miedzy(0, 1 - t * 5, 1) : miedzy(0, (t - .6) / .4, 1);
+      }, koniec() {}
+    };
   }
 
   function przejscieStol(a, b) {
-    const okl = a.rodzaj === 'okladka';
-    S.odwrot.replaceChildren(oznacz(b.strony[0], 'l'));
-    if (okl) { S.lewa.replaceChildren(); S.lico.replaceChildren(okladka()); S.ksiega.classList.remove('otwarta'); }
-    else { S.lewa.replaceChildren(oznacz(a.strony[0], 'l')); S.lico.replaceChildren(oznacz(a.strony[1], 'p')); S.ksiega.classList.add('otwarta'); }
-    S.prawa.replaceChildren(oznacz(b.strony[1], 'p'));
+    if (a.rodzaj === 'okladka') return otwieranie(b);
+    wstaw(S.odwrot, oznacz(b.strony[0], 'l')); wstaw(S.lewa, oznacz(a.strony[0], 'l')); wstaw(S.lico, oznacz(a.strony[1], 'p'));
+    wstaw(S.prawa, oznacz(b.strony[1], 'p'));
     S.kartka.classList.add('widac');
     return {
       postep(t) {
@@ -150,7 +181,6 @@
         S.kartka.style.transform = `translateZ(2px) rotateY(${-180 * t}deg)`; // karton jest sztywny, więc nie faluje
         S.cLico.style.opacity = s * .45; S.cOdw.style.opacity = s * .45;
         S.cP.style.opacity = .5 * (1 - t); S.cL.style.opacity = t > .5 ? (1 - t) * .8 : 0;
-        if (okl) S.ksiega.style.transform = `translateX(${-tryb.W / 2 * (1 - t)}px)`;
       }, koniec() {}
     };
   }
@@ -161,34 +191,19 @@
     return a * 180 / Math.PI;
   }
   function przejscieTelefon(a, b) {
-    S.prawa.replaceChildren(oznacz(b.strony[0], ''));
-    if (a.rodzaj === 'okladka') {
-      S.blok.hidden = false; S.ksiega.style.visibility = '';
-      if (!S.blokL.firstChild) S.blokL.replaceChildren(okladka());
-      const sk = parseFloat(korzen.getPropertyValue('--Wo')) / tryb.W;
-      return {
-        postep(t) {
-          const z = miedzy(0, (t - .22) / .6, 1), p = z * z * (3 - 2 * z);
-          S.blokK.style.transform = `rotateY(${-128 * miedzy(0, t / .92, 1)}deg)`;
-          S.blok.style.opacity = 1 - miedzy(0, (t - .7) / .3, 1);
-          S.slotP.style.opacity = p; S.slotP.style.transform = `scale(${sk + (1 - sk) * p})`;
-          S.spir.style.opacity = miedzy(0, (t - .8) / .2, 1);
-          S.ksiega.style.transform = 'translateZ(-1px)';
-        }, koniec() { S.ksiega.style.transform = 'none'; }
-      };
-    }
-    S.lico.replaceChildren(oznacz(a.strony[0], ''));
+    if (a.rodzaj === 'okladka') return otwieranie(b);
+    wstaw(S.lico, oznacz(a.strony[0], '')); wstaw(S.prawa, oznacz(b.strony[0], ''));
     S.kartka.classList.add('widac');
     return {
       postep(t) {
         S.kartka.style.transform = `translateZ(2px) rotateY(${-katDla(tryb.W * (1 - t))}deg)`;
         S.cLico.style.opacity = Math.min(1, t * 1.2) * .5; S.cP.style.opacity = .45 * (1 - t);
         S.kartka.style.opacity = 1 - miedzy(0, (t - .93) / .07, 1);
-      }, koniec() { S.kartka.style.opacity = 1; }
+      }, koniec() {}
     };
   }
 
-  document.getElementById('pasek').innerHTML = `
+  pasek.innerHTML = `
     <button type="button" class="guzik glowny" data-akcja="otworz">Otwórz album</button>
     <button type="button" class="guzik w-srodku" data-akcja="poprzednia">${IKONY.lewo}<span>Wstecz</span></button>
     <button type="button" class="guzik w-srodku" data-akcja="spis">${IKONY.spis}<span>Spis treści</span></button>
@@ -200,8 +215,8 @@
     pusta: (r) => strona(r.album ? pieczec(r.album, 'left:28%;top:30%;width:44%;transform:rotate(-10deg)') : ''),
     przejscie: (a, b) => (tryb.tryb === 'stol' ? przejscieStol(a, b) : przejscieTelefon(a, b)),
     tZPalca: (u, wPrzod) => (wPrzod ? u : 1 - u),
-    czas: (a) => (a.rodzaj === 'okladka' ? 1300 : tryb.tryb === 'stol' ? 950 : 600),
-    lagodz: (p) => (p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2),
+    czas: (a) => (a.rodzaj === 'okladka' ? 1500 : tryb.tryb === 'stol' ? 950 : 700),
+    lagodz: (p) => p * p * p * (p * (6 * p - 15) + 10), // rusza i staje bez szarpnięcia
     wejscieFilmu(el, m) { // odbitka odkleja się ze strony i rośnie
       const r = el.querySelector('.od-rama'), o = m && m.querySelector('.odbitka');
       el.querySelector('.tlo').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, fill: 'backwards' });

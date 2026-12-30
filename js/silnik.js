@@ -120,8 +120,12 @@
       const n = widoki.findIndex((w) => w.rodzaj === k.rodzaj && (!k.album || w.album.id === k.album));
       return n < 0 ? 1 : n;
     }
+    let rozmiar = '';
+    const zmierz = () => `${document.documentElement.clientWidth}x${document.documentElement.clientHeight}`;
     function przebuduj() {
-      if (ruch) ruch.dokoncz();
+      if (zmierz() === rozmiar) return; // np. klawiatura telefonu: strona ma nadal ten sam rozmiar
+      if (ruch || gest) { zegarRozmiaru = setTimeout(przebuduj, 120); return; }
+      rozmiar = zmierz();
       zbuduj();
       akt = szukajWidoku(kotwica);
       K.ustaw(widoki[akt], widoki);
@@ -136,7 +140,7 @@
       wl('poprzednia', akt > 0); wl('nastepna', akt < widoki.length - 1); wl('spis', w.rodzaj !== 'spis');
       if (K.poZmianie) K.poZmianie(w, widoki);
       w.strony.forEach((s) => doczytaj(s.el));
-      const nast = widoki[akt + 1]; if (nast && akt) setTimeout(() => nast.strony.forEach((s) => doczytaj(s.el)), 700);
+      const nast = widoki[akt + 1]; if (nast) setTimeout(() => nast.strony.forEach((s) => doczytaj(s.el)), akt ? 700 : 0);
       if (cicho) return;
       const nazwa = w.rodzaj === 'okladka' ? 'Okładka albumu' : w.rodzaj === 'spis' ? 'Spis treści' : `${w.album.surowaNazwa} ${w.album.rok}, ${ileFilmow(w.album.filmy.length)}`;
       glos.textContent = w.rodzaj === 'okladka' ? nazwa : `${nazwa}. Strona ${w.strony[0].nr} z ${widoki.ileStron}`;
@@ -154,7 +158,7 @@
       const krok = (teraz) => {
         if (!ob.zyje) return;
         if (t0 === null) t0 = teraz;
-        przeszlo += (teraz - t0) * ob.tempo; t0 = teraz;
+        przeszlo += Math.min(teraz - t0, 34) * ob.tempo; /* po zacięciu ruch idzie dalej od tego samego miejsca, bez przeskoku */ t0 = teraz;
         const p = Math.min(1, przeszlo / czas);
         ob.t = od + (doT - od) * krzywa(p);
         ob.tr.postep(ob.t);
@@ -349,7 +353,7 @@
 
     let zegarRozmiaru;
     addEventListener('resize', () => { clearTimeout(zegarRozmiaru); zegarRozmiaru = setTimeout(przebuduj, 90); });
-    zbuduj(); K.ustaw(widoki[0], widoki); poZmianie({ cicho: true });
+    rozmiar = zmierz(); zbuduj(); K.ustaw(widoki[0], widoki); poZmianie({ cicho: true });
     document.body.focus();
 
     window.__album = { idz, stan: () => ({ akt, ile: widoki.length, widok: widoki[akt].rodzaj, ruch: !!ruch }) };
