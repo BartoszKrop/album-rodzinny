@@ -23,9 +23,9 @@
     for (let s of t.split(/\s+/).filter(Boolean)) {
       if (l && szerokosc(`${l} ${s}`, w, odstep) <= szer) { l += ` ${s}`; continue; }
       if (l) linie.push(l);
-      while (szerokosc(s, w, odstep) > szer) { // słowo szersze niż pole
+      while (s.length > 1 && szerokosc(s, w, odstep) > szer) { // słowo szersze niż pole; jednej litery nie ma jak dzielić
         if (!sila) return null;
-        let n = s.length - 1; while (n > 1 && szerokosc(s.slice(0, n), w, odstep) > szer) n--;
+        let n = Math.max(1, s.length - 1); while (n > 1 && szerokosc(s.slice(0, n), w, odstep) > szer) n--;
         linie.push(s.slice(0, n)); s = s.slice(n);
       }
       l = s;
@@ -34,6 +34,7 @@
     return linie;
   }
   function dopasuj(t, szer, wys, duze, male, { odstep = 0, sila = true } = {}) {
+    szer = Math.max(40, szer); // w bardzo małym oknie z odejmowania wychodziło pole węższe niż litera
     for (let w = duze; w >= male; w--) {
       const ile = Math.max(1, Math.floor(wys / (w * INTER))), l = zlam(t, szer, w, odstep);
       if (!l || l.length > ile) continue;
