@@ -1,7 +1,8 @@
 /* Aktualizuje album: czyta linki, pobiera tytuły z YouTube, szyfruje wszystko hasłem i zapisuje dane.json.
 
    Linki:  zmienna PLAYLISTY albo plik playlisty.txt (jeden album w wierszu).
-           Po linku do playlisty można dopisać link do albumu w Zdjęciach Google.
+           Link do albumu w Zdjęciach Google może stać w osobnym wierszu: skrypt odczyta jego nazwę
+           i dołączy go do playlisty o tej samej nazwie. Bez pary powstaje album z samymi zdjęciami.
    Hasło:  zmienna HASLO albo pytanie w terminalu.
 
    Repozytorium jest publiczne, więc skrypt nigdy nie wypisuje linków, tytułów ani hasła. */
@@ -9,7 +10,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { webcrypto as krypto } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
-import { zlozAlbum } from '../js/zloz.mjs';
+import { zlozAlbum, polaczZdjecia, nazwaZdjec } from '../js/zloz.mjs';
 
 const PLIK = new URL('../dane.json', import.meta.url);
 const LISTA = new URL('../playlisty.txt', import.meta.url);
@@ -36,17 +37,17 @@ export function czytajLinki(tekst) {
       } else if (host === 'photos.app.goo.gl' || host === 'photos.google.com') wynik.zdjecia = u.href;
       else throw new Blad(`Wiersz ${i + 1}: obsługuję tylko linki do YouTube i Zdjęć Google.`);
     }
-    if (!wynik.lista && !wynik.film) throw new Blad(`Wiersz ${i + 1}: brakuje linku do playlisty na YouTube.`);
+    if (!wynik.lista && !wynik.film && !wynik.zdjecia) throw new Blad(`Wiersz ${i + 1}: brakuje linku do playlisty na YouTube.`);
     return wynik;
   });
 }
 
 // ---------- YouTube ----------
-async function pobierz(url, opcje = {}) {
+async function pobierz(url, opcje = {}, kto = 'YouTube') {
   let o;
   try { o = await fetch(url, { ...opcje, headers: { ...NAGLOWKI, ...opcje.headers }, signal: AbortSignal.timeout(30000) }); }
-  catch { throw new Blad('nie udało się połączyć z YouTube'); }
-  if (!o.ok) throw new Blad(o.status === 429 ? 'YouTube chwilowo odmawia, spróbuj za godzinę' : `YouTube odpowiedział błędem ${o.status}`);
+  catch { throw new Blad(`nie udało się połączyć z ${kto}`); }
+  if (!o.ok) throw new Blad(o.status === 429 ? `${kto}: chwilowa odmowa, spróbuj za godzinę` : `${kto}: serwer odpowiedział błędem ${o.status}`);
   return o;
 }
 function* szukaj(obiekt, klucz) {
@@ -95,9 +96,16 @@ async function pobierzFilm(id) {
   return { nazwa: '', filmy: [{ yt: id, tytul: o.title, czas: '' }] };
 }
 
+// ---------- Zdjęcia Google: tylko nazwa udostępnionego albumu ----------
+async function pobierzZdjecia(url) {
+  const nazwa = nazwaZdjec(await (await pobierz(url, {}, 'Zdjęcia Google')).text());
+  if (!nazwa) throw new Blad('nie widzę nazwy albumu w Zdjęciach Google. Sprawdź, czy udostępnianie linkiem jest włączone, albo wklej ten link w wierszu playlisty, po spacji');
+  return { nazwa, zdjecia: url };
+}
+
 // ---------- szyfrowanie: PBKDF2-SHA256 i AES-256-GCM, to samo robi przeglądarka w js/brama.js ----------
 const b64 = (b) => Buffer.from(b).toString('base64');
-async function klucz(haslo, sol, iteracje) {
+export async function klucz(haslo, sol, iteracje) {
   const m = await krypto.subtle.importKey('raw', new TextEncoder().encode(haslo.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
   return krypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: sol, iterations: iteracje }, m, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
@@ -123,11 +131,14 @@ async function main() {
   }
   if (!haslo || haslo.length < 4) throw new Blad('Brakuje hasła do albumu albo jest za krótkie (sekret HASLO).');
 
-  const albumy = [];
+  const albumy = [], osobne = [];
   for (const l of linki) {
-    try { albumy.push(zlozAlbum({ lista: l.lista, zdjecia: l.zdjecia, ...(l.lista ? await pobierzPlayliste(l.lista) : await pobierzFilm(l.film)) })); }
-    catch (e) { throw new Blad(`Wiersz ${l.nr}: ${e instanceof Blad ? e.message : 'nie rozumiem odpowiedzi YouTube'}.`); }
+    try {
+      if (!l.lista && !l.film) { osobne.push(await pobierzZdjecia(l.zdjecia)); continue; }
+      albumy.push(zlozAlbum({ lista: l.lista, zdjecia: l.zdjecia, ...(l.lista ? await pobierzPlayliste(l.lista) : await pobierzFilm(l.film)) })); }
+    catch (e) { throw new Blad(`Wiersz ${l.nr}: ${e instanceof Blad ? e.message : 'nie rozumiem odpowiedzi serwera'}.`); }
   }
+  polaczZdjecia(albumy, osobne);
   albumy.sort((a, b) => (a.rok || '9999').localeCompare(b.rok || '9999'));
   const dane = { tytul: 'Album rodzinny', albumy };
 
@@ -135,7 +146,7 @@ async function main() {
   let sol;
   try { const stare = JSON.parse(await readFile(PLIK, 'utf8')); const d = await odszyfruj(stare, haslo); sol = Buffer.from(stare.sol, 'base64'); if (JSON.stringify(d) === JSON.stringify(dane)) { console.log('Bez zmian, album jest aktualny.'); return; } } catch { /* pierwszy raz albo nowe hasło */ }
   await writeFile(PLIK, JSON.stringify(await zaszyfruj(dane, haslo, sol)) + '\n');
-  console.log(`Gotowe. Albumów: ${albumy.length}, filmów: ${albumy.reduce((n, a) => n + a.filmy.length, 0)}.`);
+  console.log(`Gotowe. Albumów: ${albumy.length}, filmów: ${albumy.reduce((n, a) => n + a.filmy.length, 0)}, albumów ze zdjęciami: ${albumy.filter((a) => a.zdjecia).length}.`);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((e) => { console.error(e instanceof Blad ? e.message : 'Nieoczekiwany błąd skryptu.'); process.exitCode = 1; });

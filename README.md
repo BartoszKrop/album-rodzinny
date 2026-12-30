@@ -18,7 +18,7 @@ Po chwili album jest pod adresem `https://<twój-login>.github.io/album-rodzinny
 3. Dopisz go do sekretu `PLAYLISTY`. GitHub nie pokazuje starej zawartości sekretu, więc trzymaj listę linków także u siebie, np. w notatkach, i wklejaj całą.
 4. **Actions → Aktualizuj album → Run workflow**.
 
-Żeby przy albumie pojawił się bilet „Zdjęcia”, dopisz w tym samym wierszu, po spacji, link do albumu w Zdjęciach Google:
+Zdjęcia: udostępnij album w Zdjęciach Google linkiem i dopisz ten link w osobnym wierszu, raz na album. Skrypt odczyta nazwę albumu i połączy go z playlistą o tej samej nazwie (wielkość liter, polskie znaki i rok nie muszą się zgadzać). Album bez pary pojawi się w spisie jako same zdjęcia. Nowe zdjęcia w tym samym albumie nie wymagają żadnej zmiany. Połączenie można też wymusić, wpisując oba linki w jednym wierszu:
 
     <link do playlisty> <link do albumu ze zdjęciami>
 
@@ -36,3 +36,4 @@ Potrzebny jest Node.js 20 lub nowszy. Zapisz linki w pliku `playlisty.txt` (git 
 - Zmiana hasła: zmień sekret `HASLO` i uruchom aktualizację. Stare wersje pliku zostają w historii repozytorium i nadal otwiera je stare hasło.
 
 Okładka i naklejki to własne rysunki SVG. Kroje: Oooh Baby i Mynerve (licencja OFL, pliki w czcionki/).
+- Zdjęcie na okładce jest zaszyfrowane w `okladka.bin`. Zmiana zdjęcia albo hasła: `HASLO=... node skrypt/okladka.mjs zdjecie.webp` (najlepiej do 300 KB). Samego zdjęcia nie wkładaj do repozytorium.

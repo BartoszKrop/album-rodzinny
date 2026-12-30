@@ -9,7 +9,7 @@
    przejscie(a, b)    -> { postep(t), koniec() }  a zawsze leży przed b; t = 0 to a, t = 1 to b
    tZPalca(u, wPrzod) -> t dla przesunięcia palca u (0..1 szerokości strony)
    czas(a, b), lagodz -> długość i krzywa ruchu
-   wejscieFilmu(okno, miniatura), wyjscieFilmu(okno, miniatura) */
+   filtruj(co)        -> co pokazuje spis: wszystko, filmy albo zdjecia */
 (() => {
   const D = window.DANE;
   const bezRuchu = matchMedia('(prefers-reduced-motion: reduce)');
@@ -123,6 +123,7 @@
     let rozmiar = '';
     const zmierz = () => `${document.documentElement.clientWidth}x${document.documentElement.clientHeight}`;
     function przebuduj() {
+      if (film) return; // pełny ekran filmu nie zmienia albumu pod spodem
       if (zmierz() === rozmiar) return; // np. klawiatura telefonu: strona ma nadal ten sam rozmiar
       if (ruch || gest) { zegarRozmiaru = setTimeout(przebuduj, 120); return; }
       rozmiar = zmierz();
@@ -142,7 +143,7 @@
       w.strony.forEach((s) => doczytaj(s.el));
       const nast = widoki[akt + 1]; if (nast) setTimeout(() => nast.strony.forEach((s) => doczytaj(s.el)), akt ? 700 : 0);
       if (cicho) return;
-      const nazwa = w.rodzaj === 'okladka' ? 'Okładka albumu' : w.rodzaj === 'spis' ? 'Spis treści' : `${w.album.surowaNazwa} ${w.album.rok}, ${ileFilmow(w.album.filmy.length)}`;
+      const nazwa = w.rodzaj === 'okladka' ? 'Okładka albumu' : w.rodzaj === 'spis' ? 'Spis treści' : `${w.album.surowaNazwa} ${w.album.rok}, ${w.album.filmy.length ? ileFilmow(w.album.filmy.length) : 'zdjęcia'}`;
       glos.textContent = w.rodzaj === 'okladka' ? nazwa : `${nazwa}. Strona ${w.strony[0].nr} z ${widoki.ileStron}`;
       if (film) {
         const b = $(`[data-film="${film}"]`, scena);
@@ -255,6 +256,10 @@
       if (akcja === 'otworz') idz(1, { fokus: true });
       if (akcja === 'spis') idz(szukajWidoku({ rodzaj: 'spis' }));
       if (akcja === 'szukaj') szukaj();
+      if (akcja.startsWith('filtr-') && !ruch) { // Wszystko / Filmy / Zdjęcia w spisie
+        K.filtruj(akcja.slice(6)); zbuduj(); akt = szukajWidoku({ rodzaj: 'spis' }); K.ustaw(widoki[akt], widoki); poZmianie({ cicho: true });
+        const g = $(`[data-akcja="${akcja}"]`, scena); if (g) g.focus({ preventScroll: true });
+      }
     }
     document.addEventListener('click', (e) => {
       if (tlumKlik) { tlumKlik = false; e.preventDefault(); return; }
@@ -326,29 +331,39 @@
       pole.focus();
     }
 
-    // ---------- odtwarzacz YouTube ----------
+    // ---------- odtwarzacz YouTube: od razu na pełnym ekranie ----------
+    let film = false;
+    const naPelny = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen; // iPhone tego nie ma
+    const wPelnym = () => document.fullscreenElement || document.webkitFullscreenElement;
     function odtworz(f) {
       if (okna.length || ruch) return;
-      const el = wezel(`<div class="okno odtwarzacz" role="dialog" aria-modal="true" aria-label="Film ${f.tytul}"><div class="tlo" data-zamknij></div>
-        <div class="od-rama"><div class="od-ekran"></div>
-          <div class="od-dol"><h2 class="od-tytul">${f.tytul}</h2><button type="button" class="guzik od-zamknij" data-zamknij>${IKONY.zamknij}<span>Wróć do albumu</span></button></div></div></div>`);
+      const el = wezel(`<div class="okno odtwarzacz" role="dialog" aria-modal="true" aria-label="Film ${f.tytul}">
+        <div class="od-ekran"></div><button type="button" class="guzik od-zamknij" aria-label="Wróć do albumu">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>`);
       const miniatura = () => $(`[data-film="${f.id}"]`, scena);
-      $$('[data-zamknij]', el).forEach((b) => b.addEventListener('click', zamknijOkno));
+      $('.od-zamknij', el).addEventListener('click', zamknijOkno);
+      film = true;
+      const zmiana = () => { if (!wPelnym() && okna.length && okna[okna.length - 1].el === el) zamknijOkno(); }; // Esc albo gest „wstecz” wraca do albumu
       otworzOkno(el, async () => {
+        for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.removeEventListener(n, zmiana);
         const ramka = $('iframe', el); if (ramka) ramka.remove(); // od razu ucisza film
+        if (wPelnym()) try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch { /* już zamknięty */ }
+        film = false; przebuduj();
         const m = miniatura(); if (m) m.focus({ preventScroll: true });
-        if (bezRuchu.matches) await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).finished;
-        else await K.wyjscieFilmu(el, m);
+        await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: bezRuchu.matches ? 120 : 260, fill: 'forwards' }).finished;
       });
+      if (naPelny) { // musi ruszyć od razu w dotknięciu, inaczej przeglądarka odmówi
+        for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, zmiana);
+        Promise.resolve(naPelny.call(el)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => { /* zostaje na całej stronie */ });
+      }
       // Ramka powstaje dopiero po dotknięciu filmu, dzięki temu album otwiera się szybko.
       const r = document.createElement('iframe');
-      r.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(f.yt)}?autoplay=1&rel=0&playsinline=1&hl=pl`;
+      // Na iPhonie pełny ekran włącza sam odtwarzacz (playsinline=0).
+      r.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(f.yt)}?autoplay=1&rel=0&hl=pl&${naPelny ? 'playsinline=1&fs=0' : 'playsinline=0'}`;
       r.title = `Film ${f.surowy}`; r.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; r.allowFullscreen = true;
       r.referrerPolicy = 'strict-origin-when-cross-origin'; // YouTube odmawia odtwarzania bez adresu strony
       $('.od-ekran', el).append(r);
       $('.od-zamknij', el).focus({ preventScroll: true });
-      if (bezRuchu.matches) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140 });
-      else K.wejscieFilmu(el, miniatura());
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: bezRuchu.matches ? 120 : 260 });
     }
 
     let zegarRozmiaru;
@@ -359,12 +374,6 @@
     window.__album = { idz, stan: () => ({ akt, ile: widoki.length, widok: widoki[akt].rodzaj, ruch: !!ruch }) };
   }
 
-  /* Przelot elementu z miejsca miniatury na docelowe i z powrotem (tylko transform). */
-  function przelot(el, zrodlo, dod = '') {
-    const a = zrodlo.getBoundingClientRect(), b = el.getBoundingClientRect();
-    const s = Math.max(.05, a.width / b.width);
-    return `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${s}) ${dod}`;
-  }
 
-  window.Silnik = { uruchom, D, FILMY, $, $$, wezel, miedzy, odmien, ileFilmow, mini, IKONY, przelot, bezRuchu };
+  window.Silnik = { uruchom, D, FILMY, $, $$, wezel, miedzy, odmien, ileFilmow, mini, IKONY, bezRuchu };
 })();

@@ -106,7 +106,7 @@ img { display: block; }
 [data-tryb="stol"] .spis { padding: 0 5.5% 0 7.5%; }
 [data-tryb="stol"] .lewa .spis { padding: 0 7.5% 0 5.5%; }
 .spis .tytul { position: absolute; top: calc(var(--tyt) * .24); font-size: calc(var(--tyt) * .54); letter-spacing: .03em; transform: rotate(-1.5deg); }
-.spis ul { padding-top: var(--tyt); }
+.spis ul { padding-top: calc(var(--tyt) + var(--dod, 0px)); }
 .spis li { height: var(--wys); }
 .wpis { display: flex; gap: 20px; align-items: center; width: 100%; height: 100%; text-align: left; }
 .wpis .odb { flex: none; padding: 3px; background: #fff; box-shadow: 0 0 1px rgba(40,34,50,.55), 1px 3px 6px rgba(40,34,50,.26); transform: rotate(var(--o)); transition: transform .2s; }
@@ -159,7 +159,7 @@ img { display: block; }
 .karta-szukaj { position: relative; width: min(600px, calc(100vw - 24px)); max-height: min(720px, calc(100dvh - 24px)); display: flex; flex-direction: column; padding: 20px 22px; background: var(--papier) url(../grafika/papier.webp); box-shadow: 0 20px 50px rgba(0,0,0,.5); border-radius: 4px; }
 .szukaj-gora { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .szukaj-gora h2 { font: 400 38px/1.1 var(--pismo); color: var(--turkus); -webkit-text-stroke: .4px currentColor; }
-.karta-szukaj .guzik, .od-zamknij { background: var(--butelka); color: #fff; border-radius: 4px; font-size: 21px; }
+.karta-szukaj .guzik { background: var(--butelka); color: #fff; border-radius: 4px; font-size: 21px; }
 .pole { position: relative; margin-top: 6px; flex: none; }
 .pole .ik { position: absolute; left: 14px; top: 50%; margin-top: -12px; pointer-events: none; }
 .pole input { width: 100%; height: 56px; padding: 0 14px 0 50px; font: 400 20px/1 var(--druk); border: 2px solid var(--turkus); background: var(--papier); border-radius: 3px; -webkit-appearance: none; appearance: none; }
@@ -171,18 +171,29 @@ img { display: block; }
 .wyniki button:hover { background: rgba(40,108,34,.08); }
 .w-czas { font: 400 18px/1 var(--druk); color: var(--turkus); -webkit-text-stroke: 0; }
 
-.od-rama { position: relative; width: min(1100px, calc(100vw - 48px), calc((100dvh - 150px) * 1.5)); padding: 14px; background: var(--papier); box-shadow: 0 20px 60px rgba(0,0,0,.6); }
-.od-ekran { position: relative; aspect-ratio: 16 / 10; background: #101210; }
-.od-ekran iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.od-dol { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding-top: 12px; }
-.od-tytul { font: 400 36px/1.08 var(--pismo); color: var(--zielen); -webkit-text-stroke: .4px currentColor; }
-[data-tryb="telefon"] .od-rama { width: calc(100vw - 16px); padding: 10px 10px 12px; }
-[data-tryb="telefon"] .od-ekran { aspect-ratio: 4 / 3; }
-[data-tryb="telefon"] .od-zamknij { width: 100%; min-height: 58px; font-size: 22px; }
-[data-poziomo="tak"] .od-rama { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 12px; }
-[data-poziomo="tak"] .od-ekran { aspect-ratio: auto; height: calc(100dvh - 40px); }
-[data-poziomo="tak"] .od-dol { flex-direction: column; align-items: stretch; padding: 0; }
-[data-poziomo="tak"] .od-tytul { font-size: 27px; }
-[data-poziomo="tak"] .od-zamknij { white-space: normal; padding: 0 6px; font-size: 19px; line-height: 1.1; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-property: opacity !important; transition-duration: .12s !important; } }
+
+/* przełącznik w spisie */
+.filtr { position: absolute; top: var(--tyt); display: flex; gap: 4px; }
+.filtr button { min-height: 48px; padding: 0 13px; font: 400 21px/1 var(--druk); color: var(--turkus); border-radius: 4px; }
+.filtr [aria-pressed="true"] { background: var(--butelka); color: #fff; }
+[data-poziomo="tak"] .filtr { top: 7px; right: 15px; }
+.mini.koperta { background: #f1f2e4; display: grid; place-items: center; }
+.mini.koperta svg { width: 74%; height: 74%; overflow: visible; }
+.bilet b.duza { font-size: 25px; padding: 6px 12px; }
+
+/* film na całym ekranie */
+.odtwarzacz { display: flex; flex-direction: column; background: #000; width: 100%; height: 100%; }
+.od-ekran { position: relative; flex: 1; min-height: 0; }
+.od-ekran iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.od-zamknij { background: var(--butelka); color: #fff; font-size: 22px; min-height: 64px; flex: none; }
+@media (orientation: landscape) { /* film zajmuje wszystko, w rogu zostaje krzyżyk */
+  .od-zamknij { position: absolute; left: 14px; top: 14px; width: 54px; min-height: 54px; padding: 0; border-radius: 50%; background: rgba(20,24,20,.72); }
+  .od-zamknij span { display: none; }
+}
+
+/* rodzinne zdjęcie na okładce (odszyfrowane w przeglądarce) */
+.okl-foto { position: absolute; left: 0; right: 0; margin: auto; width: min(86cqw, 58cqh); top: 39.5%; aspect-ratio: 1.2; box-sizing: border-box; padding: 6px; background: #fff; box-shadow: 0 2px 9px rgba(12,30,12,.45); transform: rotate(-1.4deg); }
+.okl-foto img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 74%; }
+a.wpis { text-decoration: none; }
