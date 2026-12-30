@@ -2,8 +2,8 @@
    Kto ma klucz GitHuba do tego repozytorium, zapisuje zmiany dla całej rodziny. Klucz leży tylko w pamięci
    przeglądarki na jego urządzeniu i jest wysyłany wyłącznie do api.github.com. Bez klucza nic nie da się zmienić
    na stronie; „Odśwież” działa wtedy tylko na tym urządzeniu. */
-import { zlozAlbum, porownaj, czytajDate } from './zloz.mjs?v=22';
-import { wczytajApi, nowyAlbum } from './odswiez.mjs?v=22';
+import { zlozAlbum, porownaj, czytajDate } from './zloz.mjs?v=23';
+import { wczytajApi, nowyAlbum } from './odswiez.mjs?v=23';
 
 const PLIK = 'https://api.github.com/repos/BartoszKrop/album-rodzinny/contents/dane.json';
 const KLUCZ = 'album-token';
