@@ -599,16 +599,18 @@
   const wpis = (a, kl) => (filtr === 'zdjecia' && !a.fotki.length ? `a class="${kl}" href="${a.zdjecia}" target="_blank" rel="noopener noreferrer" draggable="false" data-nic` : `button type="button" class="${kl}" data-idz="${a.id}"`);
   function spisy(u) { // zwarta lista: jeden wiersz na album, bez zdjęć, bo albumów będzie dużo
     const stol = u.tryb === 'stol', L = wSpisie(), dod = zeZdjeciami || wyborLat ? (u.poziomo ? 52 : 60) : 0;
-    const tyt0 = u.poziomo ? 58 : stol ? 100 : 80, tyt = tyt0 + dod, wys = stol ? 54 : 52, miejsce = u.H - tyt - (u.poziomo ? 8 : stol ? 34 : 18);
-    const ile = Math.max(1, Math.floor(miejsce / wys)), strony = [], duze = stol ? 31 : 29, mal = u.poziomo ? 20 : stol ? 24 : u.W < 365 ? 19 : 22, sIle = Math.max(...L.map((a) => szerokosc(ileW(a), mal, 0))) + 5;
+    const tyt0 = u.poziomo ? 58 : stol ? 100 : 80, tyt = tyt0 + dod, miejsce = u.H - tyt - (u.poziomo ? 8 : stol ? 34 : 18);
+    const strony = [], duze = stol ? 31 : 29, mal = u.poziomo ? 20 : stol ? 24 : u.W < 365 ? 19 : 22, sIle = Math.max(...L.map((a) => szerokosc(ileW(a), mal, 0))) + 5;
     const sRok = Math.max(...L.map((a) => szerokosc(a.data, mal, 0))) + 6;
-    const pole = (u.W - (stol ? u.W * .13 : 43)) - sRok - sIle - 28 - (zeZdjeciami ? 28 : 0);
+    // na wąskiej kartce (telefon) nazwa obok roku i liczby się nie mieści, więc dostaje własny wiersz
+    const obok = (u.W - (stol ? u.W * .13 : 43)) - sRok - sIle - 28 - (zeZdjeciami ? 28 : 0), dwa = obok < 170;
+    const pole = dwa ? obok + sRok + sIle + 14 : obok, wys = dwa ? 34 + mal : stol ? 54 : 52, ile = Math.max(1, Math.floor(miejsce / wys));
     if (!L.length) strony.push(strona(`<div class="spis" style="--tyt:${tyt0}px;--dod:${dod}px"><h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>${przelacznik()}<ul><li>Nic z tego roku.</li></ul></div>`));
     for (let i = 0, nr = 0; i < L.length; i += ile, nr++) {
       const cz = L.slice(i, i + ile), r = los('spis' + nr);
       const wpisy = cz.map((a) => {
-        const d = dopasuj(a.surowaNazwa, pole, wys - 2, duze, u.poziomo ? 18 : u.W < 365 ? 17 : 21);
-        return `<li><${wpis(a, 'wpis')}><span class="nazwa" style="font-size:${d.w}px">${pisz(d, pole, () => 0)}</span> <span class="rok" style="width:${px(sRok)}px">${a.data !== a.rok ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span> <span class="ile" style="width:${px(sIle)}px">${filtr !== 'zdjecia' || a.fotki.length ? ileW(filtr === 'zdjecia' ? { filmy: [], fotki: a.fotki } : a) : 'zdjęcia'}</span>${zeZdjeciami ? `<span class="ma-zdjecia">${a.zdjecia && a.filmy.length && filtr === 'wszystko' ? `${IKONY.zdjecia}<span class="ukryte">i zdjęcia</span>` : ''}</span>` : ''}</${filtr === 'zdjecia' && !a.fotki.length ? 'a' : 'button'}></li>`;
+        const d = dopasuj(a.surowaNazwa, pole, dwa ? wys - mal - 4 : wys - 2, dwa ? Math.min(duze, 25) : duze, u.poziomo ? 18 : u.W < 365 ? 17 : 21);
+        return `<li><${wpis(a, dwa ? 'wpis dwa' : 'wpis')}><span class="nazwa" style="font-size:${d.w}px">${pisz(d, pole, () => 0)}</span> <span class="rok" style="width:${px(sRok)}px">${a.data !== a.rok ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span> <span class="ile" style="width:${px(sIle)}px">${filtr !== 'zdjecia' || a.fotki.length ? ileW(filtr === 'zdjecia' ? { filmy: [], fotki: a.fotki } : a) : 'zdjęcia'}</span>${zeZdjeciami ? `<span class="ma-zdjecia">${a.zdjecia && a.filmy.length && filtr === 'wszystko' ? `${IKONY.zdjecia}<span class="ukryte">i zdjęcia</span>` : ''}</span>` : ''}</${filtr === 'zdjecia' && !a.fotki.length ? 'a' : 'button'}></li>`;
       }).join('');
       const zajete = tyt + wys * cz.length, wolne = u.H - zajete, s = Math.min(stol ? 96 : 76, wolne - 40);
       strony.push(strona(`<div class="spis" style="--wys:${wys}px;--mal:${mal}px;--tyt:${tyt0}px;--dod:${dod}px">${nr === 0 ? '<h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>' + przelacznik() : ''}<ul>${wpisy}</ul></div>${s > 50 ? `<i class="naklejka" style="${naStrone({ x: u.W * .68, y: u.H - s - 26 - Math.max(0, wolne - 160) * .4, w: s, h: s })};--o:8deg" aria-hidden="true">${naklejka(L[0], 1)}</i>` : ''}`));

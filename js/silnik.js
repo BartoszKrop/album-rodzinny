@@ -608,7 +608,7 @@
         $$('.tlo, .tak2', el).forEach((x) => x.addEventListener('click', () => zamknijOkno()));
         return otworzOkno(el, () => {});
       }
-      try { (await import('./druk.mjs?v=38')).druk(); } catch { powiedz('Nie udało się wczytać drukowania. Sprawdź internet.'); } });
+      try { (await import('./druk.mjs?v=39')).druk(); } catch { powiedz('Nie udało się wczytać drukowania. Sprawdź internet.'); } });
 
     let zegarRozmiaru;
     addEventListener('resize', () => { clearTimeout(zegarRozmiaru); zegarRozmiaru = setTimeout(przebuduj, 90); });
