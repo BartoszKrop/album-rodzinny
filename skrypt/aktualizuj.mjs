@@ -94,13 +94,17 @@ async function pobierzFilm(id) {
   return { nazwa: '', filmy: [{ yt: id, tytul: o.title, czas: '' }] };
 }
 
-// ---------- album z tytułów "2009 Zakopane 01" ----------
+// ---------- jedna playlista to jeden album: nazwa z playlisty, rok z playlisty albo z filmów "2009 Zakopane 01" ----------
 export function zlozAlbum({ nazwa, filmy }, zdjecia) {
   const wzor = /^\s*((?:19|20)\d{2})\s+(.+?)(?:\s+(\d{1,3}))?\s*$/;
   const opisane = filmy.map((f) => ({ f, m: f.tytul.match(wzor) }));
-  const m = opisane.find((x) => x.m)?.m || nazwa.match(wzor);
-  opisane.sort((a, b) => (+(a.m?.[3] ?? 999)) - (+(b.m?.[3] ?? 999)));
-  return { rok: m ? m[1] : '', nazwa: m ? m[2] : nazwa || filmy[0].tytul, zdjecia, filmy: opisane.map((x) => x.f) };
+  const zPlaylisty = nazwa.match(/^\s*((?:19|20)\d{2})\s+(.+?)\s*$/);
+  const lata = opisane.filter((x) => x.m).map((x) => x.m[1]).sort();
+  const od = lata[0] || '', doRoku = lata[lata.length - 1] || '';
+  const rok = zPlaylisty ? zPlaylisty[1] : od === doRoku ? od : `${od}\u2013${doRoku.slice(2)}`;
+  // Gdy wszystkie tytuły mają rok, układamy filmy po kolei. W przeciwnym razie zostaje kolejność z playlisty.
+  if (opisane.every((x) => x.m)) opisane.sort(({ m: a }, { m: b }) => a[1].localeCompare(b[1]) || a[2].localeCompare(b[2], 'pl') || (a[3] ?? 0) - (b[3] ?? 0));
+  return { rok, nazwa: zPlaylisty ? zPlaylisty[2] : nazwa.trim() || opisane[0].m?.[2] || filmy[0].tytul, zdjecia, filmy: opisane.map((x) => x.f) };
 }
 
 // ---------- szyfrowanie: PBKDF2-SHA256 i AES-256-GCM, to samo robi przeglądarka w js/brama.js ----------

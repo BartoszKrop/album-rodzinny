@@ -3,7 +3,7 @@
   const { D, wezel, mini, IKONY, ileFilmow, miedzy, przelot } = Silnik;
   const korzen = document.documentElement.style;
   const scena = document.getElementById('scena');
-  const lata = D.albumy.map((a) => a.rok).filter(Boolean).sort();
+  const lata = D.albumy.flatMap((a) => { const [od, doRoku] = a.rok.split('\u2013'); return od ? [od, doRoku ? od.slice(0, 2) + doRoku : od] : []; }).sort();
   const zakres = !lata.length ? '★' : lata[0] === lata[lata.length - 1] ? lata[0] : `${lata[0]}\u2013${lata[lata.length - 1].slice(2)}`;
 
   // ---------- drobiazgi wklejane na strony ----------

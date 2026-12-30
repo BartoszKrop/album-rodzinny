@@ -274,7 +274,7 @@
     });
 
     // ---------- wyszukiwarka ----------
-    const indeks = [...FILMY.values()].map((f) => ({ f, t: uprosc(f.surowy) }));
+    const indeks = [...FILMY.values()].map((f) => ({ f, t: uprosc(`${f.surowy} ${f.album.surowaNazwa}`) }));
     function szukaj() {
       if (okna.length) return;
       const wroc = document.activeElement;
