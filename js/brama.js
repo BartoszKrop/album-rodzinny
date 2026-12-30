@@ -36,7 +36,7 @@
     try { const n = JSON.parse(localStorage.getItem(NOWSZE)); if (n && n.do === p.iv) return await odszyfruj(surowy, n); if (n) localStorage.removeItem(NOWSZE); } catch { /* zostają dane ze strony */ }
     return dane;
   }
-  async function odswiez() { (await import('./odswiez.mjs?v=13')).odswiez(otwarty.dane, zapiszNowsze); }
+  async function odswiez() { (await import('./odswiez.mjs?v=14')).odswiez(otwarty.dane, zapiszNowsze); }
   document.addEventListener('click', (e) => {
     const napis = e.target.closest('.etykieta');
     if (!napis || (!otwarty && !napis.closest('#brama'))) return;
@@ -55,8 +55,8 @@
     window.DANE = dane;
     await Promise.all(['Oooh Baby', 'Mynerve'].map((k) => document.fonts.load(`20px "${k}"`, 'Zażółć 1'))).catch(() => {}); // układ stron mierzy pismo
     $('album').hidden = false;
-    await skrypt('js/silnik.js?v=13');
-    await skrypt('js/album.js?v=13');
+    await skrypt('js/silnik.js?v=14');
+    await skrypt('js/album.js?v=14');
     await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
     const b = $('brama'), scena = $('scena'), karta = formularz.getBoundingClientRect();
     const bezRuchu = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -99,6 +99,14 @@
     if (dane) otworz(dane, surowy, p);
   });
 
+  // Kłopot z internetem to nie powód, żeby pytać o hasło: zostaje komunikat i ponowna próba.
+  function bezPola() {
+    formularz.querySelectorAll('label, #haslo').forEach((e) => { e.hidden = true; });
+    komunikat.textContent = 'Nie udało się wczytać albumu. Sprawdź internet.';
+    guzik.type = 'button'; guzik.textContent = 'Spróbuj ponownie'; guzik.addEventListener('click', () => location.reload());
+    formularz.classList.remove('czeka');
+  }
+
   (async () => {
     let z = null;
     try { z = JSON.parse(sessionStorage.getItem(RAZ)); sessionStorage.removeItem(RAZ); } catch { /* brak */ }
@@ -106,7 +114,10 @@
     if (z) {
       try { const p = await paczka; if (z.sol === p.sol) return void await otworz(await odszyfruj(bajty(z.klucz), p), bajty(z.klucz), p); } catch { /* zapytamy o hasło */ }
     }
-    try { const p = await paczka, surowy = await wyprowadz(BEZ_HASLA, p); return void await otworz(await odszyfruj(surowy, p), surowy, p); } catch { /* jest prawdziwe hasło */ }
+    let dane, surowy, p;
+    try { p = await paczka; surowy = await wyprowadz(BEZ_HASLA, p); } catch { return bezPola(); }
+    try { dane = await odszyfruj(surowy, p); } catch { /* jest prawdziwe hasło */ }
+    if (dane) { try { await otworz(dane, surowy, p); } catch { if (!window.__album) bezPola(); } return; }
     formularz.classList.remove('czeka');
     if (matchMedia('(hover: hover)').matches) pole.focus();
   })();
