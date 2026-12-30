@@ -25,9 +25,11 @@
   const MIESIACE = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
   D.albumy.forEach((a, i) => {
     a.id = `album${i + 1}`;
+    if (/^\d{4}$/.test(a.rok) && /^\d{4}$/.test(a.rokDo || '') && a.rokDo > a.rok) a.rok = `${a.rok}\u2013${a.rokDo.slice(2)}`; // album z kilku lat
     a.surowaNazwa = a.nazwa; a.nazwa = esc(a.nazwa); a.rok = esc(a.rok);
     // miesiąc cyfrą rzymską, jak w papierowym albumie: „II 2006”; czytnikom ekranu i wyszukiwarce podajemy słowo
-    a.data = a.miesiac ? `${RZYMSKIE[a.miesiac - 1]} ${a.rok}` : a.rok; a.dataSlownie = a.miesiac ? `${MIESIACE[a.miesiac - 1]} ${a.rok}` : a.rok;
+    const zMies = a.miesiac && a.rok.length === 4; // przy zakresie lat miesiąc się nie mieści
+    a.data = zMies ? `${RZYMSKIE[a.miesiac - 1]} ${a.rok}` : a.rok; a.dataSlownie = zMies ? `${MIESIACE[a.miesiac - 1]} ${a.rok}` : a.rok;
     a.zdjecia = /^https:\/\//.test(a.zdjecia || '') ? esc(a.zdjecia) : null;
     // zdjęcia z udostępnionego albumu; kod trafia do adresu, więc przepuszczamy tylko bezpieczne znaki
     a.fotki = (a.zdjecia ? a.fotki || [] : []).filter((z) => /^[\w-]+$/.test(z[0])).map(([kod, w, h], n) => ({ foto: true, baza: `https://lh3.googleusercontent.com/pw/${kod}`, miniatura: `https://lh3.googleusercontent.com/pw/${kod}=w640`, w: Number(w) || 4, h: Number(h) || 3, n, tytul: '', surowy: '', czas: '' }));
@@ -242,7 +244,7 @@
     // ---------- gest palcem ----------
     const zwolnij = (p) => 1 - Math.pow(1 - p, 3);
     strefa.addEventListener('pointerdown', (e) => {
-      if (okna.length || !e.isPrimary || e.button) return;
+      if (okna.length || !e.isPrimary || e.button || e.target.closest('select')) return;
       if (ruch && ruch.dokoncz) ruch.dokoncz();
       gest = { x: e.clientX, y: e.clientY, id: e.pointerId, czas: e.timeStamp, dx: 0, v: 0, ost: e.clientX, ostT: e.timeStamp };
       tlumKlik = false;
@@ -315,6 +317,10 @@
       if (akcja === 'otworz') idz(1, { fokus: true });
       if (akcja === 'spis') idz(szukajWidoku({ rodzaj: 'spis' }));
       if (akcja === 'szukaj') szukaj();
+      if (akcja.startsWith('rok-') && !ruch) { // wybór roku w spisie
+        K.filtrujRok(akcja.slice(4)); zbuduj(); akt = szukajWidoku({ rodzaj: 'spis' }); K.ustaw(widoki[akt], widoki); poZmianie({ cicho: true });
+        const g = $('.lata', scena); if (g) g.focus({ preventScroll: true });
+      }
       if (akcja.startsWith('filtr-') && !ruch) { // Wszystko / Filmy / Zdjęcia w spisie
         K.filtruj(akcja.slice(6)); zbuduj(); akt = szukajWidoku({ rodzaj: 'spis' }); K.ustaw(widoki[akt], widoki); poZmianie({ cicho: true });
         const g = $(`[data-akcja="${akcja}"]`, scena); if (g) g.focus({ preventScroll: true });
@@ -328,6 +334,7 @@
       if (c.dataset.idz) return idz(szukajWidoku({ rodzaj: 'album', album: c.dataset.idz }));
       if (c.getAttribute('aria-disabled') !== 'true') wykonaj(c.dataset.akcja);
     });
+    document.addEventListener('change', (e) => { if (e.target.matches('.lata')) wykonaj(`rok-${e.target.value}`); });
     function klawisz(k) {
       if (okna.length) return false;
       if (k === 'ArrowRight' || k === 'PageDown') wykonaj('nastepna');
@@ -337,7 +344,7 @@
       return true;
     }
     document.addEventListener('keydown', (e) => {
-      if (e.ctrlKey || e.altKey || e.metaKey || e.target.matches('input')) return;
+      if (e.ctrlKey || e.altKey || e.metaKey || e.target.matches('input, select')) return;
       if (klawisz(e.key)) e.preventDefault();
     });
 

@@ -1,6 +1,6 @@
 /* Ukryte odświeżanie. Listę filmów podaje zwykły odtwarzacz YouTube, a tytuły usługa oEmbed,
    więc nie trzeba klucza ani serwera. Panel z przyciskami jest w ustawienia.mjs. */
-import { zlozAlbum } from './zloz.mjs?v=23';
+import { zlozAlbum } from './zloz.mjs?v=24';
 
 let api;
 export const wczytajApi = () => (api = api || new Promise((ok, zle) => {
@@ -10,7 +10,7 @@ export const wczytajApi = () => (api = api || new Promise((ok, zle) => {
   document.head.append(s); setTimeout(() => zle(new Error('czas')), 15000);
 }));
 
-function idFilmow(lista, gdzie) {
+function zOdtwarzacza(lista, gdzie) {
   return new Promise((ok) => {
     const el = document.createElement('div'); gdzie.append(el);
     let zegar, gracz;
@@ -21,7 +21,16 @@ function idFilmow(lista, gdzie) {
     } });
   });
 }
-async function tytul(yt, adres = `https://www.youtube.com/watch?v=${yt}`) {
+export /* Odtwarzacz YouTube czasem gubi film z listy, więc pytamy trzy razy i sumujemy odpowiedzi.
+   Film usunięty z playlisty nie wróci w żadnej z nich. */
+async function idFilmow(lista, gdzie) {
+  const listy = (await Promise.all([1, 2, 3].map(() => zOdtwarzacza(lista, gdzie)))).filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!listy.length) return null;
+  const wynik = listy[0].slice();
+  for (const l of listy.slice(1)) l.forEach((id, i) => { if (!wynik.includes(id)) wynik.splice(i ? wynik.indexOf(l[i - 1]) + 1 : 0, 0, id); });
+  return wynik;
+}
+export async function tytul(yt, adres = `https://www.youtube.com/watch?v=${yt}`) {
   try {
     const o = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(adres)}`);
     return o.ok ? (await o.json()).title : null;
@@ -33,5 +42,9 @@ export async function nowyAlbum(a, gdzie) {
   const stare = new Map(a.filmy.map((f) => [f.yt, f]));
   const filmy = (await Promise.all(id.map(async (yt) => { const s = stare.get(yt), t = await tytul(yt); return t || s ? { yt, tytul: t || s.tytul, czas: s ? s.czas : '', m: s ? s.m : '' } : null; }))).filter(Boolean);
   const nazwa = await tytul('', `https://www.youtube.com/playlist?list=${a.lista}`) || a.playlista || ''; // playlista mogła zmienić nazwę
-  return { album: filmy.length ? zlozAlbum({ nazwa, lista: a.lista, zdjecia: a.zdjecia, fotki: a.fotki, filmy }) : a };
+  if (!filmy.length) return { album: a };
+  const nowy = zlozAlbum({ nazwa, lista: a.lista, zdjecia: a.zdjecia, fotki: a.fotki, filmy });
+  // nazwa i lata poprawione w ustawieniach zostają, choćby playlista na YouTube nazywała się inaczej
+  if (a.wlasne) Object.assign(nowy, { wlasne: true, nazwa: a.nazwa, rok: a.rok, miesiac: a.miesiac, rokDo: a.rokDo });
+  return { album: nowy };
 }

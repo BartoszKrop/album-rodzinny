@@ -4,7 +4,7 @@ Prywatny album z filmami i zdjęciami. Filmy są na YouTube (niepubliczne), zdj�
 
 ## Zarządzanie albumami
 
-Na okładce dotknij trzy razy szybko napisu „Album rodzinny”. Otworzą się ustawienia: dodawanie linku do playlisty albo do udostępnionego albumu zdjęć, odłączanie i odświeżanie.
+Na okładce dotknij trzy razy szybko napisu „Album rodzinny”. Otworzą się ustawienia: dodawanie linku do playlisty albo do udostępnionego albumu zdjęć, edycja nazwy i lat, odłączanie i odświeżanie.
 
 Zapis dla wszystkich wymaga jednorazowo klucza: na GitHubie utwórz „fine-grained personal access token” tylko dla tego repozytorium, z uprawnieniem Contents: Read and write, i wklej go w ustawieniach pod „Dodawanie albumów”. Zostaje w pamięci przeglądarki tego urządzenia i jest wysyłany tylko do api.github.com.
 

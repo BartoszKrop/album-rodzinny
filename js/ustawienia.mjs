@@ -2,8 +2,8 @@
    Kto ma klucz GitHuba do tego repozytorium, zapisuje zmiany dla całej rodziny. Klucz leży tylko w pamięci
    przeglądarki na jego urządzeniu i jest wysyłany wyłącznie do api.github.com. Bez klucza nic nie da się zmienić
    na stronie; „Odśwież” działa wtedy tylko na tym urządzeniu. */
-import { zlozAlbum, porownaj, czytajDate } from './zloz.mjs?v=23';
-import { wczytajApi, nowyAlbum } from './odswiez.mjs?v=23';
+import { zlozAlbum, porownaj, czytajDate } from './zloz.mjs?v=24';
+import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=24';
 
 const PLIK = 'https://api.github.com/repos/BartoszKrop/album-rodzinny/contents/dane.json';
 const KLUCZ = 'album-token';
@@ -54,30 +54,56 @@ export function rozpoznaj(tekst) {
 const uprosc = (t) => t.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 // Ten sam album: ta sama nazwa, a rok i miesiąc zgodne wszędzie tam, gdzie obie strony je znają.
 const pasuje = (a, n) => uprosc(a.nazwa) === uprosc(n.nazwa) && !(a.rok && n.rok && a.rok !== n.rok) && !(a.miesiac && n.miesiac && a.miesiac !== n.miesiac);
-const opis = (a) => `${a.nazwa}${a.miesiac ? `, ${String(a.miesiac).padStart(2, '0')}/${a.rok}` : a.rok ? `, ${a.rok}` : ''}`;
+const opis = (a) => `${a.nazwa}${a.miesiac ? `, ${String(a.miesiac).padStart(2, '0')}/${a.rok}` : a.rok ? `, ${a.rok}` : ''}${a.rokDo ? `\u2013${a.rokDo}` : ''}`;
 
-export function dodajZdjecia(dane, nazwaZData, adres) {
+const MIESIACE = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+// „10/2006 Nazwa”, „2006 Nazwa” albo „Nazwa, 2006” rozkładamy na osobne pola
+export function rozbierz(t) {
+  const d = czytajDate(t);
+  if (d) return { nazwa: d.reszta.trim(), rok: d.rok, miesiac: d.miesiac };
+  const k = t.match(/^(.*?)[\s,(]+((?:19|20)\d{2})\)?\s*$/s);
+  return k ? { nazwa: k[1].trim(), rok: k[2], miesiac: 0 } : { nazwa: t.trim(), rok: '', miesiac: 0 };
+}
+function sprawdz({ nazwa, rok, miesiac, rokDo }) {
+  const w = { nazwa: nazwa.trim(), rok: rok.trim(), miesiac: Number(miesiac) || 0, rokDo: (rokDo || '').trim() };
+  if (!w.nazwa) throw new Blad('Wpisz nazwę albumu.');
+  if (w.rok && !/^(19|20)\d{2}$/.test(w.rok)) throw new Blad('Rok to cztery cyfry, np. 2006.');
+  if (w.rokDo && !(/^(19|20)\d{2}$/.test(w.rokDo) && w.rok && w.rokDo >= w.rok)) throw new Blad('Rok końcowy musi być późniejszy niż początkowy.');
+  if (w.rokDo === w.rok) w.rokDo = '';
+  return w;
+}
+export function popraw(dane, a0, pola) {
+  const a = dane.albumy.find((x) => x.nazwa === a0.nazwa && x.lista === a0.lista && x.zdjecia === a0.zdjecia);
+  if (!a) throw new Blad('Tego albumu już nie ma.');
+  const w = sprawdz(pola);
+  if (/\u2013/.test(a.rok) && !w.rok) w.rok = a.rok; // zakres odczytany z filmów zostaje, gdy rok zostawiono pusty
+  Object.assign(a, w, { wlasne: true });
+  return `Zapisane: „${opis(a)}”.`;
+}
+
+export function dodajZdjecia(dane, pola, adres) {
   if (dane.albumy.some((a) => a.zdjecia === adres)) throw new Blad('Ten album zdjęć jest już podłączony.');
-  const d = czytajDate(nazwaZData), nowy = { rok: d ? d.rok : '', miesiac: d ? d.miesiac : 0, nazwa: ((d && d.reszta) || nazwaZData).trim(), zdjecia: adres, filmy: [] };
-  if (!nowy.nazwa) throw new Blad('Wpisz nazwę albumu.');
+  const nowy = { ...sprawdz(pola), zdjecia: adres, filmy: [], wlasne: true };
   const a = dane.albumy.find((x) => !x.zdjecia && pasuje(x, nowy));
   if (a) { a.zdjecia = adres; delete a.fotki; return `Dodane zdjęcia do albumu „${opis(a)}”. Pojawią się w środku po kilku minutach.`; }
   dane.albumy.push(nowy);
   return `Nowy album „${opis(nowy)}”. Zdjęcia pojawią się w środku po kilku minutach.`;
 }
-export function dodajFilmy(dane, album) {
+export function dodajFilmy(dane, album, pola) {
+  if (pola && (pola.nazwa.trim() || pola.rok.trim())) Object.assign(album, sprawdz({ ...pola, nazwa: pola.nazwa.trim() || album.nazwa }), { wlasne: true });
   if (dane.albumy.some((a) => a.lista === album.lista)) throw new Blad('Ta playlista jest już podłączona.');
   const i = dane.albumy.findIndex((x) => !x.filmy.length && pasuje(x, album));
   if (i < 0) { dane.albumy.push(album); return `Nowy album „${opis(album)}”, filmów: ${album.filmy.length}.`; }
   const x = dane.albumy[i];
   dane.albumy[i] = { ...album, zdjecia: x.zdjecia, fotki: x.fotki, rok: album.rok || x.rok, miesiac: album.miesiac || x.miesiac };
+  if (x.wlasne) Object.assign(dane.albumy[i], { wlasne: true, nazwa: x.nazwa, rok: x.rok, miesiac: x.miesiac, rokDo: x.rokDo });
   return `Dodane filmy do albumu „${opis(dane.albumy[i])}”, filmów: ${album.filmy.length}.`;
 }
 export function odlacz(dane, a0, co) {
   const i = dane.albumy.findIndex((a) => a.nazwa === a0.nazwa && a.lista === a0.lista && a.zdjecia === a0.zdjecia);
   if (i < 0) throw new Blad('Tego albumu już nie ma.');
   const a = dane.albumy[i];
-  if (co === 'filmy') dane.albumy[i] = { rok: a.rok, miesiac: a.miesiac, nazwa: a.nazwa, zdjecia: a.zdjecia, fotki: a.fotki, filmy: [] };
+  if (co === 'filmy') dane.albumy[i] = { rok: a.rok, miesiac: a.miesiac, rokDo: a.rokDo, wlasne: a.wlasne, nazwa: a.nazwa, zdjecia: a.zdjecia, fotki: a.fotki, filmy: [] };
   else { a.zdjecia = null; delete a.fotki; }
   if (!dane.albumy[i].zdjecia && !dane.albumy[i].filmy.length) dane.albumy.splice(i, 1);
   return 'Odłączone.';
@@ -141,6 +167,15 @@ export function ustawienia(otwarty, zapiszTutaj) {
     return `${komunikat} Zamknij, żeby zobaczyć.`;
   };
 
+  function polaAlbumu(a) {
+    const nazwa = el('input', { type: 'text', autocomplete: 'off' }), rok = el('input', { type: 'text', inputMode: 'numeric', maxLength: 4, autocomplete: 'off' }), rokDo = el('input', { type: 'text', inputMode: 'numeric', maxLength: 4, autocomplete: 'off' });
+    const miesiac = el('select', {}, el('option', { value: '0', textContent: 'brak' }), ...MIESIACE.map((m, i) => el('option', { value: String(i + 1), textContent: m })));
+    const pole = (napis, e, klasa = '') => el('label', { className: klasa }, el('span', { textContent: napis }), e);
+    const ustaw = (w) => { nazwa.value = w.nazwa || ''; rok.value = w.rok || ''; miesiac.value = String(w.miesiac || 0); rokDo.value = w.rokDo || ''; };
+    ustaw(a);
+    return { ustaw, wartosci: () => ({ nazwa: nazwa.value, rok: rok.value, miesiac: miesiac.value, rokDo: rokDo.value }), el: el('div', { className: 'pola' }, pole('Nazwa', nazwa, 'cala'), pole('Rok', rok), pole('Miesiąc', miesiac), pole('Do roku', rokDo)) };
+  }
+
   function rysuj() {
     tresc.textContent = '';
     if (!token()) {
@@ -155,19 +190,37 @@ export function ustawienia(otwarty, zapiszTutaj) {
     }
     const link = el('input', { type: 'url', placeholder: 'Link do playlisty albo do Zdjęć Google', autocomplete: 'off', spellcheck: false });
     link.setAttribute('aria-label', 'Link');
-    const nazwa = el('input', { type: 'text', placeholder: 'Nazwa, np. 10/2006 Chrzciny', autocomplete: 'off', hidden: true });
-    nazwa.setAttribute('aria-label', 'Nazwa albumu zdjęć');
-    link.oninput = () => { const r = rozpoznaj(link.value); nazwa.hidden = !(r && r.zdjecia); };
+    const pola = polaAlbumu({ nazwa: '', rok: '', miesiac: 0 });
+    pola.el.hidden = true;
+    let pytane = '';
+    link.oninput = async () => {
+      const r = rozpoznaj(link.value); pola.el.hidden = !r;
+      if (!r || !r.lista || r.lista === pytane) return;
+      pytane = r.lista; // nazwę playlisty da się odczytać, nazwy ze Zdjęć Google przeglądarka nie widzi
+      const n = await tytul('', `https://www.youtube.com/playlist?list=${r.lista}`);
+      if (n && !pola.wartosci().nazwa && rozpoznaj(link.value)?.lista === r.lista) pola.ustaw(rozbierz(n));
+    };
     tresc.append(el('form', { noValidate: true, onsubmit: async (e) => {
       e.preventDefault();
-      const r = rozpoznaj(link.value);
+      const r = rozpoznaj(link.value), w = pola.wartosci();
       if (!r) { stan.textContent = 'To nie wygląda na link do playlisty ani do Zdjęć Google.'; return; }
-      if (r.zdjecia && !nazwa.value.trim()) { nazwa.hidden = false; nazwa.focus(); stan.textContent = 'Wpisz nazwę albumu zdjęć. Strona nie może jej sama odczytać.'; return; }
-      if (await zrob('Dodaję…', dlaWszystkich(async (d) => (r.zdjecia ? dodajZdjecia(d, nazwa.value.trim(), r.zdjecia) : dodajFilmy(d, await zPlaylisty(r.lista, odczyt)))))) rysuj();
-    } }, link, nazwa, el('button', { type: 'submit', className: 'guzik', textContent: 'Dodaj' })));
+      if (r.zdjecia && !w.nazwa.trim()) { pola.el.hidden = false; pola.el.querySelector('input').focus(); stan.textContent = 'Wpisz nazwę albumu zdjęć. Strona nie może jej sama odczytać.'; return; }
+      if (await zrob('Dodaję…', dlaWszystkich(async (d) => (r.zdjecia ? dodajZdjecia(d, w, r.zdjecia) : dodajFilmy(d, await zPlaylisty(r.lista, odczyt), w))))) rysuj();
+    } }, link, pola.el, el('button', { type: 'submit', className: 'guzik', textContent: 'Dodaj' })));
     const spis = el('ul');
     for (const a of dane.albumy) {
       const wiersz = el('li', {}, el('span', { textContent: opis(a) }));
+      const edytuj = guzik('Edytuj', () => {
+        const stare = wiersz.querySelector('form'); if (stare) { stare.remove(); return; }
+        const od = /\u2013/.test(a.rok) ? '' : a.rok, p0 = a.wlasne || od ? { nazwa: a.nazwa, rok: od, miesiac: a.miesiac, rokDo: a.rokDo } : rozbierz(a.nazwa);
+        const pola = polaAlbumu(p0.rok ? p0 : { ...p0, ...rozbierz(a.nazwa) });
+        wiersz.append(el('form', { noValidate: true, onsubmit: async (e) => {
+          e.preventDefault();
+          if (await zrob('Zapisuję…', dlaWszystkich((d) => popraw(d, a, pola.wartosci())))) rysuj();
+        } }, pola.el, el('button', { type: 'submit', className: 'guzik', textContent: 'Zapisz' })));
+        pola.el.querySelector('input').focus();
+      }, 'odlacz');
+      wiersz.append(edytuj);
       for (const [co, jest, napis] of [['filmy', a.filmy.length, 'Odłącz filmy'], ['zdjecia', a.zdjecia, 'Odłącz zdjęcia']]) {
         if (!jest) continue;
         const b = guzik(napis, async () => {

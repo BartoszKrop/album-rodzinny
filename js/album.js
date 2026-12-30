@@ -397,7 +397,7 @@
       const ramka = { x: h.x + (szeroki ? 4 : r(0, Math.max(0, hw - naj) * .6)), y: h.y, w: Math.min(hw, Math.max(naj, odsun + dol) + 4), h: wys };
       if (ramka.x + ramka.w > h.x + h.w) ramka.x = h.x + h.w - ramka.w;
       zajete.push(ramka); srodek = [ramka.x + ramka.w * .6, ramka.y + ramka.h + 50];
-      html += `<div class="t-album" style="${naStrone(ramka)};--o:${r(-2.4, -.6).toFixed(1)}deg" data-naglowek tabindex="-1"><h2 class="tytul" style="font-size:${d.w}px">${pisz(d, ramka.w - 2, r)}</h2><p class="podtytul${szeroki ? ' obok' : ''}"><span class="rok" style="font-size:${drugie}px;margin-left:${px(odsun)}px">${a.miesiac ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span> <span class="ile" style="font-size:${trzecie}px;margin-left:${px(szeroki ? 14 : odsun * .6)}px">${ile}</span></p></div>`;
+      html += `<div class="t-album" style="${naStrone(ramka)};--o:${r(-2.4, -.6).toFixed(1)}deg" data-naglowek tabindex="-1"><h2 class="tytul" style="font-size:${d.w}px">${pisz(d, ramka.w - 2, r)}</h2><p class="podtytul${szeroki ? ' obok' : ''}"><span class="rok" style="font-size:${drugie}px;margin-left:${px(odsun)}px">${a.data !== a.rok ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span> <span class="ile" style="font-size:${trzecie}px;margin-left:${px(szeroki ? 14 : odsun * .6)}px">${ile}</span></p></div>`;
       if (a.zdjecia) {
         const szukaj = () => { for (const m of [1, .85, .72]) { const k = same ? znajdz(kw * m, kh * m, P.x + P.w * .5, P.y + P.h * (u.poziomo ? .7 : .58), 4) : szeroki ? znajdz(kw * m, kh * m, P.x + P.w, P.y, 4) : znajdz(kw * m, kh * m, h.x + h.w * .55, ramka.y + ramka.h + kh * .6, 4); if (k) return k; } };
         // najpierw miejsce poza całymi przyciskami zdjęć, dopiero potem w pustym rogu obok podpisu
@@ -471,20 +471,27 @@
   // ---------- spis i przełącznik Wszystko / Filmy / Zdjęcia (widoczny, gdy są jakieś zdjęcia) ----------
   let filtr = 'wszystko';
   const zeZdjeciami = D.albumy.some((a) => a.zdjecia) && D.albumy.some((a) => a.filmy.length);
-  const wSpisie = () => D.albumy.filter((a) => filtr === 'wszystko' || (filtr === 'filmy' ? a.filmy.length : a.zdjecia));
-  const przelacznik = () => (zeZdjeciami ? `<div class="filtr" role="group" aria-label="Co pokazać">${[['wszystko', 'Wszystko'], ['filmy', 'Filmy'], ['zdjecia', 'Zdjęcia']].map(([k, n]) => `<button type="button" data-akcja="filtr-${k}" aria-pressed="${k === filtr}">${n}</button>`).join('')}</div>` : '');
+  // wybór roku pokazujemy dopiero, gdy albumy są z co najmniej trzech lat
+  let rok = '';
+  const lataAlbumu = (a) => { const od = +a.rok.slice(0, 4), doRoku = a.rok.length > 4 ? Math.floor(od / 100) * 100 + +a.rok.slice(5) : od; return od ? Array.from({ length: Math.max(1, doRoku - od + 1) }, (_, i) => String(od + i)) : []; };
+  const roczniki = [...new Set(D.albumy.flatMap(lataAlbumu))].sort();
+  const wyborLat = roczniki.length >= 3;
+  const wSpisie = () => D.albumy.filter((a) => (filtr === 'wszystko' || (filtr === 'filmy' ? a.filmy.length : a.zdjecia)) && (!rok || lataAlbumu(a).includes(rok)));
+  const lista = () => (wyborLat ? `<select class="lata" data-nic aria-label="Rok"><option value="">Wszystkie lata</option>${roczniki.map((x) => `<option${x === rok ? ' selected' : ''}>${x}</option>`).join('')}</select>` : '');
+  const przelacznik = () => (zeZdjeciami || wyborLat ? `<div class="filtr" role="group" aria-label="Co pokazać">${!zeZdjeciami ? '' : [['wszystko', 'Wszystko'], ['filmy', 'Filmy'], ['zdjecia', 'Zdjęcia']].map(([k, n]) => `<button type="button" data-akcja="filtr-${k}" aria-pressed="${k === filtr}">${n}</button>`).join('')}${lista()}</div>` : '');
   const wpis = (a, kl) => (filtr === 'zdjecia' && !a.fotki.length ? `a class="${kl}" href="${a.zdjecia}" target="_blank" rel="noopener noreferrer" draggable="false" data-nic` : `button type="button" class="${kl}" data-idz="${a.id}"`);
   function spisy(u) { // zwarta lista: jeden wiersz na album, bez zdjęć, bo albumów będzie dużo
-    const stol = u.tryb === 'stol', L = wSpisie(), dod = zeZdjeciami ? (u.poziomo ? 52 : 60) : 0;
+    const stol = u.tryb === 'stol', L = wSpisie(), dod = zeZdjeciami || wyborLat ? (u.poziomo ? 52 : 60) : 0;
     const tyt0 = u.poziomo ? 58 : stol ? 100 : 80, tyt = tyt0 + dod, wys = stol ? 54 : 52, miejsce = u.H - tyt - (u.poziomo ? 8 : stol ? 34 : 18);
     const ile = Math.max(1, Math.floor(miejsce / wys)), strony = [], duze = stol ? 31 : 29, mal = u.poziomo ? 20 : stol ? 24 : u.W < 365 ? 19 : 22, sIle = Math.max(...L.map((a) => szerokosc(ileW(a), mal, 0))) + 5;
     const sRok = Math.max(...L.map((a) => szerokosc(a.data, mal, 0))) + 6;
     const pole = (u.W - (stol ? u.W * .13 : 43)) - sRok - sIle - 28 - (zeZdjeciami ? 28 : 0);
+    if (!L.length) strony.push(strona(`<div class="spis" style="--tyt:${tyt0}px;--dod:${dod}px"><h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>${przelacznik()}<ul><li>Nic z tego roku.</li></ul></div>`));
     for (let i = 0, nr = 0; i < L.length; i += ile, nr++) {
       const cz = L.slice(i, i + ile), r = los('spis' + nr);
       const wpisy = cz.map((a) => {
         const d = dopasuj(a.surowaNazwa, pole, wys - 2, duze, u.poziomo ? 18 : u.W < 365 ? 17 : 21);
-        return `<li><${wpis(a, 'wpis')}><span class="nazwa" style="font-size:${d.w}px">${pisz(d, pole, () => 0)}</span> <span class="rok" style="width:${px(sRok)}px">${a.miesiac ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span> <span class="ile" style="width:${px(sIle)}px">${filtr !== 'zdjecia' || a.fotki.length ? ileW(filtr === 'zdjecia' ? { filmy: [], fotki: a.fotki } : a) : 'zdjęcia'}</span>${zeZdjeciami ? `<span class="ma-zdjecia">${a.zdjecia && a.filmy.length && filtr === 'wszystko' ? `${IKONY.zdjecia}<span class="ukryte">i zdjęcia</span>` : ''}</span>` : ''}</${filtr === 'zdjecia' && !a.fotki.length ? 'a' : 'button'}></li>`;
+        return `<li><${wpis(a, 'wpis')}><span class="nazwa" style="font-size:${d.w}px">${pisz(d, pole, () => 0)}</span> <span class="rok" style="width:${px(sRok)}px">${a.data !== a.rok ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span> <span class="ile" style="width:${px(sIle)}px">${filtr !== 'zdjecia' || a.fotki.length ? ileW(filtr === 'zdjecia' ? { filmy: [], fotki: a.fotki } : a) : 'zdjęcia'}</span>${zeZdjeciami ? `<span class="ma-zdjecia">${a.zdjecia && a.filmy.length && filtr === 'wszystko' ? `${IKONY.zdjecia}<span class="ukryte">i zdjęcia</span>` : ''}</span>` : ''}</${filtr === 'zdjecia' && !a.fotki.length ? 'a' : 'button'}></li>`;
       }).join('');
       const zajete = tyt + wys * cz.length, wolne = u.H - zajete, s = Math.min(stol ? 96 : 76, wolne - 40);
       strony.push(strona(`<div class="spis" style="--wys:${wys}px;--mal:${mal}px;--tyt:${tyt0}px;--dod:${dod}px">${nr === 0 ? '<h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>' + przelacznik() : ''}<ul>${wpisy}</ul></div>${s > 50 ? `<i class="naklejka" style="${naStrone({ x: u.W * .68, y: u.H - s - 26 - Math.max(0, wolne - 160) * .4, w: s, h: s })};--o:8deg" aria-hidden="true">${naklejka(L[0], 1)}</i>` : ''}`));
@@ -677,6 +684,7 @@
 
   Silnik.uruchom({
     filtruj(co) { filtr = co; },
+    filtrujRok(x) { rok = x; },
     uklad, rozdzialy: podzial, ustaw,
     pusta,
     przejscie: (a, b) => (tryb.tryb === 'stol' ? przejscieStol(a, b) : przejscieTelefon(a, b)),

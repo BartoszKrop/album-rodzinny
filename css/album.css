@@ -213,9 +213,14 @@ img { display: block; }
 .ustawienia .karta-szukaj > * { flex: none; }
 .ustawienia .stan { min-height: 1.3em; margin-bottom: 6px; color: #7a2a12; }
 .ustawienia form, .ustawienia .tresc { display: flex; flex-direction: column; gap: 10px; }
+.ustawienia .pola { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ustawienia .pola label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ustawienia .pola .cala { grid-column: 1 / -1; }
+.ustawienia li form { flex: 1 0 100%; }
+.ustawienia select { width: 100%; height: 52px; font: 400 19px/1 var(--druk); border: 2px solid var(--turkus); border-radius: 3px; background: #fff; }
 .ustawienia input { width: 100%; height: 52px; padding: 0 12px; font: 400 19px/1 var(--druk); border: 2px solid var(--turkus); border-radius: 3px; background: #fff; }
 .ustawienia li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid rgba(40,108,34,.22); }
-.ustawienia li span { flex: 1 1 160px; }
+.ustawienia li > span { flex: 1 1 160px; }
 .ustawienia .odlacz { min-height: 44px; padding: 0 4px; color: var(--turkus); text-decoration: underline; }
 .ustawienia summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--turkus); }
 .ustawienia details p { margin-bottom: 8px; }
@@ -245,6 +250,8 @@ img { display: block; }
 .filtr { position: absolute; top: var(--tyt); display: flex; gap: 4px; }
 .filtr button { min-height: 48px; padding: 0 13px; font: 400 21px/1 var(--druk); color: var(--turkus); border-radius: 4px; }
 .filtr [aria-pressed="true"] { background: var(--butelka); color: #fff; }
+.filtr select { min-height: 48px; max-width: 150px; padding: 0 4px; font: 400 19px/1 var(--druk); color: var(--turkus); background: var(--papier); border: 2px solid var(--turkus); border-radius: 4px; }
+@media (max-width: 430px) { .filtr button { padding: 0 7px; font-size: 19px; } .filtr select { max-width: 104px; font-size: 17px; } }
 .bilet b.duza { font-size: 25px; padding: 6px 12px; }
 
 /* zdjęcie w powiększeniu */
