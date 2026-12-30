@@ -393,7 +393,7 @@
      gdy ekran ma całkiem inne (telefon w pionie), cała kompozycja mieści się w środku bez zniekształceń. */
   function ramkaReczna(m, P) {
     const q = P.w / P.h / m.p;
-    if (q > .75 && q < 1.34) return P;
+    if (q > .75 && q < 1.34 && !P.druk) return P; // na papierze zawsze te same proporcje co przy układaniu
     const w = q > 1 ? P.h * m.p : P.w, h = q > 1 ? P.h : P.w / m.p;
     return { x: P.x + (P.w - w) / 2, y: P.y + (P.h - h) / 2, w, h };
   }
@@ -428,9 +428,9 @@
     const sz0 = sz;
     const stol = u.tryb === 'stol', r = los(`${a.surowaNazwa}|${a.rok}|${nr}`), zajete = [];
     // margines przy grzbiecie jest większy
-    const fz = !!sz.fz, grz = fz ? (stol ? 30 : 22) : stol ? u.W * .075 : 28, zew = fz ? (stol ? 18 : 12) : stol ? u.W * .055 : 15, gora = fz ? (u.poziomo ? 8 : 16) : u.poziomo ? 12 : stol ? u.H * .05 : 16;
+    const fz = !!sz.fz, grz = u.druk ? 54 : fz ? (stol ? 30 : 22) : stol ? u.W * .075 : 28, zew = u.druk ? 32 : fz ? (stol ? 18 : 12) : stol ? u.W * .055 : 15, gora = u.druk ? 32 : fz ? (u.poziomo ? 8 : 16) : u.poziomo ? 12 : stol ? u.H * .05 : 16;
     // na komputerze nad zdjęciami zostaje pas na przyciski w rogach kartek
-    const pas = stol && !fz && matchMedia('(hover: hover) and (pointer: fine)').matches ? Math.max(0, 34 - gora) : 0;
+    const pas = stol && !fz && !u.druk && matchMedia('(hover: hover) and (pointer: fine)').matches ? Math.max(0, 34 - gora) : 0;
     const P = { x: strona_ === 'l' ? zew : grz, y: gora + pas, w: u.W - grz - zew, h: u.H - gora * (fz ? 2 : stol ? 2 : 1.7) - pas };
     // co trzecia strona dostaje na brzegu rząd naklejek; miejsce odkładamy, zanim rozłożymy zdjęcia
     const los_ = skrot(a.surowaNazwa + a.rok), rzadek = !fz && !skromnie && filmy.length && (los_ + nr) % 3 === 0 && P.h > (stol ? 480 : 610); let pasek_ = null;
@@ -489,6 +489,7 @@
         zajete.push(obrocone(k, 3)); html += koperta(a, k, same); // koperta leży trochę krzywo
       }
     }
+    P.druk = !!u.druk;
     const gotowa = (tresc, model) => {
       const s = strona(tresc, sz.reczne ? sz.fotki : filmy);
       if (fz) Object.assign(s.el, { model, pole: P, albumId: a.id });
@@ -505,8 +506,8 @@
     if (!fz && (pasek_ ? srodek && !same : sz.h || nr % 2)) for (const [s, m] of [[n0, 18], [n0, 8], [n0 * .78, 8]]) if ((nak = znajdz(s, s, ...cel, m))) { zajete.push(nak); omijaj.push(nak); html += `<i class="naklejka" style="${naStrone(nak)};--o:${r(-12, 12).toFixed(0)}deg" aria-hidden="true">${naklejka(a, nr)}</i>`; break; }
     // na stronach ze zdjęciami mała naklejka w luce albo zahaczona o róg zdjęcia
     if (fz && r() < .6) {
-      const z = zdj[Math.floor(r(0, zdj.length - .01))].foto, s = n0 * .9;
-      nak = znajdz(s, s, z.x + z.w, z.y, 2) || { x: miedzy(2, z.x + (r() < .5 ? -s * .5 : z.w - s * .5), u.W - s - 2), y: miedzy(2, z.y - s * .45, u.H - s - 2), w: s, h: s };
+      const z = zdj[Math.floor(r(0, zdj.length - .01))].foto, s = n0 * .9, brzeg = u.druk ? 28 : 2; // na papierze z dala od cięcia
+      nak = znajdz(s, s, z.x + z.w, z.y, 2) || { x: miedzy(brzeg, z.x + (r() < .5 ? -s * .5 : z.w - s * .5), u.W - s - brzeg), y: miedzy(brzeg, z.y - s * .45, u.H - s - brzeg), w: s, h: s };
       omijaj.push(nak); model.n.push({ n: nazwaNaklejki(a, nr), ...wzgl(nak), r: 0 }); html += `<i class="naklejka nad" style="${naStrone(nak)};--o:${r(-12, 12).toFixed(0)}deg" aria-hidden="true">${naklejka(a, nr)}</i>`;
     }
     if (pasek_) omijaj.push(obrocone(pasek_, 1.2));
@@ -546,7 +547,7 @@
     const strony = [], start = skrot(a.surowaNazwa + a.rok) % 6;
     const dodaj = (co, uklad) => {
       const nr = strony.length; let gotowa = null;
-      strony.push({ filmy: co.map((f) => f.id), get el() { if (!gotowa) { const sz = uklad(nr); gotowa = zloz(a, sz.reczne ? [] : co, sz, u, nr, u.tryb === 'stol' ? (nr % 2 ? 'p' : 'l') : '').el; } return gotowa; } });
+      strony.push({ filmy: co.map((f) => f.id), get el() { if (!gotowa) { const sz = uklad(nr); gotowa = zloz(a, sz.reczne ? [] : co, sz, u, nr, u.tryb === 'stol' ? ((nr + (u.od || 0)) % 2 ? 'p' : 'l') : '').el; } return gotowa; } });
     };
     const zTytulem = (ile) => (nr) => { const zb = (nr ? DALSZE : PIERWSZE)[ile]; return zb[(start + nr) % zb.length]; };
     let od = 0; // ile zdjęć poszło na stronę z nazwą albumu
@@ -800,7 +801,7 @@
     <button type="button" class="guzik w-srodku z-szukaj" data-akcja="szukaj">${IKONY.lupa}<span>Szukaj</span></button>
     <button type="button" class="guzik w-srodku z-nastepna" data-akcja="nastepna"><span>Dalej</span>${IKONY.prawo}</button>`;
 
-  window.Album = { recznie, ramkaReczna, znak, ZNACZKI, wymiar, nazwaZnaczka };
+  window.Album = { recznie, ramkaReczna, znak, ZNACZKI, wymiar, nazwaZnaczka, doDruku: (a, u) => stronyAlbumu(a, u).strony };
 
   Silnik.uruchom({
     filtruj(co) { filtr = co; },

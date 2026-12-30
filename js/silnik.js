@@ -597,6 +597,13 @@
       }
     }
 
+    // „Do druku”: na komputerze, przy spisie treści; kod dociągany dopiero po kliknięciu
+    const drukuj = wezel('<button type="button" class="do-druku" hidden>Zapisz do druku</button>');
+    $('#album').append(drukuj);
+    const komputer = matchMedia('(hover: hover) and (pointer: fine)');
+    document.addEventListener('album-widok', () => { drukuj.hidden = !(komputer.matches && widoki[akt] && widoki[akt].rodzaj === 'spis'); });
+    drukuj.addEventListener('click', async () => { try { (await import('./druk.mjs?v=35')).druk(); } catch { powiedz('Nie udało się wczytać drukowania. Sprawdź internet.'); } });
+
     let zegarRozmiaru;
     addEventListener('resize', () => { clearTimeout(zegarRozmiaru); zegarRozmiaru = setTimeout(przebuduj, 90); });
     addEventListener('orientationchange', () => setTimeout(przebuduj, 450)); // iPhone podaje nowy rozmiar z opóźnieniem
