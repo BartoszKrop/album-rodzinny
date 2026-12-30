@@ -96,6 +96,12 @@ async function pobierzFilm(id) {
   return { nazwa: '', filmy: [{ yt: id, tytul: o.title, czas: '' }] };
 }
 
+// Odcisk obrazka trafia do adresu miniatury, więc po jej zmianie na YouTube przeglądarka nie pokaże starej z pamięci.
+async function odciskMiniatury(yt) {
+  const o = await pobierz(`https://i.ytimg.com/vi/${yt}/hqdefault.jpg?n=${Date.now()}`);
+  return Buffer.from(await krypto.subtle.digest('SHA-256', await o.arrayBuffer())).toString('hex').slice(0, 8);
+}
+
 // ---------- Zdjęcia Google: tylko nazwa udostępnionego albumu ----------
 async function pobierzZdjecia(url) {
   const nazwa = nazwaZdjec(await (await pobierz(url, {}, 'Zdjęcia Google')).text());
@@ -129,7 +135,8 @@ async function main() {
     const r = createInterface({ input: process.stdin, output: process.stdout });
     haslo = (await r.question('Hasło do albumu: ')).trim(); r.close();
   }
-  if (!haslo || haslo.length < 4) throw new Blad('Brakuje hasła do albumu albo jest za krótkie (sekret HASLO).');
+  // Jedna spacja oznacza album bez pytania o hasło: strona sama jej próbuje.
+  if (!haslo || (haslo !== ' ' && haslo.length < 4)) throw new Blad('Brakuje hasła do albumu albo jest za krótkie (sekret HASLO).');
 
   const albumy = [], osobne = [];
   for (const l of linki) {
@@ -138,6 +145,7 @@ async function main() {
       albumy.push(zlozAlbum({ lista: l.lista, zdjecia: l.zdjecia, ...(l.lista ? await pobierzPlayliste(l.lista) : await pobierzFilm(l.film)) })); }
     catch (e) { throw new Blad(`Wiersz ${l.nr}: ${e instanceof Blad ? e.message : 'nie rozumiem odpowiedzi serwera'}.`); }
   }
+  await Promise.all(albumy.flatMap((a) => a.filmy).map(async (f) => { f.m = await odciskMiniatury(f.yt); }));
   polaczZdjecia(albumy, osobne);
   albumy.sort(porownaj);
   const dane = { tytul: 'Album rodzinny', albumy };

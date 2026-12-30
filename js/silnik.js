@@ -56,7 +56,9 @@
 
   // ---------- miniatury doczytywane stopniowo ----------
   const doczytane = new Set();
-  const adresMini = (f) => f.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(f.yt)}/hqdefault.jpg`;
+  // dopisek zmienia się razem z miniaturą (m) albo po ukrytym odświeżeniu, żeby pamięć przeglądarki nie oddała starej
+  let swieze = ''; try { swieze = localStorage.getItem('album-mini') || ''; } catch { /* tryb prywatny */ }
+  const adresMini = (f) => f.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(f.yt)}/hqdefault.jpg?n=${f.m || ''}${swieze}`;
   const mini = (f) => doczytane.has(f.id)
     ? `<span class="mini gotowa" data-mini="${f.id}"><img src="${adresMini(f)}" alt="" draggable="false"></span>`
     : `<span class="mini" data-mini="${f.id}"></span>`;

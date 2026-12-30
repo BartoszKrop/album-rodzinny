@@ -30,6 +30,7 @@ img { display: block; }
 #wejscie { width: min(400px, 100%); height: clamp(530px, 84vh, 640px); display: grid; grid-template-rows: 15% 23% 1fr; background: #3f8a35 url(../grafika/okladka.svg) center / 100% 100%; border-radius: 4px 12px 12px 4px; box-shadow: inset 14px 0 12px -10px rgba(4,30,8,.55), 0 2px 3px rgba(20,12,4,.5), 10px 20px 36px rgba(20,12,4,.45); }
 #wejscie .etykieta { grid-row: 2; align-self: center; font-size: min(54px, 13vw); line-height: 1.2; padding: 6px 0; }
 .kartecz { grid-row: 3; align-self: center; margin: 0 22px 12px 26px; padding: 14px 18px 8px; display: grid; background: var(--papier) url(../grafika/papier.webp); box-shadow: 0 1px 2px rgba(10,30,10,.5), 2px 6px 12px rgba(10,30,10,.3); transform: rotate(-.6deg); }
+.czeka .kartecz { visibility: hidden; } /* najpierw sprawdzamy, czy hasło jest w ogóle potrzebne */
 #haslo { height: 52px; margin-top: 4px; padding: 0 14px; font: 400 21px/1 var(--druk); background: #fff; border: 2px solid var(--turkus); border-radius: 3px; width: 100%; }
 .pamietaj { display: flex; align-items: center; gap: 12px; min-height: 52px; line-height: 1.1; cursor: pointer; }
 .pamietaj input { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--butelka); }

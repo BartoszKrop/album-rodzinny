@@ -33,6 +33,7 @@ Potrzebny jest Node.js 20 lub nowszy. Zapisz linki w pliku `playlisty.txt` (git 
 ## Warto wiedzieć
 
 - Film niepubliczny może obejrzeć każdy, kto pozna jego link. Hasło chroni listę linków, a nie sam film na YouTube.
+- Hasło będące jedną spacją (`HASLO=' '`) wyłącza pytanie: album otwiera się sam każdemu, kto zna adres.
 - Zmiana hasła: zmień sekret `HASLO` i uruchom aktualizację. Stare wersje pliku zostają w historii repozytorium i nadal otwiera je stare hasło.
 
 Okładka i naklejki to własne rysunki SVG. Kroje: Oooh Baby i Mynerve (licencja OFL, pliki w czcionki/).

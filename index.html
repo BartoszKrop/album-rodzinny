@@ -11,7 +11,7 @@
 <link rel="manifest" href="ikona/manifest.webmanifest?v=3">
 <meta name="apple-mobile-web-app-title" content="Album rodzinny">
 <link rel="preload" href="czcionki/oooh-baby-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/album.css?v=10">
+<link rel="stylesheet" href="css/album.css?v=11">
 </head>
 <body tabindex="-1">
 <h1 class="ukryte">Album rodzinny</h1>
@@ -20,11 +20,11 @@
   <nav id="pasek" aria-label="Nawigacja albumu"></nav>
 </div>
 <main id="brama">
-  <form id="wejscie">
+  <form id="wejscie" class="czeka">
     <p class="etykieta" aria-hidden="true">Album rodzinny</p>
     <div class="kartecz">
     <label for="haslo">Hasło</label>
-    <input id="haslo" type="password" autocomplete="current-password" autocapitalize="off" required>
+    <input id="haslo" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
     <label class="pamietaj"><input id="pamietaj" type="checkbox"><span>Zapamiętaj na tym urządzeniu</span></label>
     <button type="submit" class="guzik">Otwórz album</button>
     <p id="komunikat" role="alert"></p>
@@ -32,6 +32,6 @@
   </form>
 </main>
 <div id="glos" class="ukryte" aria-live="polite"></div>
-<script src="js/brama.js?v=10"></script>
+<script src="js/brama.js?v=11"></script>
 </body>
 </html>
