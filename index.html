@@ -5,10 +5,10 @@
 <title>Album rodzinny</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#7d8181">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='3' width='23' height='26' rx='2' fill='%23c39a68'/%3E%3Crect x='11' y='9' width='13' height='10' fill='%23fdfbf5'/%3E%3Cpath d='M2 8h7M2 16h7M2 24h7' stroke='%23444' stroke-width='2.500'/%3E%3C/svg%3E">
-<link rel="preload" href="czcionki/caveat-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/album.css?v=4">
+<meta name="theme-color" content="#6b5442">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23256e2c' d='M4 3h24v26H4z'/%3E%3Cpath fill='%23d3dd2f' d='M4 14h14v8H4z'/%3E%3Cpath fill='%238cc23c' d='M18 14h10v8H18zM12 3h9v5h-9z'/%3E%3C/svg%3E">
+<link rel="preload" href="czcionki/oooh-baby-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/album.css?v=5">
 </head>
 <body tabindex="-1">
 <h1 class="ukryte">Album rodzinny</h1>
@@ -18,16 +18,17 @@
 </div>
 <main id="brama">
   <form id="wejscie">
-    <div class="brama-foto"><img src="grafika/okladka-zdjecie.webp" alt="" width="760" height="570"></div>
     <p class="etykieta" aria-hidden="true">Album rodzinny</p>
+    <div class="kartecz">
     <label for="haslo">Hasło</label>
     <input id="haslo" type="password" autocomplete="current-password" autocapitalize="off" required>
     <label class="pamietaj"><input id="pamietaj" type="checkbox"><span>Zapamiętaj na tym urządzeniu</span></label>
     <button type="submit" class="guzik">Otwórz album</button>
     <p id="komunikat" role="alert"></p>
+    </div>
   </form>
 </main>
 <div id="glos" class="ukryte" aria-live="polite"></div>
-<script src="js/brama.js?v=4"></script>
+<script src="js/brama.js?v=5"></script>
 </body>
 </html>

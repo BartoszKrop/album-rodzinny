@@ -36,7 +36,7 @@
     try { const n = JSON.parse(localStorage.getItem(NOWSZE)); if (n && n.do === p.iv) return await odszyfruj(surowy, n); if (n) localStorage.removeItem(NOWSZE); } catch { /* zostają dane ze strony */ }
     return dane;
   }
-  async function odswiez() { (await import('./odswiez.mjs?v=4')).odswiez(otwarty.dane, zapiszNowsze); }
+  async function odswiez() { (await import('./odswiez.mjs?v=5')).odswiez(otwarty.dane, zapiszNowsze); }
   document.addEventListener('click', (e) => {
     const napis = e.target.closest('.etykieta');
     if (!napis || (!otwarty && !napis.closest('#brama'))) return;
@@ -53,10 +53,10 @@
     const dane = await nowsze(surowy, p, dane0);
     otwarty = { surowy, p, dane: structuredClone(dane) };
     window.DANE = dane;
-    await document.fonts.load('700 20px Caveat').catch(() => {});
+    await Promise.all(['Oooh Baby', 'Mynerve'].map((k) => document.fonts.load(`20px "${k}"`, 'Zażółć 1'))).catch(() => {}); // układ stron mierzy pismo
     $('album').hidden = false;
-    await skrypt('js/silnik.js?v=4');
-    await skrypt('js/album.js?v=4');
+    await skrypt('js/silnik.js?v=5');
+    await skrypt('js/album.js?v=5');
     await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
     const b = $('brama'), scena = $('scena'), karta = formularz.getBoundingClientRect();
     const bezRuchu = matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -35,4 +35,4 @@ Potrzebny jest Node.js 20 lub nowszy. Zapisz linki w pliku `playlisty.txt` (git 
 - Film niepubliczny może obejrzeć każdy, kto pozna jego link. Hasło chroni listę linków, a nie sam film na YouTube.
 - Zmiana hasła: zmień sekret `HASLO` i uruchom aktualizację. Stare wersje pliku zostają w historii repozytorium i nadal otwiera je stare hasło.
 
-Zdjęcie na okładce: Sean Afnan (Unsplash). Kroje: Caveat i Courier Prime (licencja OFL).
+Okładka i naklejki to własne rysunki SVG. Kroje: Oooh Baby i Mynerve (licencja OFL, pliki w czcionki/).
