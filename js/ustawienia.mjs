@@ -2,9 +2,9 @@
    Kto ma klucz GitHuba do tego repozytorium, zapisuje zmiany dla całej rodziny. Klucz leży tylko w pamięci
    przeglądarki na jego urządzeniu i jest wysyłany wyłącznie do api.github.com. Bez klucza nic nie da się zmienić
    na stronie; „Odśwież” działa wtedy tylko na tym urządzeniu. */
-import { porownaj, czytajDate } from './zloz.mjs?v=28';
-import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj } from './zapis.mjs?v=28';
-import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=28';
+import { porownaj, czytajDate } from './zloz.mjs?v=29';
+import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj } from './zapis.mjs?v=29';
+import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=29';
 
 // ---------- rozpoznawanie linku i łączenie z istniejącym albumem ----------
 export function rozpoznaj(tekst) {
@@ -203,12 +203,12 @@ export function ustawienia(otwarty, zapiszTutaj) {
       const wGoogle = (a, f) => { if (!a.dlugi || !f[3]) return a.zdjecia; const [adres, reszta] = a.dlugi.split('?'); return `${adres}/photo/${f[3]}${reszta ? `?${reszta}` : ''}`; };
       const zmien = (co, a, k, napis) => async () => { if (await zrob('Zapisuję…', dlaWszystkich((d) => { zastosuj(d, { co, album: a.zdjecia, zdjecie: k }); return napis; }))) rysuj(); };
       tresc.append(el('details', { open: otwarteUsuniete, ontoggle: (e) => { otwarteUsuniete = e.target.open; } }, el('summary', { textContent: `Usunięte zdjęcia (${usuniete.length})` }),
-        el('p', { textContent: 'W albumie już ich nie ma. Żeby skasować je też w Google, otwórz każde, usuń tam i oznacz „Skasowane w Google”.' }),
+        el('p', { textContent: 'W albumie już ich nie ma. Żeby skasować któreś także w Google, otwórz je i usuń tam. „Usuń z tej listy” niczego nie kasuje w Google, a zdjęcie nadal nie wróci do albumu.' }),
         el('div', { className: 'usuniete' }, ...usuniete.map(({ a, k, f }) => el('figure', {},
           el('img', { src: `https://lh3.googleusercontent.com/pw/${f[0]}=w200`, alt: '', referrerPolicy: 'no-referrer', loading: 'lazy' }),
           el('figcaption', {}, el('span', { textContent: `${a.nazwa}, ${zrobione(f[4])}` }),
-            el('a', { href: wGoogle(a, f), target: '_blank', rel: 'noopener noreferrer', textContent: 'Otwórz w Zdjęciach Google' }),
-            guzik('Przywróć', zmien('pokaz', a, k, 'Przywrócone.'), 'odlacz'), guzik('Skasowane w Google', zmien('skasowane', a, k, 'Zdjęte z listy.'), 'odlacz')))))));
+            el('div', { className: 'us-rzad' }, el('a', { href: wGoogle(a, f), target: '_blank', rel: 'noopener noreferrer', textContent: 'Otwórz w Google, żeby skasować' }),
+              guzik('Przywróć do albumu', zmien('pokaz', a, k, 'Przywrócone.'), 'us-guzik'), guzik('Usuń z tej listy', zmien('skasowane', a, k, 'Zdjęte z listy.'), 'us-guzik'))))))));
     }
     tresc.append(spis, guzik('Odśwież wszystko', async () => { if (await zrob('Sprawdzam YouTube…', dlaWszystkich((d) => odswiezWszystko(d, odczyt), true))) rysuj(); }),
       guzik('Usuń klucz z tego urządzenia', () => { localStorage.removeItem(KLUCZ); stan.textContent = 'Klucz usunięty.'; rysuj(); }, 'odlacz'));

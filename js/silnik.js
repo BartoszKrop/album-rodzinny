@@ -341,6 +341,15 @@
       if (tlumKlik) { tlumKlik = false; e.preventDefault(); return; }
       const c = e.target.closest('[data-nic], [data-film], [data-idz], [data-akcja]');
       if (!c || !$('#album').contains(c) || c.hasAttribute('data-nic')) return;
+      // puste miejsce na stronie: na komputerze z kluczem dwa kliknięcia otwierają ozdabianie
+      const pusta = c.matches('.strona') && c.model && e.detail && window.Ozdabianie && window.Ozdabianie.mozna();
+      if (pusta) {
+        if (czeka && czeka.f === c) { clearTimeout(czeka.t); czeka = null; return window.Ozdabianie.otworz(c); }
+        if (czeka) clearTimeout(czeka.t);
+        const akcja = c.dataset.akcja;
+        czeka = { f: c, t: setTimeout(() => { czeka = null; wykonaj(akcja); }, 300) };
+        return;
+      }
       if (c.dataset.film) {
         const f = FILMY.get(c.dataset.film);
         if (!f.foto) return odtworz(f);
@@ -362,8 +371,14 @@
     strefa.addEventListener('pointerdown', (e) => {
       puscTrzymanie();
       const c = e.target.closest('[data-film]'), f = c && FILMY.get(c.dataset.film);
-      if (!f || !f.foto || !e.isPrimary || e.button || !mozeZmieniac()) return;
-      trzyma = { x: e.clientX, y: e.clientY, t: setTimeout(() => { trzyma = null; gest = null; tlumKlik = true; zapytajUsun(f); }, 600) };
+      if (!e.isPrimary || e.button || !mozeZmieniac() || ruch) return;
+      let co = null;
+      if (f && f.foto) co = () => zapytajUsun(f);
+      else if (!c && !e.target.closest('a, button, select') && window.Ozdabianie && window.Ozdabianie.mozna()) {
+        const s = e.target.closest('.strona'); if (s && s.model) co = () => window.Ozdabianie.otworz(s);
+      }
+      // ruch większy niż kilka pikseli to przeciąganie kartki, nie przytrzymanie
+      if (co) trzyma = { x: e.clientX, y: e.clientY, t: setTimeout(() => { trzyma = null; gest = null; tlumKlik = true; co(); }, 600) };
     });
     strefa.addEventListener('pointermove', (e) => { if (trzyma && Math.hypot(e.clientX - trzyma.x, e.clientY - trzyma.y) > 9) puscTrzymanie(); });
     strefa.addEventListener('pointerup', puscTrzymanie);

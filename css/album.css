@@ -270,22 +270,34 @@ img { display: block; }
 .usuniete figure { display: flex; gap: 10px; margin: 0; padding: 8px 0; border-bottom: 1px solid rgba(40,108,34,.22); }
 .usuniete img { width: 92px; height: 80px; flex: none; object-fit: cover; background: #ddd; }
 .usuniete figcaption { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
-.usuniete a { color: var(--turkus); min-height: 44px; display: flex; align-items: center; }
+.usuniete figcaption { flex: 1; gap: 4px; }
+.us-rzad { display: flex; flex-wrap: wrap; gap: 6px; }
+.us-rzad a, .us-guzik { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(10,101,123,.4); background: #fbf9f2; color: var(--turkus); text-decoration: none; font: inherit; font-size: 17px; }
 
 /* przybliżanie strony */
-.lupka { position: absolute; z-index: 5; top: max(8px, env(safe-area-inset-top, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); display: none; gap: 6px; }
+.lupka { position: absolute; z-index: 5; top: max(8px, env(safe-area-inset-top, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); display: none; flex-direction: row-reverse; gap: 6px; }
 [data-widok="album"] .lupka { display: flex; }
-.lupka button { min-width: 44px; height: 44px; padding: 0 10px; border-radius: 22px; background: rgba(250,249,244,.92); color: var(--atrament); font: 400 24px/1 var(--druk); box-shadow: 0 1px 4px rgba(0,0,0,.45); }
-.lupka [data-z="0"] { font-size: 18px; }
+.lupka button, .ozdabiaj { min-width: 42px; height: 38px; padding: 0 12px; border-radius: 9px; background: linear-gradient(180deg, #fbf9f2, #efeadc); color: var(--atrament); font: 400 26px/1 var(--druk); box-shadow: 0 1px 2px rgba(0,0,0,.4), 1px 4px 8px rgba(0,0,0,.24); }
+.lupka button[data-z="1.4"] { order: -1; }
+.lupka [data-z="0"], .ozdabiaj { font-size: 18px; }
+@media (hover: hover) { .lupka button:hover, .ozdabiaj:hover { filter: brightness(1.05); }
+  /* rozkładówka: przypięte do górnych rogów kartek, na samym brzegu, więc nie zasłaniają zdjęć */
+  [data-tryb="stol"] .lupka { top: max(2px, calc((100% - var(--pas)) / 2 - var(--H) / 2 + 3px)); right: max(4px, calc(50% - var(--W) + 8px)); }
+  [data-tryb="stol"] .ozdabiaj { top: max(2px, calc((100% - var(--pas)) / 2 - var(--H) / 2 + 3px)); left: max(4px, calc(50% - var(--W) + 8px)); }
+  [data-tryb="stol"] .lupka button, [data-tryb="stol"] .ozdabiaj { height: 29px; min-height: 0; min-width: 38px; font-size: 22px; }
+  [data-tryb="stol"] .lupka [data-z="0"], [data-tryb="stol"] .ozdabiaj { font-size: 16px; }
+}
 @media (hover: none) { .lupka button[data-z="1.4"], .lupka button[data-z="0.714"] { display: none; } } /* na ekranie dotykowym wystarczy szczypanie */
 .przyblizone #strefa { cursor: grab; }
 .w-ruchu .lupka { visibility: hidden; }
 
 /* ozdabianie */
-.ozdabiaj { position: absolute; z-index: 5; top: max(8px, env(safe-area-inset-top, 0px)); left: max(8px, env(safe-area-inset-left, 0px)); height: 44px; padding: 0 16px; border-radius: 22px; background: rgba(250,249,244,.94); color: var(--atrament); font: 400 20px/1 var(--druk); box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+.ozdabiaj { position: absolute; z-index: 5; top: max(8px, env(safe-area-inset-top, 0px)); left: max(8px, env(safe-area-inset-left, 0px)); }
 .w-ruchu .ozdabiaj, .przyblizone .ozdabiaj { visibility: hidden; }
-[data-poziomo="tak"] .ozdabiaj { padding: 0 8px; font-size: 16px; }
 .dopisek { position: absolute; z-index: 3; white-space: nowrap; font-family: var(--pismo); line-height: 1.1; -webkit-text-stroke: .35px currentColor; transform: translate(-50%, -50%) rotate(var(--o, 0deg)); pointer-events: none; }
+.dopisek.wielkie { letter-spacing: .06em; }
+.dopisek b { display: inline-block; font-weight: 400; }
+.kreski .niebieska { stroke: #2b5fa8; }
 .kolka-w, .kolka-w svg { display: block; width: 100%; height: 100%; }
 .kolka-w svg { overflow: visible; fill: none; stroke: var(--czerwien); stroke-width: 1.5; stroke-linecap: round; }
 .odbitka > .kreski { overflow: visible; }
@@ -301,13 +313,16 @@ img { display: block; }
 .wa-kartka { position: absolute; left: 50%; top: 50%; box-shadow: 0 10px 30px rgba(0,0,0,.5); touch-action: none; user-select: none; -webkit-user-select: none; }
 .wa-kartka .strona::after { display: none; }
 .wa-kartka [data-r] { cursor: grab; touch-action: none; -webkit-touch-callout: none; pointer-events: auto; }
-.wa-kartka .wybrane { outline: 3px dashed #1c5fc4; outline-offset: 5px; }
+.dopisek.lamany { white-space: normal; text-align: center; }
+.wa-ramka { position: absolute; z-index: 9; pointer-events: none; outline: calc(2px * var(--k)) dashed #1c5fc4; }
+.uchwyt { position: absolute; width: calc(14px * var(--k)); height: calc(14px * var(--k)); margin: calc(-7px * var(--k)) 0 0 calc(-7px * var(--k)); background: #fff; border: calc(2px * var(--k)) solid #1c5fc4; border-radius: calc(3px * var(--k)); pointer-events: auto; touch-action: none; }
+.uchwyt::after { content: ''; position: absolute; inset: calc(-8px * var(--k)); }
 .wa-napis { display: flex; gap: 8px; width: min(560px, 100%); }
 .wa-napis input { flex: 1; min-width: 0; height: 52px; padding: 0 12px; font: 400 21px/1 var(--druk); border-radius: 6px; border: 2px solid var(--turkus); }
-.wa-znaczki { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 700px; max-height: 26vh; overflow-y: auto; }
+.wa-znaczki { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 900px; max-height: 32vh; overflow-y: auto; }
 .wa-znaczki button { width: 62px; height: 62px; display: grid; place-items: center; background: #f3efe4; border-radius: 8px; }
-.wa-znaczki .naklejka { position: static; width: 46px; height: 46px; }
-.wa-znaczki .kolka-w { width: 16px; height: 50px; margin: 0 auto; }
+.wa-znaczki .naklejka { position: static; }
+.wa-znaczki .kreski { position: static; display: block; }
 .wa-znaczki .kolka-w svg { stroke-width: 3; opacity: 1; }
 
 /* zdjęcie w powiększeniu */

@@ -109,6 +109,11 @@
     mis: [[['M27 13a13 13 0 1 1-.1 0zM73 13a13 13 0 1 1-.1 0z', '#a86b3c', '#643a1b'], ['M50 17c25 0 37 15 37 33S71 86 50 86 13 69 13 50s12-33 37-33z', '#bd7d49', '#74451f'], ['M50 48c12 0 18 7 18 14S60 76 50 76s-18-7-18-14 6-14 18-14z', '#f3dcb4', '#c39f68']], '<g stroke="none" fill="#2f1c10"><circle cx="35" cy="43" r="4"/><circle cx="65" cy="43" r="4"/><path d="M43 54h14l-7 8z"/></g><path d="M50 61v4M43 67q7 6 14 0" stroke="#2f1c10"/>'],
     kwiatek: [[['M50 50q-16-32 0-40 16 8 0 40zM50 50q16-32 32-18 2 18-32 18zM50 50q34 0 32 18-14 14-32-18zM50 50q16 32 0 40-16-8 0-40zM50 50q-16 32-32 18-2-18 32-18zM50 50q-34 0-32-18 14-14 32 18z', '#ef7fa4', '#ab4168'], ['M50 37a13 13 0 1 1-.1 0z', '#fbd33f', '#c98f14']], '<g stroke="none" fill="#a86b10"><circle cx="46" cy="47" r="1.800"/><circle cx="54" cy="48" r="1.800"/><circle cx="50" cy="55" r="1.800"/></g>'],
     tort: [[['M46 18h8v24h-8z', '#58b4d0', '#2a7690'], ['M50 4q8 9 0 15-8-6 0-15z', '#f8b52e', '#c9780d'], ['M24 40h52v20H24z', '#f7a8bd', '#b9617c'], ['M14 58h72v28H14z', '#f6e3bd', '#b99a62']], '<path d="M15 63q6 9 12 0t12 0 12 0 12 0 12 0 10 0" stroke="#e2607f" stroke-width="5"/><path d="M28 47h44" stroke="#fff" stroke-dasharray="1 7" stroke-width="4"/>'],
+    kotek: [[['M22 40L18 10l22 14h20L82 10l-4 30z', '#8b8580', '#55504b'], ['M50 20c22 0 34 13 34 28S70 74 50 74 16 63 16 48s12-28 34-28z', '#9d968f', '#645e58'], ['M30 70h40l6 22H24z', '#9d968f', '#645e58'], ['M42 52h16q0 16-8 16t-8-16z', '#f4efe8', '#bdb4a8']], '<g stroke="none" fill="#2c2420"><ellipse cx="37" cy="44" rx="4" ry="5"/><ellipse cx="63" cy="44" rx="4" ry="5"/><path d="M45 53h10l-5 6z" fill="#e2607f"/></g><path d="M50 59v4M30 56H10M31 62l-18 6M70 56h20M69 62l18 6" stroke="#4a423c" stroke-width="2"/>'],
+    myszka: [[['M26 14a18 18 0 1 1-.1 0zM74 14a18 18 0 1 1-.1 0z', '#b9b4ae', '#7d7872'], ['M50 30c20 0 30 14 30 28 0 10-16 26-30 34-14-8-30-24-30-34 0-14 10-28 30-28z', '#cbc6c0', '#8b857f'], ['M26 21a10 10 0 1 1-.1 0zM74 21a10 10 0 1 1-.1 0z', '#f2b3c2', '#c2788a']], '<g stroke="none" fill="#2c2420"><circle cx="39" cy="55" r="4"/><circle cx="61" cy="55" r="4"/><circle cx="50" cy="84" r="6" fill="#e2607f"/></g><path d="M40 76L16 72M40 80l-22 8M60 76l24-4M60 80l22 8" stroke="#55504b" stroke-width="2"/>'],
+    zabka: [[['M30 26L26 6l14 10 10-14 10 14 14-10-4 20z', '#fbd33f', '#c9940f'], ['M28 24a13 13 0 1 1-.1 0zM72 24a13 13 0 1 1-.1 0z', '#6cb84c', '#3d7a27'], ['M50 34c26 0 40 14 40 30S72 92 50 92 10 80 10 64s14-30 40-30z', '#7cc657', '#43802c']], '<g stroke="none"><circle cx="28" cy="37" r="7" fill="#fff"/><circle cx="72" cy="37" r="7" fill="#fff"/><circle cx="29" cy="38" r="3.600" fill="#1d2b16"/><circle cx="71" cy="38" r="3.600" fill="#1d2b16"/><circle cx="24" cy="66" r="5" fill="#f08a8a" opacity=".8"/><circle cx="76" cy="66" r="5" fill="#f08a8a" opacity=".8"/></g><path d="M30 68q20 18 40 0" stroke="#24481a" stroke-width="4"/>'],
+    motor: [[['M22 60a17 17 0 1 1-.1 0zM78 60a17 17 0 1 1-.1 0z', '#4a4a52', '#222228'], ['M18 56q6-18 26-16l12 10 16-2 12 20H62l-8-8-22 2-6 10z', '#d9433d', '#8d2420'], ['M34 38h24v10H36z', '#5a3b26', '#321f12']], '<g stroke="none" fill="#d9d9df"><circle cx="22" cy="77" r="6"/><circle cx="78" cy="77" r="6"/></g><path d="M78 76L66 34h-10M66 34l12-6" stroke="#55555e" stroke-width="5"/>'],
+    autko: [[['M8 52q4-8 18-10l12-20h28l14 20q12 2 14 12v20H8z', '#3fa45a', '#1f6633'], ['M40 28h12v16H30zM56 28h8l10 16H56z', '#bfe3f2', '#6d9fb4'], ['M26 62a13 13 0 1 1-.1 0zM74 62a13 13 0 1 1-.1 0z', '#3c3c44', '#1c1c22']], '<g stroke="none"><circle cx="26" cy="75" r="5" fill="#d9d9df"/><circle cx="74" cy="75" r="5" fill="#d9d9df"/><circle cx="89" cy="56" r="4" fill="#fbd33f"/></g>'],
     serce: [[['M50 88C22 66 10 50 12 34 15 15 40 11 50 32 60 11 85 15 88 34c2 16-10 32-38 54z', '#df4a4a', '#8f2222']], '<path d="M50 78C29 61 20 48 21 36c2-12 19-15 29 7 10-22 27-19 29-7 1 12-8 25-29 42z" stroke="#fff" stroke-opacity=".75" stroke-width="2" stroke-dasharray="5 5"/>']
   };
   const TEMATY = [[/wigili|swiet|boze nar|mikolaj|choin/, 'choinka'], [/nart|sank|zakop|gor[ayze]|tatr|rabk|zim|ferie|bieszcz/, 'narty'], [/morz|leb|hel|plaz|balt|jezior|mazur|wakac|rejs|sopot|gda/, 'zaglowka'], [/urodz|imien|rocz|chrzc|komuni/, 'tort'], [/wesel|slub|rand|walen/, 'serce'], [/dzialk|ogrod|wiosn|wielkan|majow/, 'kwiatek']];
@@ -129,17 +134,31 @@
   }
   const naklejka = (a, nr) => znak(nazwaNaklejki(a, nr));
   // Wszystkie znaczki, także te, które można wstawić ręcznie. W, H to rozmiar pola (ważny dla kółek i kresek).
-  const ZNACZKI = ['serce', 'slonce', 'kwiatek', 'mis', 'tort', 'choinka', 'zaglowka', 'narty', 'buzka0', 'buzka1', 'buzka2', 'buzka3', 'raczka0', 'raczka1', 'raczka2', 'raczka3', 'prosiaki', 'pociag', 'kolka', 'obwodka', 'zakreslacz'];
+  const ZNACZKI = ['kotek', 'myszka', 'zabka', 'motor', 'autko', 'mis', 'serce', 'slonce', 'kwiatek', 'tort', 'choinka', 'zaglowka', 'narty', 'buzka0', 'buzka1', 'buzka2', 'buzka3', 'raczka0', 'raczka1', 'raczka2', 'raczka3', 'prosiaki', 'pociag',
+    'kolka', 'obwodka', 'obwodka-zielona', 'obwodka-niebieska', 'zakreslacz', 'zakreslacz-owal', 'fala', 'fala-czerwona', 'zygzak', 'kreska', 'galazka', 'paski'];
+  const NAZWY = { kotek: 'Kotek', myszka: 'Myszka', zabka: 'Żabka w koronie', motor: 'Motorek', autko: 'Autko', mis: 'Miś', serce: 'Serce', slonce: 'Słońce', kwiatek: 'Kwiatek', tort: 'Tort', choinka: 'Choinka', zaglowka: 'Żaglówka', narty: 'Narty', prosiaki: 'Prosiaczki', pociag: 'Pociąg', kolka: 'Kółka', obwodka: 'Czerwona obwódka', 'obwodka-zielona': 'Zielona obwódka', 'obwodka-niebieska': 'Niebieska obwódka', zakreslacz: 'Zakreślacz', 'zakreslacz-owal': 'Żółta obwódka', fala: 'Zielona fala', 'fala-czerwona': 'Czerwona fala', zygzak: 'Zygzak', kreska: 'Kreska', galazka: 'Gałązka', paski: 'Kolorowe paski' };
+  const nazwaZnaczka = (n) => NAZWY[n] || (n.startsWith('buzka') ? 'Buźka' : 'Rączka');
+  // wielkość nowego znaczka: [szerokość, wysokość] w „bokach naklejki”
+  const WYMIARY = { kolka: [.35, 2.2], prosiaki: [2.6, .9], pociag: [2.6, .9], obwodka: [2.4, 1.9], 'obwodka-zielona': [2.4, 1.9], 'obwodka-niebieska': [2.4, 1.9], zakreslacz: [2.4, .6], 'zakreslacz-owal': [2.4, 1.9], fala: [2.8, .45], 'fala-czerwona': [2.8, .45], zygzak: [2.2, .45], kreska: [2.6, .3], galazka: [.6, 1.3], paski: [.35, 2.4] };
+  const wymiar = (n) => WYMIARY[n] || [1, 1];
+  // kreski cienkopisem: [rodzaj, klasa koloru]
+  const KRESKI = { obwodka: ['owal', 'czerwona'], 'obwodka-zielona': ['owal', 'zielona'], 'obwodka-niebieska': ['owal', 'niebieska'], 'zakreslacz-owal': ['owal', 'zakreslacz'], zakreslacz: ['smuga', 'zakreslacz'], fala: ['fala', 'zielona'], 'fala-czerwona': ['fala', 'czerwona'], zygzak: ['zygzak', 'czerwona'], kreska: ['prosta', 'zielona'], galazka: ['galazka', 'zielona'] };
   function znak(nazwa, W = 100, H = 100) {
     let m;
     if ((m = /^(buzka|raczka)(\d)$/.exec(nazwa))) return winyl(m[1] === 'buzka' ? 'buzki' : 'raczki', +m[2]);
     if (nazwa === 'prosiaki') return winyl('prosiaki', 0, 5);
     if (nazwa === 'pociag') return winyl('pociag', 0);
     if (nazwa === 'kolka') return `<span class="kolka-w">${kolka(los('kolka'), Math.max(8, px(W)), Math.max(30, px(H)))}</span>`;
-    if (nazwa === 'obwodka' || nazwa === 'zakreslacz') {
-      const d = nazwa === 'obwodka' ? dookola(los('obwodka'), wytnij(los('o'), W * .86, H * .86, 0).map(([x, y]) => [x + W * .07, y + H * .07]), 1, W * .012, 1, () => true).map(otwarta).join('')
-        : `M${f1(W * .04)} ${f1(H * .62)}Q${f1(W * .35)} ${f1(H * .38)} ${f1(W * .62)} ${f1(H * .52)}T${f1(W * .96)} ${f1(H * .4)}`;
-      return `<svg class="kreski" viewBox="0 0 ${px(W)} ${px(H)}"><path class="${nazwa === 'obwodka' ? 'czerwona' : 'zakreslacz'}" d="${d}"/></svg>`;
+    if (nazwa === 'paski') return `<svg class="kreski" viewBox="0 0 10 100" preserveAspectRatio="none">${[['#c9364d', 2], ['#e8a13a', 5], ['#1f5a3c', 8]].map(([k, x]) => `<path style="stroke:${k};stroke-width:1.6" d="M${x} 2q1 25 -.3 50t.4 46"/>`).join('')}</svg>`;
+    if (KRESKI[nazwa]) {
+      const [rodzaj, klasa] = KRESKI[nazwa], X = (v) => f1(W * v), Y = (v) => f1(H * v);
+      const d = rodzaj === 'owal' ? dookola(los(nazwa), wytnij(los('o'), W * .86, H * .86, 0).map(([x, y]) => [x + W * .07, y + H * .07]), 1, W * .012, 1, () => true).map(otwarta).join('')
+        : rodzaj === 'smuga' ? `M${X(.04)} ${Y(.62)}Q${X(.35)} ${Y(.38)} ${X(.62)} ${Y(.52)}T${X(.96)} ${Y(.4)}`
+        : rodzaj === 'fala' ? `M${X(.02)} ${Y(.5)}${Array.from({ length: 6 }, (_, i) => `Q${X(.1 + i * .16)} ${Y(i % 2 ? .95 : .05)} ${X(.18 + i * .16)} ${Y(.5)}`).join('')}`
+        : rodzaj === 'zygzak' ? `M${X(.03)} ${Y(.8)}${Array.from({ length: 10 }, (_, i) => `L${X(.12 + i * .095)} ${Y(i % 2 ? .82 : .18)}`).join('')}`
+        : rodzaj === 'prosta' ? `M${X(.02)} ${Y(.6)}Q${X(.3)} ${Y(.45)} ${X(.55)} ${Y(.52)}T${X(.98)} ${Y(.42)}`
+        : `M${X(.5)} ${Y(.98)}Q${X(.4)} ${Y(.55)} ${X(.55)} ${Y(.05)}M${X(.47)} ${Y(.7)}Q${X(.2)} ${Y(.66)} ${X(.06)} ${Y(.5)}M${X(.46)} ${Y(.45)}Q${X(.72)} ${Y(.4)} ${X(.94)} ${Y(.22)}M${X(.5)} ${Y(.22)}Q${X(.28)} ${Y(.18)} ${X(.18)} ${Y(.04)}`;
+      return `<svg class="kreski" viewBox="0 0 ${px(W)} ${px(H)}"><path class="${klasa}" d="${d}"/></svg>`;
     }
     const [czesci, detale] = NAKLEJKI[nazwa] || NAKLEJKI.serce;
     // cień na kartce, bok pianki, wierzch z włochatym brzegiem filcu
@@ -221,11 +240,13 @@
   const gestosc = (n) => (n <= 30 ? 2.5 : n <= 50 ? 3 : n <= 80 ? 3.6 : n <= 130 ? 4.5 : n <= 200 ? 5.2 : 6);
   const porcje = (a, u, od) => {
     const r = los(`wzory|${a.surowaNazwa}`), L = a.wszystkie, n = L.length, maly = u.tryb !== 'stol' || u.poziomo, max = maly ? 5 : 7, sr = maly ? Math.min(3.6, gestosc(n) * .8) : gestosc(n), wynik = [];
+    // Pojedyncze zdjęcie na stronie tylko w naprawdę małych albumach; im większy album, tym wyższe minimum.
+    const mn = n <= 15 ? 1 : n <= 80 ? 2 : n <= 130 || maly ? 3 : 4;
     let i = od;
     while (i < n) {
-      const zostalo = n - i, luzna = sr >= 3.4 && wynik.length % 6 === 3;
-      let ile = luzna ? (r() < .5 ? 1 : 2) : miedzy(2, px(sr + r(-.9, .9)), max);
-      if (zostalo <= Math.min(max, ile + 1)) ile = zostalo; else if (zostalo - ile === 1) ile += ile > 2 ? -1 : 1;
+      const zostalo = n - i;
+      let ile = miedzy(Math.max(2, mn), px(sr + r(-.9, .9)), max);
+      if (zostalo <= max && zostalo < ile + Math.max(2, mn)) ile = zostalo; else if (zostalo - ile < mn) ile = zostalo - mn;
       wynik.push(L.slice(i, i += ile));
     }
     return wynik;
@@ -373,6 +394,13 @@
     return { x: P.x + (P.w - w) / 2, y: P.y + (P.h - h) / 2, w, h };
   }
   const bezpieczny = (t) => String(t).replace(/[&<>"']/g, (z) => `&#${z.charCodeAt(0)};`);
+  // napis po łuku: każda litera trochę niżej (albo wyżej) i obrócona, jak pisana wokół zdjęcia
+  function napisHtml(e) {
+    const t = e.u ? String(e.t).toLocaleUpperCase('pl') : String(e.t), zn = [...t];
+    if (!e.l || zn.length < 4) return bezpieczny(t);
+    const kat = Math.min(1.4, zn.length * .06), promien = zn.length * .48 / kat;
+    return `<span aria-hidden="true">${zn.map((z, i) => { const k = (i / (zn.length - 1) - .5) * kat; return `<b style="transform:translateY(${((e.l > 0 ? 1 : -1) * promien * (1 - Math.cos(k))).toFixed(2)}em) rotate(${((e.l > 0 ? 1 : -1) * k * 57.3).toFixed(1)}deg)">${z === ' ' ? '&#160;' : bezpieczny(z)}</b>`; }).join('')}</span><span class="ukryte">${bezpieczny(t)}</span>`;
+  }
   function recznie(a, m, P) {
     const R = ramkaReczna(m, P), poz = (e) => ({ x: R.x + e.x * R.w, y: R.y + e.y * R.h, w: e.w * R.w, h: e.h * R.h });
     let html = '';
@@ -387,7 +415,7 @@
       html += `<button type="button" class="foto" data-film="${f.id}" data-r="el:${i}" style="${naStrone(o)}" aria-label="Powiększ zdjęcie ${f.n + 1} z ${a.fotki.length}">${srodek}</button>`;
     });
     (m.n || []).forEach((e, i) => { const o = poz(e); html += `<i class="naklejka nad" data-r="n:${i}" style="${naStrone(o)};--o:${(+e.r || 0).toFixed(1)}deg" aria-hidden="true">${znak(ZNACZKI.includes(e.n) ? e.n : 'serce', o.w, o.h)}</i>`; });
-    (m.t || []).forEach((e, i) => { html += `<span class="dopisek" data-r="t:${i}" style="left:${px(R.x + e.x * R.w)}px;top:${px(R.y + e.y * R.h)}px;font-size:${px(Math.max(16, e.s * R.w))}px;color:${/^#[0-9a-f]{6}$/i.test(e.c) ? e.c : '#1f642a'};--o:${(+e.r || 0).toFixed(1)}deg">${bezpieczny(e.t)}</span>`; });
+    (m.t || []).forEach((e, i) => { const lam = e.w > 0 && !e.l; html += `<span class="dopisek${e.u ? ' wielkie' : ''}${lam ? ' lamany' : ''}" data-r="t:${i}" style="left:${px(R.x + e.x * R.w)}px;${lam ? `width:${px(e.w * R.w)}px;` : ''}top:${px(R.y + e.y * R.h)}px;font-size:${px(Math.max(16, e.s * R.w))}px;color:${/^#[0-9a-f]{6}$/i.test(e.c) ? e.c : '#1f642a'};--o:${(+e.r || 0).toFixed(1)}deg">${napisHtml(e)}</span>`; });
     return html;
   }
 
@@ -396,7 +424,9 @@
     const stol = u.tryb === 'stol', r = los(`${a.surowaNazwa}|${a.rok}|${nr}`), zajete = [];
     // margines przy grzbiecie jest większy
     const fz = !!sz.fz, grz = fz ? (stol ? 30 : 22) : stol ? u.W * .075 : 28, zew = fz ? (stol ? 18 : 12) : stol ? u.W * .055 : 15, gora = fz ? (u.poziomo ? 8 : 16) : u.poziomo ? 12 : stol ? u.H * .05 : 16;
-    const P = { x: strona_ === 'l' ? zew : grz, y: gora, w: u.W - grz - zew, h: u.H - gora * (fz ? 2 : stol ? 2 : 1.7) };
+    // na komputerze nad zdjęciami zostaje pas na przyciski w rogach kartek
+    const pas = stol && !fz && matchMedia('(hover: hover) and (pointer: fine)').matches ? Math.max(0, 34 - gora) : 0;
+    const P = { x: strona_ === 'l' ? zew : grz, y: gora + pas, w: u.W - grz - zew, h: u.H - gora * (fz ? 2 : stol ? 2 : 1.7) - pas };
     // co trzecia strona dostaje na brzegu rząd naklejek; miejsce odkładamy, zanim rozłożymy zdjęcia
     const los_ = skrot(a.surowaNazwa + a.rok), rzadek = !fz && !skromnie && filmy.length && (los_ + nr) % 3 === 0 && P.h > (stol ? 480 : 610); let pasek_ = null;
     if (rzadek) {
@@ -763,7 +793,7 @@
     <button type="button" class="guzik w-srodku z-szukaj" data-akcja="szukaj">${IKONY.lupa}<span>Szukaj</span></button>
     <button type="button" class="guzik w-srodku z-nastepna" data-akcja="nastepna"><span>Dalej</span>${IKONY.prawo}</button>`;
 
-  window.Album = { recznie, ramkaReczna, znak, ZNACZKI };
+  window.Album = { recznie, ramkaReczna, znak, ZNACZKI, wymiar, nazwaZnaczka };
 
   Silnik.uruchom({
     filtruj(co) { filtr = co; },
