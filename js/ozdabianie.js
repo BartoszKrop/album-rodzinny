@@ -7,6 +7,43 @@
   // Ozdabia się tylko na komputerze (mysz albo gładzik) i tylko na urządzeniu z kluczem.
   const komputer = matchMedia('(hover: hover) and (pointer: fine)');
   const mozna = () => komputer.matches && !!window.ALBUM && window.ALBUM.mozeZmieniac();
+  const CZCIONKI = [['', 'Pisak'], ['druk', 'Równe'], ['caveat', 'Szybkie'], ['dancing', 'Ozdobne'], ['amatic', 'Wysokie'], ['patrick', 'Szkolne']];
+  const LIMIT_JEDEN = 40000, LIMIT_RAZEM = 400000; // znaki zapisu; album ma się dalej szybko otwierać
+  const zestaw = () => (D.znaczki || []).filter((z) => !z.ukryty);
+  const KSZTALTY = [['prostokat', 'Prostokąt'], ['kolko', 'Kółko'], ['owal', 'Owal'], ['serce', 'Serce']];
+  function obrys(x, co, l, g, w, h) {
+    x.beginPath();
+    if (co === 'kolko' || co === 'owal') x.ellipse(l + w / 2, g + h / 2, w / 2, h / 2, 0, 0, 7);
+    else if (co === 'serce') {
+      const X = (v) => l + v * w, Y = (v) => g + v * h;
+      x.moveTo(X(.5), Y(.98)); x.bezierCurveTo(X(.1), Y(.7), X(0), Y(.5), X(0), Y(.3));
+      x.bezierCurveTo(X(0), Y(-.03), X(.4), Y(-.07), X(.5), Y(.22)); x.bezierCurveTo(X(.6), Y(-.07), X(1), Y(-.03), X(1), Y(.3));
+      x.bezierCurveTo(X(1), Y(.5), X(.9), Y(.7), X(.5), Y(.98));
+    } else x.rect(l, g, w, h);
+    x.closePath();
+  }
+  // obrazek z komputera jako mały znaczek; ksztalt '' zostawia go bez wycinania (przezroczyste PNG)
+  function wytnijZnaczek(obraz, ksztalt, bok = 256, jakosc = .85) {
+    const iw = obraz.naturalWidth, ih = obraz.naturalHeight;
+    const a = ksztalt === 'kolko' || ksztalt === 'serce' ? 1 : ksztalt === 'owal' ? (iw >= ih ? 4 / 3 : 3 / 4) : miedzy(ksztalt ? .66 : .2, iw / ih, ksztalt ? 1.6 : 5);
+    const w = Math.max(1, Math.round(a >= 1 ? bok : bok * a)), h = Math.max(1, Math.round(a >= 1 ? bok / a : bok));
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w; c.height = h;
+    const b = ksztalt ? Math.max(3, Math.round(bok * .035)) : 0;
+    if (ksztalt) { obrys(x, ksztalt, 0, 0, w, h); x.fillStyle = '#fff'; x.fill(); obrys(x, ksztalt, b, b, w - 2 * b, h - 2 * b); x.save(); x.clip(); }
+    const s = Math.max((w - 2 * b) / iw, (h - 2 * b) / ih);
+    x.drawImage(obraz, (w - iw * s) / 2, (h - ih * s) * .4, iw * s, ih * s);
+    let d = c.toDataURL('image/webp', jakosc);
+    if (!d.startsWith('data:image/webp')) d = ksztalt === 'prostokat' ? c.toDataURL('image/jpeg', jakosc) : c.toDataURL('image/png'); // starsze Safari
+    if (d.length > LIMIT_JEDEN && bok > 64) return wytnijZnaczek(obraz, ksztalt, Math.round(bok * .82), Math.max(.6, jakosc - .08));
+    return { d, w, h };
+  }
+  function przezroczysty(obraz) {
+    const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = 64;
+    x.drawImage(obraz, 0, 0, 64, 64);
+    const p = x.getImageData(0, 0, 64, 64).data;
+    let ile = 0; for (let i = 3; i < p.length; i += 4) if (p[i] < 200) ile++;
+    return ile > 40;
+  }
   const stronyWidoku = () => (window.__album.widok().strony || []).filter((s) => s.el && s.el.model && s.el.model.el.length);
 
   const guzik = wezel('<button type="button" class="ozdabiaj" hidden>✎ Ozdabiaj</button>');
@@ -113,18 +150,53 @@
       });
       dol.append(f); pole.focus();
     }
+    function dodajZnaczek(z) {
+      if ((D.znaczki || []).reduce((s, x) => s + x.d.length, 0) + z.d.length > LIMIT_RAZEM) { window.__album.powiedz('Zestaw własnych znaczków jest pełny. Usuń któryś.'); return znaczki(); }
+      const nowy = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...z };
+      D.znaczki = (D.znaczki || []).concat(nowy);
+      window.ALBUM.zmien({ co: 'znaczek', z: nowy }, window.__album.powiedz);
+      wstawZnaczek(`moj:${nowy.id}`);
+    }
+    function zPliku(plik) {
+      const adres = URL.createObjectURL(plik), obraz = new Image();
+      obraz.onerror = () => { URL.revokeObjectURL(adres); window.__album.powiedz('Nie udało się odczytać tego pliku. Wybierz JPG albo PNG.'); };
+      obraz.onload = () => {
+        URL.revokeObjectURL(adres);
+        if (przezroczysty(obraz)) return dodajZnaczek(wytnijZnaczek(obraz, ''));
+        dol.replaceChildren(przycisk('← Wróć', znaczki));
+        const lista = wezel('<div class="wa-ksztalty"></div>');
+        for (const [k, nazwa] of KSZTALTY) {
+          const z = wytnijZnaczek(obraz, k), b = wezel(`<button type="button"><img alt="" src="${z.d}">${nazwa}</button>`);
+          b.addEventListener('click', () => dodajZnaczek(z)); lista.append(b);
+        }
+        dol.append(lista);
+      };
+      obraz.src = adres;
+    }
+    function wstawZnaczek(n) {
+      zapamietaj();
+      const [w0, h0] = Album.wymiar(n), R = Album.ramkaReczna(m, P), s = R.w * .14, w = s * w0, h = s * h0;
+      m.n = m.n || []; m.n.push({ n, x: .5 - w / R.w / 2, y: .5 - h / R.h / 2, w: w / R.w, h: h / R.h, r: 0 }); wybrane = ['n', m.n.length - 1]; rysuj();
+    }
+    function usunZeZestawu(z) {
+      dol.replaceChildren(wezel('<p class="wa-pytanie">Usunąć ten znaczek z zestawu? Na stronach, gdzie już jest, zostanie.</p>'),
+        przycisk('Usuń z zestawu', () => { z.ukryty = true; window.ALBUM.zmien({ co: 'usun-znaczek', id: z.id }, window.__album.powiedz); znaczki(); }, 'czerwony'), przycisk('Zostaw', znaczki));
+    }
     function znaczki() {
       dol.replaceChildren(przycisk('← Wróć', menu));
       const lista = wezel('<div class="wa-znaczki"></div>');
-      for (const n of Album.ZNACZKI) {
+      const plik = wezel('<input type="file" accept="image/png,image/jpeg,image/webp" hidden>'), dodaj = wezel('<button type="button" class="wa-dodaj">+ Dodaj swój</button>');
+      plik.addEventListener('change', () => { if (plik.files[0]) zPliku(plik.files[0]); });
+      dodaj.addEventListener('click', () => plik.click());
+      lista.append(dodaj, plik);
+      for (const n of [...zestaw().map((z) => `moj:${z.id}`), ...Album.ZNACZKI]) {
         const [w0, h0] = Album.wymiar(n), k = 46 / Math.max(w0, h0);
         const b = wezel(`<button type="button" aria-label="${Album.nazwaZnaczka(n)}" title="${Album.nazwaZnaczka(n)}"><i class="naklejka" style="width:${Math.max(14, w0 * k)}px;height:${Math.max(14, h0 * k)}px">${Album.znak(n, Math.max(14, w0 * k), Math.max(14, h0 * k))}</i></button>`);
-        b.addEventListener('click', () => {
-          zapamietaj();
-          const R = Album.ramkaReczna(m, P), s = R.w * .14, w = s * w0, h = s * h0;
-          m.n = m.n || []; m.n.push({ n, x: .5 - w / R.w / 2, y: .5 - h / R.h / 2, w: w / R.w, h: h / R.h, r: 0 }); wybrane = ['n', m.n.length - 1]; rysuj();
-        });
-        lista.append(b);
+        b.addEventListener('click', () => wstawZnaczek(n));
+        const z = zestaw().find((x) => `moj:${x.id}` === n);
+        if (!z) { lista.append(b); continue; }
+        const obok = wezel('<span class="wa-moj"></span>'), x = wezel('<button type="button" class="wa-x" aria-label="Usuń znaczek z zestawu">×</button>');
+        x.addEventListener('click', () => usunZeZestawu(z)); obok.append(b, x); lista.append(obok);
       }
       dol.append(lista);
     }
@@ -138,6 +210,10 @@
       dol.append(przycisk('− Mniejsze', () => rozmiar(.88)), przycisk('+ Większe', () => rozmiar(1.14)), przycisk('⟲', () => zmien((x) => { x.r = miedzy(-30, (x.r || 0) - 3, 30); })), przycisk('⟳', () => zmien((x) => { x.r = miedzy(-30, (x.r || 0) + 3, 30); })));
       if (wybrane[0] === 't') {
         dol.append(przycisk('Popraw napis', () => napisz(e)), przycisk(e.u ? 'małe litery' : 'WIELKIE', () => zmien((x) => { x.u = x.u ? 0 : 1; })), przycisk(e.l > 0 ? 'Łuk w dół' : e.l < 0 ? 'Prosto' : 'Łuk w górę', () => zmien((x) => { x.l = x.l > 0 ? -1 : x.l < 0 ? 0 : 1; })));
+        for (const [f, nazwa] of CZCIONKI) {
+          const b = przycisk(nazwa, () => { zmien((x) => { if (f) x.f = f; else delete x.f; }); document.fonts.ready.then(uchwyty); }, `czcionka cz-${f || 'pisak'}`);
+          b.setAttribute('aria-pressed', String((e.f || '') === f)); dol.append(b);
+        }
         for (const [c, nazwa] of KOLORY) { const b = przycisk('', () => zmien((x) => { x.c = c; }), 'barwa'); b.style.background = c; b.setAttribute('aria-label', `Kolor ${nazwa}`); dol.append(b); }
       }
       if (wybrane[0] !== 'el') dol.append(przycisk('Usuń', () => { zapamietaj(); m[wybrane[0]].splice(wybrane[1], 1); wybrane = null; rysuj(); }, 'czerwony'));

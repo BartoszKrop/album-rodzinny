@@ -137,10 +137,12 @@
   const ZNACZKI = ['kotek', 'myszka', 'zabka', 'motor', 'autko', 'mis', 'serce', 'slonce', 'kwiatek', 'tort', 'choinka', 'zaglowka', 'narty', 'buzka0', 'buzka1', 'buzka2', 'buzka3', 'raczka0', 'raczka1', 'raczka2', 'raczka3', 'prosiaki', 'pociag',
     'kolka', 'obwodka', 'obwodka-zielona', 'obwodka-niebieska', 'zakreslacz', 'zakreslacz-owal', 'fala', 'fala-czerwona', 'zygzak', 'kreska', 'galazka', 'paski'];
   const NAZWY = { kotek: 'Kotek', myszka: 'Myszka', zabka: 'Żabka w koronie', motor: 'Motorek', autko: 'Autko', mis: 'Miś', serce: 'Serce', slonce: 'Słońce', kwiatek: 'Kwiatek', tort: 'Tort', choinka: 'Choinka', zaglowka: 'Żaglówka', narty: 'Narty', prosiaki: 'Prosiaczki', pociag: 'Pociąg', kolka: 'Kółka', obwodka: 'Czerwona obwódka', 'obwodka-zielona': 'Zielona obwódka', 'obwodka-niebieska': 'Niebieska obwódka', zakreslacz: 'Zakreślacz', 'zakreslacz-owal': 'Żółta obwódka', fala: 'Zielona fala', 'fala-czerwona': 'Czerwona fala', zygzak: 'Zygzak', kreska: 'Kreska', galazka: 'Gałązka', paski: 'Kolorowe paski' };
-  const nazwaZnaczka = (n) => NAZWY[n] || (n.startsWith('buzka') ? 'Buźka' : 'Rączka');
+  // własne znaczki rodziny: małe obrazki w zaszyfrowanych danych, w stronie zapisane jako „moj:<id>”
+  const mojZnaczek = (n) => String(n).startsWith('moj:') && (D.znaczki || []).find((z) => `moj:${z.id}` === n && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(z.d));
+  const nazwaZnaczka = (n) => NAZWY[n] || (n.startsWith('moj:') ? 'Mój znaczek' : n.startsWith('buzka') ? 'Buźka' : 'Rączka');
   // wielkość nowego znaczka: [szerokość, wysokość] w „bokach naklejki”
   const WYMIARY = { kolka: [.35, 2.2], prosiaki: [2.6, .9], pociag: [2.6, .9], obwodka: [2.4, 1.9], 'obwodka-zielona': [2.4, 1.9], 'obwodka-niebieska': [2.4, 1.9], zakreslacz: [2.4, .6], 'zakreslacz-owal': [2.4, 1.9], fala: [2.8, .45], 'fala-czerwona': [2.8, .45], zygzak: [2.2, .45], kreska: [2.6, .3], galazka: [.6, 1.3], paski: [.35, 2.4] };
-  const wymiar = (n) => WYMIARY[n] || [1, 1];
+  const wymiar = (n) => { const z = mojZnaczek(n); if (z) { const m = Math.max(z.w, z.h) || 1; return [1.4 * z.w / m, 1.4 * z.h / m]; } return WYMIARY[n] || [1, 1]; };
   // kreski cienkopisem: [rodzaj, klasa koloru]
   const KRESKI = { obwodka: ['owal', 'czerwona'], 'obwodka-zielona': ['owal', 'zielona'], 'obwodka-niebieska': ['owal', 'niebieska'], 'zakreslacz-owal': ['owal', 'zakreslacz'], zakreslacz: ['smuga', 'zakreslacz'], fala: ['fala', 'zielona'], 'fala-czerwona': ['fala', 'czerwona'], zygzak: ['zygzak', 'czerwona'], kreska: ['prosta', 'zielona'], galazka: ['galazka', 'zielona'] };
   function znak(nazwa, W = 100, H = 100) {
@@ -160,6 +162,7 @@
         : `M${X(.5)} ${Y(.98)}Q${X(.4)} ${Y(.55)} ${X(.55)} ${Y(.05)}M${X(.47)} ${Y(.7)}Q${X(.2)} ${Y(.66)} ${X(.06)} ${Y(.5)}M${X(.46)} ${Y(.45)}Q${X(.72)} ${Y(.4)} ${X(.94)} ${Y(.22)}M${X(.5)} ${Y(.22)}Q${X(.28)} ${Y(.18)} ${X(.18)} ${Y(.04)}`;
       return `<svg class="kreski" viewBox="0 0 ${px(W)} ${px(H)}"><path class="${klasa}" d="${d}"/></svg>`;
     }
+    if (String(nazwa).startsWith('moj:')) { const z = mojZnaczek(nazwa); return z ? `<img src="${z.d}" alt="" draggable="false">` : ''; }
     const [czesci, detale] = NAKLEJKI[nazwa] || NAKLEJKI.serce;
     // cień na kartce, bok pianki, wierzch z włochatym brzegiem filcu
     const w = (dx, dy, f) => `<g transform="translate(${dx} ${dy})">${czesci.map(f).join('')}</g>`;
@@ -395,6 +398,7 @@
   }
   const bezpieczny = (t) => String(t).replace(/[&<>"']/g, (z) => `&#${z.charCodeAt(0)};`);
   // napis po łuku: każda litera trochę niżej (albo wyżej) i obrócona, jak pisana wokół zdjęcia
+  const CZCIONKI = ['druk', 'caveat', 'dancing', 'amatic', 'patrick'];
   function napisHtml(e) {
     const t = e.u ? String(e.t).toLocaleUpperCase('pl') : String(e.t), zn = [...t];
     if (!e.l || zn.length < 4) return bezpieczny(t);
@@ -414,8 +418,8 @@
       }
       html += `<button type="button" class="foto" data-film="${f.id}" data-r="el:${i}" style="${naStrone(o)}" aria-label="Powiększ zdjęcie ${f.n + 1} z ${a.fotki.length}">${srodek}</button>`;
     });
-    (m.n || []).forEach((e, i) => { const o = poz(e); html += `<i class="naklejka nad" data-r="n:${i}" style="${naStrone(o)};--o:${(+e.r || 0).toFixed(1)}deg" aria-hidden="true">${znak(ZNACZKI.includes(e.n) ? e.n : 'serce', o.w, o.h)}</i>`; });
-    (m.t || []).forEach((e, i) => { const lam = e.w > 0 && !e.l; html += `<span class="dopisek${e.u ? ' wielkie' : ''}${lam ? ' lamany' : ''}" data-r="t:${i}" style="left:${px(R.x + e.x * R.w)}px;${lam ? `width:${px(e.w * R.w)}px;` : ''}top:${px(R.y + e.y * R.h)}px;font-size:${px(Math.max(16, e.s * R.w))}px;color:${/^#[0-9a-f]{6}$/i.test(e.c) ? e.c : '#1f642a'};--o:${(+e.r || 0).toFixed(1)}deg">${napisHtml(e)}</span>`; });
+    (m.n || []).forEach((e, i) => { const o = poz(e); html += `<i class="naklejka nad" data-r="n:${i}" style="${naStrone(o)};--o:${(+e.r || 0).toFixed(1)}deg" aria-hidden="true">${znak(ZNACZKI.includes(e.n) || String(e.n).startsWith('moj:') ? e.n : 'serce', o.w, o.h)}</i>`; });
+    (m.t || []).forEach((e, i) => { const lam = e.w > 0 && !e.l; html += `<span class="dopisek${e.u ? ' wielkie' : ''}${lam ? ' lamany' : ''}${CZCIONKI.includes(e.f) ? ` cz-${e.f}` : ''}" data-r="t:${i}" style="left:${px(R.x + e.x * R.w)}px;${lam ? `width:${px(e.w * R.w)}px;` : ''}top:${px(R.y + e.y * R.h)}px;font-size:${px(Math.max(16, e.s * R.w))}px;color:${/^#[0-9a-f]{6}$/i.test(e.c) ? e.c : '#1f642a'};--o:${(+e.r || 0).toFixed(1)}deg">${napisHtml(e)}</span>`; });
     return html;
   }
 

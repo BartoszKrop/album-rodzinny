@@ -2,7 +2,7 @@
    dane.json prosto z repozytorium, więc dwa urządzenia nie nadpisują sobie nawzajem pracy. Operacje, których nie
    udało się wysłać, czekają na tym urządzeniu (zaszyfrowane) i idą przy następnej okazji.
    Klucz GitHuba leży tylko w pamięci przeglądarki i jest wysyłany wyłącznie do api.github.com. */
-import { porownaj } from './zloz.mjs?v=32';
+import { porownaj } from './zloz.mjs?v=33';
 
 const PLIK = 'https://api.github.com/repos/BartoszKrop/album-rodzinny/contents/dane.json';
 export const KLUCZ = 'album-token';
@@ -18,9 +18,9 @@ async function zamknij(surowy, obiekt) {
 }
 const otworz = async (surowy, p) => JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: zB64(p.iv) }, await kluczAes(surowy), zB64(p.dane))));
 
-export async function github(opcje = {}, klucz = token()) {
+export async function github({ surowy, ...opcje } = {}, klucz = token()) {
   let o;
-  try { o = await fetch(PLIK + (opcje.method ? '' : `?t=${Date.now()}`), { ...opcje, cache: 'no-store', headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${klucz}` } }); }
+  try { o = await fetch(PLIK + (opcje.method ? '' : `?t=${Date.now()}`), { ...opcje, cache: 'no-store', headers: { Accept: surowy ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', Authorization: `Bearer ${klucz}` } }); }
   catch { throw new Blad('Nie udało się połączyć z GitHubem. Sprawdź internet.'); }
   if (o.status === 401) throw new Blad('GitHub nie przyjął klucza. Mógł wygasnąć, wtedy zrób nowy.');
   if (o.status === 403 || o.status === 404) throw new Blad('Ten klucz nie ma prawa zapisu do albumu (Contents: Read and write).');
@@ -33,7 +33,9 @@ export async function github(opcje = {}, klucz = token()) {
    w międzyczasie, bierze nową wersję i nakłada zmianę jeszcze raz. */
 export async function zmienDlaWszystkich(surowy, zmiana, zawsze) {
   for (let proba = 1; ; proba++) {
-    const plik = await github(), p = JSON.parse(new TextDecoder().decode(zB64(plik.content)));
+    const plik = await github();
+    // powyżej 1 MB GitHub nie dołącza treści do odpowiedzi, wtedy bierzemy plik osobno
+    const p = plik.content ? JSON.parse(new TextDecoder().decode(zB64(plik.content))) : await github({ surowy: true });
     let dane;
     try { dane = await otworz(surowy, p); } catch { throw new Blad('Hasło albumu się zmieniło. Odśwież stronę i spróbuj jeszcze raz.'); }
     const stare = JSON.stringify(dane);
@@ -49,6 +51,11 @@ export async function zmienDlaWszystkich(surowy, zmiana, zawsze) {
 
 // ---------- operacje ----------
 export function zastosuj(dane, op) {
+  // zestaw własnych znaczków; usunięty, ale użyty na którejś stronie, zostaje ukryty, żeby strona się nie zmieniła
+  if (op.co === 'znaczek' || op.co === 'usun-znaczek') {
+    dane.znaczki = (dane.znaczki || []).filter((z) => z.id !== (op.z ? op.z.id : op.id)).concat(op.z ? [op.z] : (dane.znaczki || []).filter((z) => z.id === op.id).map((z) => ({ ...z, ukryty: true })));
+    return sprzatnij(dane);
+  }
   const a = dane.albumy.find((x) => x.zdjecia === op.album);
   if (!a) return;
   // strona ułożona ręcznie zastępuje wcześniejsze układy z tymi samymi zdjęciami
@@ -57,7 +64,7 @@ export function zastosuj(dane, op) {
     a.strony = (a.strony || []).filter((s) => !s.z.some((k) => z.includes(k)));
     if (op.co === 'strona') a.strony.push(op.strona);
     if (!a.strony.length) delete a.strony;
-    return;
+    return sprzatnij(dane);
   }
   if (op.co === 'skasowane') a.skasowane = [...new Set([...(a.skasowane || []), op.zdjecie])]; // zniknęło z listy, nadal się nie pokazuje
   if (op.co === 'ukryj' || op.co === 'pokaz') {
@@ -67,6 +74,12 @@ export function zastosuj(dane, op) {
     if (!a.ukryte.length) delete a.ukryte;
     if (op.co === 'pokaz' && a.skasowane) a.skasowane = a.skasowane.filter((z) => z !== op.zdjecie);
   }
+}
+function sprzatnij(dane) {
+  if (!dane.znaczki) return;
+  const uzyte = new Set(dane.albumy.flatMap((a) => (a.strony || []).flatMap((s) => (s.n || []).map((e) => e.n))));
+  dane.znaczki = dane.znaczki.filter((z) => !z.ukryty || uzyte.has(`moj:${z.id}`));
+  if (!dane.znaczki.length) delete dane.znaczki;
 }
 async function czytajKolejke(surowy) {
   try { return await otworz(surowy, JSON.parse(localStorage.getItem(KOLEJKA))); } catch { return []; }
