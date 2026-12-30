@@ -180,7 +180,7 @@
 
   // Podpis bez roku, gdy film nazywa się jak album z tego samego roku.
   const podpis = (f) => {
-    const a = f.album, m = f.surowy.match(/^\s*(?:(?:0?[1-9]|1[0-2])[\s.\-]+)?((?:19|20)\d{2})\s+(.+)$/);
+    const a = f.album, m = f.surowy.match(/^\s*(?:(?:0?[1-9]|1[0-2])[\s.\-\/]+)?((?:19|20)\d{2})\s+(.+)$/);
     return m && m[1] === a.rok && m[2].toLowerCase().startsWith(a.surowaNazwa.toLowerCase()) ? m[2] : f.surowy;
   };
 
