@@ -21,9 +21,13 @@
   // ---------- dane ----------
   // Tytuły pochodzą z YouTube, a strony powstają z HTML, więc znaki specjalne zamieniamy raz, na wejściu.
   const esc = (t) => String(t).replace(/[&<>"']/g, (z) => `&#${z.charCodeAt(0)};`);
+  const RZYMSKIE = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+  const MIESIACE = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
   D.albumy.forEach((a, i) => {
     a.id = `album${i + 1}`;
     a.surowaNazwa = a.nazwa; a.nazwa = esc(a.nazwa); a.rok = esc(a.rok);
+    // miesiąc cyfrą rzymską, jak w papierowym albumie: „II 2006”; czytnikom ekranu i wyszukiwarce podajemy słowo
+    a.data = a.miesiac ? `${RZYMSKIE[a.miesiac - 1]} ${a.rok}` : a.rok; a.dataSlownie = a.miesiac ? `${MIESIACE[a.miesiac - 1]} ${a.rok}` : a.rok;
     a.zdjecia = /^https:\/\//.test(a.zdjecia || '') ? esc(a.zdjecia) : null;
     a.filmy.forEach((f) => { f.surowy = f.tytul; f.tytul = esc(f.tytul); f.czas = esc(f.czas || ''); });
   });
@@ -145,7 +149,7 @@
       w.strony.forEach((s) => doczytaj(s.el));
       const nast = widoki[akt + 1]; if (nast) setTimeout(() => nast.strony.forEach((s) => doczytaj(s.el)), akt ? 700 : 0);
       if (cicho) return;
-      const nazwa = w.rodzaj === 'okladka' ? 'Okładka albumu' : w.rodzaj === 'spis' ? 'Spis treści' : `${w.album.surowaNazwa} ${w.album.rok}, ${w.album.filmy.length ? ileFilmow(w.album.filmy.length) : 'zdjęcia'}`;
+      const nazwa = w.rodzaj === 'okladka' ? 'Okładka albumu' : w.rodzaj === 'spis' ? 'Spis treści' : `${w.album.surowaNazwa} ${w.album.dataSlownie}, ${w.album.filmy.length ? ileFilmow(w.album.filmy.length) : 'zdjęcia'}`;
       glos.textContent = w.rodzaj === 'okladka' ? nazwa : `${nazwa}. Strona ${w.strony[0].nr} z ${widoki.ileStron}`;
       if (film) {
         const b = $(`[data-film="${film}"]`, scena);
@@ -288,7 +292,7 @@
     });
 
     // ---------- wyszukiwarka ----------
-    const indeks = [...FILMY.values()].map((f) => ({ f, t: uprosc(`${f.surowy} ${f.album.surowaNazwa}`) }));
+    const indeks = [...FILMY.values()].map((f) => ({ f, t: uprosc(`${f.surowy} ${f.album.surowaNazwa} ${f.album.dataSlownie}`) }));
     function szukaj() {
       if (okna.length) return;
       const wroc = document.activeElement;

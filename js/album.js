@@ -127,7 +127,10 @@
   function rowno(n, k) { const w = Array.from({ length: k }, () => Math.floor(n / k)); for (let i = 0; i < n % k; i++) w[(i * 2 + 1) % k + (i * 2 + 1 >= k && k % 2 === 0 ? -1 : 0)]++; return w; }
 
   // Podpis bez roku, gdy film nazywa się jak album z tego samego roku.
-  const podpis = (f) => { const a = f.album, p = `${a.rok} ${a.surowaNazwa}`.toLowerCase(); return a.rok && f.surowy.toLowerCase().startsWith(p) ? f.surowy.slice(a.rok.length).trim() : f.surowy; };
+  const podpis = (f) => {
+    const a = f.album, m = f.surowy.match(/^\s*(?:(?:0?[1-9]|1[0-2])[\s.\-]+)?((?:19|20)\d{2})\s+(.+)$/);
+    return m && m[1] === a.rok && m[2].toLowerCase().startsWith(a.surowaNazwa.toLowerCase()) ? m[2] : f.surowy;
+  };
 
   // ---------- jedna strona ----------
   const naStrone = (r) => `left:${px(r.x)}px;top:${px(r.y)}px;width:${px(r.w)}px;height:${px(r.h)}px`;
@@ -189,16 +192,18 @@
     const zdj = filmy.map((f, i) => { const [x, y, w, h, o, g, ax] = sz.f[i]; const z = zdjecie(f, pole([x, y, w, h]), o, g, ax, r, M); zajete.push(...z.zajete); return z; });
     if (sz.h) {
       const h = pole(sz.h), szeroki = sz.h[2] === 1;
-      const drugie = px(miedzy(24, Math.min(h.w * .17, h.h * .24), stol ? 40 : 32)), trzecie = px(M.pismo * .86);
+      let drugie = px(miedzy(24, Math.min(h.w * .17, h.h * .24), stol ? 40 : 32)), trzecie = px(M.pismo * .86);
       const nizej = szeroki ? drugie * 1.15 : drugie * 1.15 + trzecie * 1.25; // na szerokim rok i liczba filmów w jednej linii
+      const opisIle = same ? 'zdjęcia' : ileFilmow(a.filmy.length), linia = () => szerokosc(a.data, drugie, .04) + 16 + szerokosc(opisIle, trzecie, 0);
+      if (szeroki) for (const hs = a.zdjecia && !same ? h.w - kw - 18 : h.w - 4; linia() > hs && drugie > 20;) { drugie--; trzecie = Math.max(19, trzecie - 1); } // data z miesiącem jest dłuższa
       const zapas = szeroki || same || !a.zdjecia || h.h < kh + nizej + 50 ? 0 : kh + 12;
       const hw = szeroki && a.zdjecia && !same ? h.w - kw - 14 : h.w - 4;
       const d = dopasuj(nazwa, hw, h.h - zapas - nizej - 4, u.poziomo ? 36 : stol ? 58 : 46, 24, { odstep: .05 }); d.odstep = .05;
-      const naj = Math.max(...d.linie.map((l) => szerokosc(l, d.w, .05))), wys = d.wys + nizej + 4, sr = szerokosc(a.rok, drugie, .04), ile = same ? 'zdjęcia' : ileFilmow(a.filmy.length), si = szerokosc(ile, trzecie, 0), dol = szeroki ? sr + 16 + si : Math.max(sr, si), odsun = miedzy(0, naj * .22, Math.max(0, hw - dol - 2));
+      const naj = Math.max(...d.linie.map((l) => szerokosc(l, d.w, .05))), wys = d.wys + nizej + 4, sr = szerokosc(a.data, drugie, .04), ile = opisIle, si = szerokosc(ile, trzecie, 0), dol = szeroki ? sr + 16 + si : Math.max(sr, si), odsun = miedzy(0, naj * .22, Math.max(0, hw - dol - 2));
       const ramka = { x: h.x + (szeroki ? 4 : r(0, Math.max(0, hw - naj) * .6)), y: h.y, w: Math.min(hw, Math.max(naj, odsun + dol) + 4), h: wys };
       if (ramka.x + ramka.w > h.x + h.w) ramka.x = h.x + h.w - ramka.w;
       zajete.push(ramka); srodek = [ramka.x + ramka.w * .6, ramka.y + ramka.h + 50];
-      html += `<div class="t-album" style="${naStrone(ramka)};--o:${r(-2.4, -.6).toFixed(1)}deg" data-naglowek tabindex="-1"><h2 class="tytul" style="font-size:${d.w}px">${pisz(d, ramka.w - 2, r)}</h2><p class="podtytul${szeroki ? ' obok' : ''}"><span class="rok" style="font-size:${drugie}px;margin-left:${px(odsun)}px">${a.rok || ''}</span> <span class="ile" style="font-size:${trzecie}px;margin-left:${px(szeroki ? 14 : odsun * .6)}px">${ile}</span></p></div>`;
+      html += `<div class="t-album" style="${naStrone(ramka)};--o:${r(-2.4, -.6).toFixed(1)}deg" data-naglowek tabindex="-1"><h2 class="tytul" style="font-size:${d.w}px">${pisz(d, ramka.w - 2, r)}</h2><p class="podtytul${szeroki ? ' obok' : ''}"><span class="rok" style="font-size:${drugie}px;margin-left:${px(odsun)}px">${a.miesiac ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span> <span class="ile" style="font-size:${trzecie}px;margin-left:${px(szeroki ? 14 : odsun * .6)}px">${ile}</span></p></div>`;
       if (a.zdjecia) {
         let k; for (const m of [1, .85, .72]) if ((k = same ? znajdz(kw * m, kh * m, P.x + P.w * .5, P.y + P.h * (u.poziomo ? .7 : .58), 4) : szeroki ? znajdz(kw * m, kh * m, P.x + P.w, P.y, 4) : znajdz(kw * m, kh * m, h.x + h.w * .55, ramka.y + ramka.h + kh * .6, 4))) break;
         k = k || { x: h.x + h.w - kw, y: h.y + h.h - kh, w: kw, h: kh };
@@ -251,14 +256,14 @@
   function spisy(u) { // zwarta lista: jeden wiersz na album, bez zdjęć, bo albumów będzie dużo
     const stol = u.tryb === 'stol', L = wSpisie(), dod = zeZdjeciami ? (u.poziomo ? 52 : 60) : 0;
     const tyt0 = u.poziomo ? 58 : stol ? 100 : 80, tyt = tyt0 + dod, wys = stol ? 54 : 52, miejsce = u.H - tyt - (u.poziomo ? 8 : stol ? 34 : 18);
-    const ile = Math.max(1, Math.floor(miejsce / wys)), strony = [], duze = stol ? 31 : 29, mal = u.poziomo ? 20 : stol ? 24 : 22, sLat = szerokosc('2001\u201304', mal, 0) + 4, sIle = Math.max(...L.map((a) => szerokosc(a.filmy.length ? ileFilmow(a.filmy.length) : 'zdjęcia', mal, 0))) + 5;
-    const jestZakres = L.some((a) => a.rok.length > 4), sRok = jestZakres ? sLat : szerokosc('2009', mal, 0) + 6;
-    const pole = (u.W - (stol ? u.W * .13 : 43)) - sRok - sIle - 20 - (zeZdjeciami ? 28 : 0);
+    const ile = Math.max(1, Math.floor(miejsce / wys)), strony = [], duze = stol ? 31 : 29, mal = u.poziomo ? 20 : stol ? 24 : u.W < 365 ? 19 : 22, sIle = Math.max(...L.map((a) => szerokosc(a.filmy.length ? ileFilmow(a.filmy.length) : 'zdjęcia', mal, 0))) + 5;
+    const sRok = Math.max(...L.map((a) => szerokosc(a.data, mal, 0))) + 6;
+    const pole = (u.W - (stol ? u.W * .13 : 43)) - sRok - sIle - 28 - (zeZdjeciami ? 28 : 0);
     for (let i = 0, nr = 0; i < L.length; i += ile, nr++) {
       const cz = L.slice(i, i + ile), r = los('spis' + nr);
       const wpisy = cz.map((a) => {
-        const d = dopasuj(a.surowaNazwa, pole, wys - 2, duze, u.poziomo ? 18 : 21);
-        return `<li><${wpis(a, 'wpis')}><span class="nazwa" style="font-size:${d.w}px">${pisz(d, pole, () => 0)}</span> <span class="rok" style="width:${px(sRok)}px">${a.rok}</span> <span class="ile" style="width:${px(sIle)}px">${a.filmy.length && filtr !== 'zdjecia' ? ileFilmow(a.filmy.length) : 'zdjęcia'}</span>${zeZdjeciami ? `<span class="ma-zdjecia">${a.zdjecia && a.filmy.length && filtr === 'wszystko' ? `${IKONY.zdjecia}<span class="ukryte">i zdjęcia</span>` : ''}</span>` : ''}</${filtr === 'zdjecia' ? 'a' : 'button'}></li>`;
+        const d = dopasuj(a.surowaNazwa, pole, wys - 2, duze, u.poziomo ? 18 : u.W < 365 ? 17 : 21);
+        return `<li><${wpis(a, 'wpis')}><span class="nazwa" style="font-size:${d.w}px">${pisz(d, pole, () => 0)}</span> <span class="rok" style="width:${px(sRok)}px">${a.miesiac ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span> <span class="ile" style="width:${px(sIle)}px">${a.filmy.length && filtr !== 'zdjecia' ? ileFilmow(a.filmy.length) : 'zdjęcia'}</span>${zeZdjeciami ? `<span class="ma-zdjecia">${a.zdjecia && a.filmy.length && filtr === 'wszystko' ? `${IKONY.zdjecia}<span class="ukryte">i zdjęcia</span>` : ''}</span>` : ''}</${filtr === 'zdjecia' ? 'a' : 'button'}></li>`;
       }).join('');
       const zajete = tyt + wys * cz.length, wolne = u.H - zajete, s = Math.min(stol ? 96 : 76, wolne - 40);
       strony.push(strona(`<div class="spis" style="--wys:${wys}px;--mal:${mal}px;--tyt:${tyt0}px;--dod:${dod}px">${nr === 0 ? '<h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>' + przelacznik() : ''}<ul>${wpisy}</ul></div>${s > 50 ? `<i class="naklejka" style="${naStrone({ x: u.W * .68, y: u.H - s - 26 - Math.max(0, wolne - 160) * .4, w: s, h: s })};--o:8deg" aria-hidden="true">${naklejka(L[0], 1)}</i>` : ''}`));

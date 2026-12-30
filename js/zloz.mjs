@@ -1,29 +1,36 @@
 /* Wspólne dla skryptu i przeglądarki. */
-// Jedna playlista to jeden album: nazwa z playlisty, rok z playlisty albo z filmów "2009 Zakopane 01"
+// Data na początku nazwy: "07 2009 Zakopane" to miesiąc i rok, "2009 Zakopane" to sam rok. Między nimi może być spacja, kropka albo myślnik.
+export function czytajDate(t) {
+  const m = t.match(/^\s*(?:(0?[1-9]|1[0-2])[\s.\-–\/_]+|(0[1-9]|1[0-2]))?((?:19|20)\d{2})(?!\d)[\s.\-–:,_]*(.*?)\s*$/s);
+  return m ? { miesiac: Number(m[1] || m[2] || 0), rok: m[3], reszta: m[4] } : null;
+}
+const rokZ = (t) => (t.match(/(?<!\d)(?:19|20)\d{2}(?!\d)/) || [''])[0];
+// Od najstarszych: rok, potem miesiąc. W danym roku albumy bez miesiąca są po tych z miesiącem, a bez roku na samym końcu.
+export const porownaj = (a, b) => (a.rok || '9999').slice(0, 4).localeCompare((b.rok || '9999').slice(0, 4)) || (a.miesiac || 13) - (b.miesiac || 13) || a.nazwa.localeCompare(b.nazwa, 'pl', { numeric: true });
+
+// Jedna playlista to jeden album: nazwa i data z playlisty, a gdy jej brakuje, rok z filmów "2009 Zakopane 01"
 export function zlozAlbum({ nazwa, filmy, lista, zdjecia = null }) {
-  const wzor = /^\s*((?:19|20)\d{2})\s+(.+?)(?:\s+(\d{1,3}))?\s*$/;
-  const opisane = filmy.map((f) => ({ f, m: f.tytul.match(wzor) }));
-  const zPlaylisty = nazwa.match(/^\s*((?:19|20)\d{2})\s+(.+?)\s*$/);
-  const lata = opisane.filter((x) => x.m).map((x) => x.m[1]).sort();
+  const opisane = filmy.map((f) => { const d = czytajDate(f.tytul), n = d && d.reszta.match(/^(.*?)(?:\s+(\d{1,3}))?$/s); return { f, d: d && { ...d, tekst: n[1], nr: Number(n[2] || 0) } }; });
+  const data = czytajDate(nazwa), lata = opisane.filter((x) => x.d).map((x) => x.d.rok).sort();
   const od = lata[0] || '', doRoku = lata[lata.length - 1] || '';
-  const rok = zPlaylisty ? zPlaylisty[1] : od === doRoku ? od : `${od}\u2013${doRoku.slice(2)}`;
+  const rok = (data && data.rok) || rokZ(nazwa) || (od === doRoku ? od : `${od}\u2013${doRoku.slice(2)}`);
   // Gdy wszystkie tytuły mają rok, układamy filmy po kolei. W przeciwnym razie zostaje kolejność z playlisty.
-  if (opisane.every((x) => x.m)) opisane.sort(({ m: a }, { m: b }) => a[1].localeCompare(b[1]) || a[2].localeCompare(b[2], 'pl') || (a[3] ?? 0) - (b[3] ?? 0));
+  if (opisane.every((x) => x.d)) opisane.sort(({ d: a }, { d: b }) => a.rok.localeCompare(b.rok) || (a.miesiac || 13) - (b.miesiac || 13) || a.tekst.localeCompare(b.tekst, 'pl') || a.nr - b.nr);
   // lista i playlista (surowa nazwa) są potrzebne do ukrytego odświeżania w przeglądarce
-  return { rok, lista, playlista: nazwa, nazwa: zPlaylisty ? zPlaylisty[2] : nazwa.trim() || opisane[0].m?.[2] || filmy[0].tytul, zdjecia, filmy: opisane.map((x) => x.f) };
+  return { rok, miesiac: data ? data.miesiac : 0, lista, playlista: nazwa, nazwa: (data ? data.reszta : nazwa.trim()) || opisane[0].d?.tekst || filmy[0].tytul, zdjecia, filmy: opisane.map((x) => x.f) };
 }
 
 // ---------- łączenie albumów ze Zdjęć Google z playlistami po nazwie ----------
-const rokZ = (t) => (t.match(/\b(?:19|20)\d{2}\b/) || [''])[0];
 const klucz = (t) => t.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(?:19|20)\d{2}\b/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 export function polaczZdjecia(albumy, osobne) {
-  for (const { nazwa, zdjecia } of osobne.toSorted((a, b) => !rokZ(a.nazwa) - !rokZ(b.nazwa))) { // najpierw nazwy z rokiem, są pewniejsze
-    const rok = rokZ(nazwa), k = klucz(nazwa);
-    const pasuja = albumy.filter((a) => a.filmy.length && !a.zdjecia && k && klucz(a.nazwa) === k);
-    // Ten sam rok wygrywa. Bez roku w nazwie łączymy tylko wtedy, gdy pasuje dokładnie jeden album.
-    const para = pasuja.find((a) => rok && a.rok === rok) || (pasuja.length === 1 && (!rok || !/^\d{4}$/.test(pasuja[0].rok)) ? pasuja[0] : null);
+  const opis = osobne.map((o) => { const d = czytajDate(o.nazwa); return { ...o, rok: d ? d.rok : rokZ(o.nazwa), miesiac: d ? d.miesiac : 0, tekst: (d && d.reszta) || o.nazwa.trim() }; });
+  for (const { rok, miesiac, tekst, zdjecia } of opis.sort((a, b) => !a.rok - !b.rok || !a.miesiac - !b.miesiac)) { // najpierw nazwy z dokładną datą, są pewniejsze
+    const k = klucz(tekst);
+    const pasuja = albumy.filter((a) => a.filmy.length && !a.zdjecia && k && klucz(a.nazwa) === k && !(miesiac && a.miesiac && a.miesiac !== miesiac));
+    // Ta sama data wygrywa. Bez roku w nazwie łączymy tylko wtedy, gdy pasuje dokładnie jeden album.
+    const para = pasuja.find((a) => rok && a.rok === rok && a.miesiac === miesiac) || pasuja.find((a) => rok && a.rok === rok) || (pasuja.length === 1 && (!rok || !/^\d{4}$/.test(pasuja[0].rok)) ? pasuja[0] : null);
     if (para) para.zdjecia = zdjecia;
-    else albumy.push({ rok, nazwa: nazwa.replace(/^\s*(?:19|20)\d{2}\s+(?=\S)/, '').trim(), zdjecia, filmy: [] });
+    else albumy.push({ rok, miesiac, nazwa: tekst, zdjecia, filmy: [] });
   }
   return albumy;
 }

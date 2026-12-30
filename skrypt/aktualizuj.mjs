@@ -10,7 +10,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { webcrypto as krypto } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
-import { zlozAlbum, polaczZdjecia, nazwaZdjec } from '../js/zloz.mjs';
+import { zlozAlbum, porownaj, polaczZdjecia, nazwaZdjec } from '../js/zloz.mjs';
 
 const PLIK = new URL('../dane.json', import.meta.url);
 const LISTA = new URL('../playlisty.txt', import.meta.url);
@@ -139,7 +139,7 @@ async function main() {
     catch (e) { throw new Blad(`Wiersz ${l.nr}: ${e instanceof Blad ? e.message : 'nie rozumiem odpowiedzi serwera'}.`); }
   }
   polaczZdjecia(albumy, osobne);
-  albumy.sort((a, b) => (a.rok || '9999').localeCompare(b.rok || '9999'));
+  albumy.sort(porownaj);
   const dane = { tytul: 'Album rodzinny', albumy };
 
   // Ta sama sól przy tym samym haśle: zapamiętane urządzenia rodziny nie muszą go wpisywać ponownie.

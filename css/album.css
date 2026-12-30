@@ -194,8 +194,8 @@ img { display: block; }
 
 .wpis { display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; text-align: left; text-decoration: none; border-bottom: 1px solid rgba(10,101,123,.16); font: 400 var(--mal)/1.1 var(--pismo); -webkit-text-stroke: .35px currentColor; }
 .wpis .nazwa { flex: 1; min-width: 0; line-height: 1.05; color: var(--turkus); }
-.wpis .rok { flex: none; color: var(--turkus); }
-.wpis .ile { flex: none; white-space: nowrap; color: var(--zielen); }
+.wpis .rok { flex: none; white-space: nowrap; text-align: right; color: var(--turkus); }
+.wpis .ile { flex: none; margin-left: 4px; white-space: nowrap; color: var(--zielen); }
 .wpis .ma-zdjecia { flex: none; width: 20px; color: var(--zielen); -webkit-text-stroke: 0; }
 .wpis .ik { display: block; width: 20px; height: 20px; }
 @media (hover: hover) { .wpis:hover .nazwa { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; } }

@@ -13,7 +13,7 @@ Po chwili album jest pod adresem `https://<twój-login>.github.io/album-rodzinny
 
 ## Nowy album
 
-1. Na YouTube zrób niepubliczną playlistę z niepublicznymi filmami. Jedna playlista to jeden album, a jego nazwą w spisie treści jest nazwa playlisty. Filmy nazywaj `2009 Zakopane 01`: z nich album bierze rok i kolejność.
+1. Na YouTube zrób niepubliczną playlistę z niepublicznymi filmami. Jedna playlista to jeden album, a jego nazwą w spisie treści jest nazwa playlisty. Zacznij ją od daty: `07 2007 Nazwa` (miesiąc i rok) albo `2007 Nazwa` (sam rok). Spis układa się sam od najstarszych, więc kolejność dodawania nie ma znaczenia; w danym roku albumy bez miesiąca są na końcu. Filmy nazywaj `2009 Zakopane 01`: z nich album bierze rok i kolejność.
 2. Skopiuj link do playlisty przyciskiem „Udostępnij”.
 3. Dopisz go do sekretu `PLAYLISTY`. GitHub nie pokazuje starej zawartości sekretu, więc trzymaj listę linków także u siebie, np. w notatkach, i wklejaj całą.
 4. **Actions → Aktualizuj album → Run workflow**.

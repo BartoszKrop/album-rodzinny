@@ -1,6 +1,6 @@
 /* Ukryte odświeżanie. Listę filmów podaje zwykły odtwarzacz YouTube, a tytuły usługa oEmbed,
    więc nie trzeba klucza ani serwera. Wynik zostaje na tym urządzeniu. */
-import { zlozAlbum } from './zloz.mjs';
+import { zlozAlbum, porownaj } from './zloz.mjs?v=10';
 
 let api;
 const wczytajApi = () => (api = api || new Promise((ok, zle) => {
@@ -21,9 +21,9 @@ function idFilmow(lista, gdzie) {
     } });
   });
 }
-async function tytul(yt) {
+async function tytul(yt, adres = `https://www.youtube.com/watch?v=${yt}`) {
   try {
-    const o = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${yt}`)}`);
+    const o = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(adres)}`);
     return o.ok ? (await o.json()).title : null;
   } catch { return null; }
 }
@@ -32,7 +32,8 @@ async function nowyAlbum(a, gdzie) {
   if (!id) return { album: a, blad: !!a.lista };
   const stare = new Map(a.filmy.map((f) => [f.yt, f]));
   const filmy = (await Promise.all(id.map(async (yt) => { const s = stare.get(yt), t = await tytul(yt); return t || s ? { yt, tytul: t || s.tytul, czas: s ? s.czas : '' } : null; }))).filter(Boolean);
-  return { album: filmy.length ? zlozAlbum({ nazwa: a.playlista || '', lista: a.lista, zdjecia: a.zdjecia, filmy }) : a };
+  const nazwa = await tytul('', `https://www.youtube.com/playlist?list=${a.lista}`) || a.playlista || ''; // playlista mogła zmienić nazwę
+  return { album: filmy.length ? zlozAlbum({ nazwa, lista: a.lista, zdjecia: a.zdjecia, filmy }) : a };
 }
 
 let trwa = false;
@@ -53,8 +54,8 @@ export async function odswiez(dane, zapisz) {
     await wczytajApi();
     const wyniki = [];
     for (let i = 0; i < dane.albumy.length; i += 3) wyniki.push(...await Promise.all(dane.albumy.slice(i, i + 3).map((a) => nowyAlbum(a, odczyt))));
-    const nowe = { ...dane, albumy: wyniki.map((w) => w.album).sort((a, b) => (a.rok || '9999').localeCompare(b.rok || '9999')) };
-    const lista = (d) => d.albumy.flatMap((a) => a.filmy.map((f) => `${f.yt} ${f.tytul}`)).sort().join('\n');
+    const nowe = { ...dane, albumy: wyniki.map((w) => w.album).sort(porownaj) };
+    const lista = (d) => d.albumy.flatMap((a) => a.filmy.map((f) => `${a.playlista} ${f.yt} ${f.tytul}`)).sort().join('\n');
     const bledy = wyniki.filter((w) => w.blad).length;
     if (lista(nowe) === lista(dane)) return koniec(bledy ? 'Nie udało się odczytać playlist z YouTube. Spróbuj za chwilę.' : 'Album jest aktualny.');
     await zapisz(nowe);
