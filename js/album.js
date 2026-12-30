@@ -649,10 +649,12 @@
       wloz(przod, tyl) { for (const q of paski) { q.pt.replaceChildren(...kopia(przod)); q.tt.replaceChildren(...kopia(tyl)); } },
       pokaz(tak) { el.classList.toggle('widac', tak); if (!tak) el.style.opacity = ''; },
       katy(a) { // kąt każdego paska względem stołu, w stopniach
+        // jeden odcień dla całej kartki: osobny na każdym pasku było widać jako jasne i ciemne pionowe pasy
+        const m = Math.sin(a[N >> 1] * Math.PI / 180);
         for (let i = 0; i < N; i++) {
-          const q = paski[i], m = Math.sin(a[i] * Math.PI / 180);
+          const q = paski[i];
           q.p.style.transform = `rotateY(${-(a[i] - (i ? a[i - 1] : 0))}deg)`;
-          q.pm.style.opacity = m * .2; q.tm.style.opacity = m * .16;
+          q.pm.style.opacity = m * .14; q.tm.style.opacity = m * .11;
         }
       },
       krycie(o) { el.style.opacity = o; }

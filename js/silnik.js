@@ -602,7 +602,7 @@
     $('#album').append(drukuj);
     const komputer = matchMedia('(hover: hover) and (pointer: fine)');
     document.addEventListener('album-widok', () => { drukuj.hidden = !(komputer.matches && widoki[akt] && widoki[akt].rodzaj === 'spis'); });
-    drukuj.addEventListener('click', async () => { try { (await import('./druk.mjs?v=36')).druk(); } catch { powiedz('Nie udało się wczytać drukowania. Sprawdź internet.'); } });
+    drukuj.addEventListener('click', async () => { try { (await import('./druk.mjs?v=37')).druk(); } catch { powiedz('Nie udało się wczytać drukowania. Sprawdź internet.'); } });
 
     let zegarRozmiaru;
     addEventListener('resize', () => { clearTimeout(zegarRozmiaru); zegarRozmiaru = setTimeout(przebuduj, 90); });
