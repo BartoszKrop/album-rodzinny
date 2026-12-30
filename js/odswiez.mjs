@@ -1,6 +1,6 @@
 /* Ukryte odświeżanie. Listę filmów podaje zwykły odtwarzacz YouTube, a tytuły usługa oEmbed,
    więc nie trzeba klucza ani serwera. Panel z przyciskami jest w ustawienia.mjs. */
-import { zlozAlbum } from './zloz.mjs?v=39';
+import { zlozAlbum } from './zloz.mjs?v=40';
 
 let api;
 export const wczytajApi = () => (api = api || new Promise((ok, zle) => {

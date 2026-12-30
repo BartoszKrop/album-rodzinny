@@ -411,12 +411,6 @@ img { display: block; }
 
 /* zapisywanie do druku */
 .do-druku { position: absolute; z-index: 5; right: max(10px, env(safe-area-inset-right, 0px)); bottom: max(10px, env(safe-area-inset-bottom, 0px)); min-height: 40px; padding: 0 14px; border-radius: 9px; background: linear-gradient(180deg, #fbf9f2, #efeadc); color: var(--atrament); font: 400 18px/1 var(--druk); box-shadow: 0 1px 2px rgba(0,0,0,.4), 1px 4px 8px rgba(0,0,0,.24); }
-/* na telefonie róg na dole zajmują przyciski albumu, więc ten siedzi w górnym rogu kartki ze spisem */
-@media (hover: none), (pointer: coarse) {
-  .do-druku { top: max(10px, env(safe-area-inset-top, 0px)); bottom: auto; right: 12px; font-size: 16px; }
-  [data-tryb="stol"] .do-druku { top: max(8px, calc((100% - var(--pas)) / 2 - var(--H) / 2 + 8px)); right: calc(50% - var(--W) + 12px); }
-}
-@media (max-width: 360px) { .do-druku { font-size: 13px; padding: 0 7px; min-height: 32px; right: 6px; top: 6px; } }
 .dr-okno .karta-szukaj { max-height: 92%; overflow-y: auto; }
 .dr-okno fieldset { border: 0; margin: 8px 0; padding: 0; }
 .dr-okno legend { font-size: 19px; color: var(--turkus); }
