@@ -2,7 +2,7 @@
    Kompozycję strony liczymy w pikselach: szablon daje pola, a resztę (kółka, naklejki, kopertę)
    dokładamy tam, gdzie zostało wolne miejsce. Losowość pochodzi z ziarna, więc strona zawsze wygląda tak samo. */
 (() => {
-  const { D, wezel, mini, IKONY, ileFilmow, miedzy } = Silnik;
+  const { D, wezel, mini, IKONY, ileW, miedzy } = Silnik;
   const korzen = document.documentElement.style;
   const scena = document.getElementById('scena');
   const lata = D.albumy.flatMap((a) => { const [od, doRoku] = a.rok.split('\u2013'); return od ? [od, doRoku ? od.slice(0, 2) + doRoku : od] : []; }).sort();
@@ -215,13 +215,16 @@
 
   // wyciete: -1 zwykła odbitka, inaczej numer kształtu
   function zdjecie(f, k, orient, gdzie, ax, r, M, wyciete = -1) {
-    const ciete = wyciete >= 0, pion = orient === 'p' && !ciete, [aMin, aMax] = ciete ? [1.2, 1.5] : pion ? [.78, .95] : [1.2, 1.48], t0 = podpis(f), t = M.wielkie ? wielkie(t0) : t0;
+    const fot = !!f.foto, ciete = wyciete >= 0, pion = orient === 'p' && !ciete, [aMin, aMax] = ciete ? [1.2, 1.5] : pion ? [.78, .95] : [1.2, 1.48], t0 = podpis(f), t = M.wielkie ? wielkie(t0) : t0;
     if (ciete) { const o = Math.min(10, (k.w - 138) / 2); if (o > 0) k = { x: k.x + o, y: k.y + 7, w: k.w - 2 * o, h: k.h - 12 }; } // miejsce na kreski dookoła
     // najpierw wielkimi literami, a gdy się nie mieszczą, zwykłym pismem
     const napis = (szer, wys, o) => { const d = t !== t0 && dopasuj(t, szer, wys, px(M.pismo * .9), 22, { odstep: DUZE, sila: false }); return d && d.linie.length < 3 ? { ...d, odstep: DUZE } : dopasuj(t0, szer, wys, M.pismo, M.pismoMin, o); };
     if (ciete && t !== t0 && r() < .35) gdzie = 'd'; // miejsce na podpis po łuku
     let d, pw, ph, foto, tekst, skos = r(-1.6, .4), pierscien = null, l = null;
-    if (gdzie !== 'd') { // podpis obok
+    if (fot) { // zdjęcie bez podpisu: zachowuje swoje proporcje i możliwie całe wypełnia pole
+      const asp = miedzy(.7, f.w / f.h, 1.55); pw = px(Math.min(k.w, k.h * asp)); ph = px(pw / asp);
+      foto = { x: (k.w - pw) * ax, y: (k.h - ph) * r(.2, .8), w: pw, h: ph }; tekst = { x: foto.x, y: foto.y, w: 1, h: 1 };
+    } else if (gdzie !== 'd') { // podpis obok
       ph = Math.min(k.h, k.w * (pion ? .6 : .66) / aMin); pw = Math.min(k.w * (pion ? .6 : .66), ph * aMax);
       const cw = Math.min(k.w - pw - 16, M.pismo * 9);
       d = cw > 84 && napis(cw, ph * .8, { sila: false });
@@ -248,7 +251,7 @@
         if (!l) pierscien = null;
       }
     }
-    if (!d && !l) {
+    if (!fot && !d && !l) {
       d = napis(k.w - 4, Math.min(k.h * .36, M.pismoMin * 4.6), {});
       const wolne = k.h - d.wys - 9; pw = Math.min(k.w, wolne * aMax); pw = Math.max(pw, Math.min(k.w, 134)); ph = Math.min(wolne, pw / aMin);
       const y = (wolne - ph) * r(.1, .6), x = (k.w - pw) * ax, cw = Math.min(k.w, Math.max(pw, d.szer + 24));
@@ -260,25 +263,25 @@
     const w = (o) => naStrone({ x: o.x - x0, y: o.y - y0, w: o.w, h: o.h }), abs = (o) => ({ x: k.x + o.x, y: k.y + o.y, w: o.w, h: o.h });
     const kat = r(.4, 1.5) * (r() < .5 ? -1 : 1);
     const poObrocie = l ? tekst : obrocone(tekst, skos); // ozdoby mają go nie dotykać
-    let odbitka = `<span class="odbitka" style="${w(foto)};--o:${kat.toFixed(2)}deg">${mini(f)}<span class="odtworz">${IKONY.graj}</span></span>`;
+    let odbitka = `<span class="odbitka" style="${w(foto)};--o:${kat.toFixed(2)}deg">${mini(f)}${fot ? '' : `<span class="odtworz">${IKONY.graj}</span>`}</span>`;
     if (ciete) {
       const sc = zamknieta(pierscien); let gx = foto.w - 30, gy = foto.h - 30; // przycisk zjeżdża z rogu ku środkowi, aż cały leży na zdjęciu
       while (gx > foto.w / 2 && !Array.from({ length: 12 }, (_, i) => i * TAU / 12).every((q) => wSrodku(pierscien, gx + 28 * Math.cos(q), gy + 28 * Math.sin(q)))) { gx -= foto.w * .012; gy -= foto.h * .012; }
-      odbitka = `<span class="odbitka wycieta" style="${w(foto)};--o:${kat.toFixed(2)}deg"><svg aria-hidden="true"><path d="${sc}"/><path d="${sc}"/><path d="${sc}"/></svg><span class="wykroj" style="clip-path:path('${sc}')">${mini(f)}</span><span class="odtworz" style="left:${px(gx - 21)}px;top:${px(gy - 21)}px">${IKONY.graj}</span></span>`;
+      odbitka = `<span class="odbitka wycieta" style="${w(foto)};--o:${kat.toFixed(2)}deg"><svg aria-hidden="true"><path d="${sc}"/><path d="${sc}"/><path d="${sc}"/></svg><span class="wykroj" style="clip-path:path('${sc}')">${mini(f)}</span>${fot ? '' : `<span class="odtworz" style="left:${px(gx - 21)}px;top:${px(gy - 21)}px">${IKONY.graj}</span>`}</span>`;
     }
     const lista = (o, dx) => o.map((v) => f1(v + dx)).join(' ');
-    const opis = l ? `<svg class="podpis luk" style="left:0;top:0;width:${px(x1 - x0)}px;height:${px(y1 - y0)}px"><text font-size="${l.w}" x="${lista(l.X, foto.x - x0)}" y="${lista(l.Y, foto.y - y0)}" rotate="${lista(l.K, 0)}">${esc(t)}</text></svg>`
+    const opis = fot ? '' : l ? `<svg class="podpis luk" style="left:0;top:0;width:${px(x1 - x0)}px;height:${px(y1 - y0)}px"><text font-size="${l.w}" x="${lista(l.X, foto.x - x0)}" y="${lista(l.Y, foto.y - y0)}" rotate="${lista(l.K, 0)}">${esc(t)}</text></svg>`
       : `<span class="podpis${d.odstep ? ' duzymi' : ''}" style="${w(tekst)};font-size:${d.w}px;--o:${skos.toFixed(2)}deg">${pisz(d, tekst.w - 2, r)}</span>`;
     return {
       zajete: [abs(foto), abs(poObrocie)], przycisk: abs({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }), foto: abs(foto), pole: abs(obrocone(foto, kat)), ciete,
       // to samo dokładniej, dla kresek: litery z osobna i kształt już na stronie, z obrotem
-      podpis: l ? l.pola.map((o) => abs({ x: o.x + foto.x, y: o.y + foto.y, w: o.w, h: o.h })) : [abs(poObrocie)],
+      podpis: fot ? [] : l ? l.pola.map((o) => abs({ x: o.x + foto.x, y: o.y + foto.y, w: o.w, h: o.h })) : [abs(poObrocie)],
       pierscien: ciete && pierscien.map(([x, y]) => { const [a, b] = obrot(x - foto.w / 2, y - foto.h / 2, kat); return [k.x + foto.x + foto.w / 2 + a, k.y + foto.y + foto.h / 2 + b]; }),
-      html: `<button type="button" class="foto" data-film="${f.id}" style="${naStrone(abs({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }))}" aria-label="Odtwórz film ${f.tytul}${f.czas ? `, ${f.czas}` : ''}">${odbitka}${opis}</button>`
+      html: `<button type="button" class="foto" data-film="${f.id}" style="${naStrone(abs({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }))}" aria-label="${fot ? `Powiększ zdjęcie ${f.n + 1} z ${f.album.fotki.length}` : `Odtwórz film ${f.tytul}${f.czas ? `, ${f.czas}` : ''}`}">${odbitka}${opis}</button>`
     };
   }
   const KOPERTA = `<svg viewBox="0 0 120 84" preserveAspectRatio="none" aria-hidden="true"><path d="M16 4l80-3 3 40H18z" fill="#fff" stroke="#c9c4ba" stroke-width=".8"/><path d="M21 8l70-2.500 2 28H22z" fill="#8fbccb"/><path d="M22 34l18-15 14 10 16-16 23 21z" fill="#5f9a4c"/><path d="M2 24h116v58H2z" fill="#e9efc2" stroke="#b7c27a" stroke-width="1"/><path d="M2 24l58 27 58-27" fill="#dfe8ad" stroke="#b7c27a" stroke-width="1.200"/></svg>`;
-  const koperta = (a, r, duza) => `<a class="bilet" href="${a.zdjecia}" target="_blank" rel="noopener noreferrer" draggable="false" data-nic style="${naStrone(r)}" aria-label="Zdjęcia z tego albumu, otwórz w nowej karcie">${KOPERTA}<b${duza ? ' class="duza"' : ''}>${duza ? 'Otwórz zdjęcia' : 'Zdjęcia'}</b></a>`;
+  const koperta = (a, r, duza) => `<a class="bilet" href="${a.zdjecia}" target="_blank" rel="noopener noreferrer" draggable="false" data-nic style="${naStrone(r)}" aria-label="Otwórz w Zdjęciach Google, w nowej karcie">${KOPERTA}<b${duza ? ' class="duza"' : ''}>${duza ? 'Otwórz zdjęcia' : a.fotki.length ? 'Google' : 'Zdjęcia'}</b></a>`;
 
   // „Narty! Narty! Narty!” po skosie, tylko przy krótkich nazwach
   const krotka = (a) => a.surowaNazwa.length <= 11 && !/[^\p{L} ]/u.test(a.surowaNazwa);
@@ -303,7 +306,7 @@
     // pierwsze wolne miejsce, zaczynając od wskazanego punktu
     const znajdz = (w, h, cx, cy, m) => { let naj = null; for (let y = P.y; y <= P.y + P.h - h; y += 8) for (let x = P.x; x <= P.x + P.w - w; x += 8) { const o = { x, y, w, h }, d = Math.hypot(x + w / 2 - cx, y + h / 2 - cy); if ((!naj || d < naj.d) && wolne(o, m)) naj = { ...o, d }; } return naj; };
     let html = '', srodek = null;
-    const same = !filmy.length, kw = same ? Math.min(P.w * .74, P.h * (u.poziomo ? .5 : .72), 380) : stol ? miedzy(92, u.W * .19, 128) : 104, kh = kw * .7, nazwa = a.surowaNazwa.toUpperCase();
+    const same = !filmy.length, kw = same ? Math.min(P.w * .74, P.h * (u.poziomo ? .5 : .72), 380) : a.fotki.length ? 80 : stol ? miedzy(92, u.W * .19, 128) : 104, kh = kw * .7, nazwa = a.surowaNazwa.toUpperCase();
     if (sz.h && (sz.h[2] < 1 || u.poziomo) && !same) { // długa nazwa nie mieści się obok zdjęcia: nagłówek idzie na całą szerokość
       const h = pole(sz.h), d = !u.poziomo && dopasuj(nazwa, h.w - 4, h.h - (a.zdjecia ? kh + 12 : 0) - 66, 46, 27, { odstep: .05, sila: false });
       if (!d) {
@@ -320,7 +323,7 @@
       const h = pole(sz.h), szeroki = sz.h[2] === 1;
       let drugie = px(miedzy(24, Math.min(h.w * .17, h.h * .24), stol ? 40 : 32)), trzecie = px(M.pismo * .86);
       const nizej = szeroki ? drugie * 1.15 : drugie * 1.15 + trzecie * 1.25; // na szerokim rok i liczba filmów w jednej linii
-      const opisIle = same ? 'zdjęcia' : ileFilmow(a.filmy.length), linia = () => szerokosc(a.data, drugie, .04) + 16 + szerokosc(opisIle, trzecie, 0);
+      const opisIle = ileW(a), linia = () => szerokosc(a.data, drugie, .04) + 16 + szerokosc(opisIle, trzecie, 0);
       if (szeroki) for (const hs = a.zdjecia && !same ? h.w - kw - 18 : h.w - 4; linia() > hs && drugie > 20;) { drugie--; trzecie = Math.max(19, trzecie - 1); } // data z miesiącem jest dłuższa
       const zapas = szeroki || same || !a.zdjecia || h.h < kh + nizej + 50 ? 0 : kh + 12;
       const hw = szeroki && a.zdjecia && !same ? h.w - kw - 14 : h.w - 4;
@@ -376,11 +379,14 @@
   }
 
   const strona = (tresc, filmy = []) => ({ el: wezel(`<section class="strona" data-akcja="nastepna">${tresc}</section>`), filmy: filmy.map((f) => f.id) });
+  /* Strona powstaje dopiero, gdy ktoś do niej dojdzie: przy setkach zdjęć składanie wszystkich na starcie
+     trwałoby na słabym komputerze kilka sekund. Mechanizmowi wystarczy lista tego, co na niej będzie. */
   function stronyAlbumu(a, u) {
-    const strony = [], start = skrot(a.surowaNazwa + a.rok) % 6; let i = 0;
-    rozloz(a.filmy.length, u).forEach((ile, nr) => {
-      const zb = (nr ? DALSZE : PIERWSZE)[ile];
-      strony.push(zloz(a, a.filmy.slice(i, i += ile), zb[(start + nr) % zb.length], u, nr, u.tryb === 'stol' ? (nr % 2 ? 'p' : 'l') : ''));
+    const strony = [], start = skrot(a.surowaNazwa + a.rok) % 6, L = a.filmy.concat(a.fotki); let i = 0;
+    rozloz(L.length, u).forEach((ile, nr) => {
+      const zb = (nr ? DALSZE : PIERWSZE)[ile], co = L.slice(i, i += ile);
+      let gotowa = null;
+      strony.push({ filmy: co.map((f) => f.id), get el() { return (gotowa = gotowa || zloz(a, co, zb[(start + nr) % zb.length], u, nr, u.tryb === 'stol' ? (nr % 2 ? 'p' : 'l') : '').el); } });
     });
     return { rodzaj: 'album', album: a, strony };
   }
@@ -398,18 +404,18 @@
   const zeZdjeciami = D.albumy.some((a) => a.zdjecia) && D.albumy.some((a) => a.filmy.length);
   const wSpisie = () => D.albumy.filter((a) => filtr === 'wszystko' || (filtr === 'filmy' ? a.filmy.length : a.zdjecia));
   const przelacznik = () => (zeZdjeciami ? `<div class="filtr" role="group" aria-label="Co pokazać">${[['wszystko', 'Wszystko'], ['filmy', 'Filmy'], ['zdjecia', 'Zdjęcia']].map(([k, n]) => `<button type="button" data-akcja="filtr-${k}" aria-pressed="${k === filtr}">${n}</button>`).join('')}</div>` : '');
-  const wpis = (a, kl) => (filtr === 'zdjecia' ? `a class="${kl}" href="${a.zdjecia}" target="_blank" rel="noopener noreferrer" draggable="false" data-nic` : `button type="button" class="${kl}" data-idz="${a.id}"`);
+  const wpis = (a, kl) => (filtr === 'zdjecia' && !a.fotki.length ? `a class="${kl}" href="${a.zdjecia}" target="_blank" rel="noopener noreferrer" draggable="false" data-nic` : `button type="button" class="${kl}" data-idz="${a.id}"`);
   function spisy(u) { // zwarta lista: jeden wiersz na album, bez zdjęć, bo albumów będzie dużo
     const stol = u.tryb === 'stol', L = wSpisie(), dod = zeZdjeciami ? (u.poziomo ? 52 : 60) : 0;
     const tyt0 = u.poziomo ? 58 : stol ? 100 : 80, tyt = tyt0 + dod, wys = stol ? 54 : 52, miejsce = u.H - tyt - (u.poziomo ? 8 : stol ? 34 : 18);
-    const ile = Math.max(1, Math.floor(miejsce / wys)), strony = [], duze = stol ? 31 : 29, mal = u.poziomo ? 20 : stol ? 24 : u.W < 365 ? 19 : 22, sIle = Math.max(...L.map((a) => szerokosc(a.filmy.length ? ileFilmow(a.filmy.length) : 'zdjęcia', mal, 0))) + 5;
+    const ile = Math.max(1, Math.floor(miejsce / wys)), strony = [], duze = stol ? 31 : 29, mal = u.poziomo ? 20 : stol ? 24 : u.W < 365 ? 19 : 22, sIle = Math.max(...L.map((a) => szerokosc(ileW(a), mal, 0))) + 5;
     const sRok = Math.max(...L.map((a) => szerokosc(a.data, mal, 0))) + 6;
     const pole = (u.W - (stol ? u.W * .13 : 43)) - sRok - sIle - 28 - (zeZdjeciami ? 28 : 0);
     for (let i = 0, nr = 0; i < L.length; i += ile, nr++) {
       const cz = L.slice(i, i + ile), r = los('spis' + nr);
       const wpisy = cz.map((a) => {
         const d = dopasuj(a.surowaNazwa, pole, wys - 2, duze, u.poziomo ? 18 : u.W < 365 ? 17 : 21);
-        return `<li><${wpis(a, 'wpis')}><span class="nazwa" style="font-size:${d.w}px">${pisz(d, pole, () => 0)}</span> <span class="rok" style="width:${px(sRok)}px">${a.miesiac ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span> <span class="ile" style="width:${px(sIle)}px">${a.filmy.length && filtr !== 'zdjecia' ? ileFilmow(a.filmy.length) : 'zdjęcia'}</span>${zeZdjeciami ? `<span class="ma-zdjecia">${a.zdjecia && a.filmy.length && filtr === 'wszystko' ? `${IKONY.zdjecia}<span class="ukryte">i zdjęcia</span>` : ''}</span>` : ''}</${filtr === 'zdjecia' ? 'a' : 'button'}></li>`;
+        return `<li><${wpis(a, 'wpis')}><span class="nazwa" style="font-size:${d.w}px">${pisz(d, pole, () => 0)}</span> <span class="rok" style="width:${px(sRok)}px">${a.miesiac ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span> <span class="ile" style="width:${px(sIle)}px">${filtr !== 'zdjecia' || a.fotki.length ? ileW(filtr === 'zdjecia' ? { filmy: [], fotki: a.fotki } : a) : 'zdjęcia'}</span>${zeZdjeciami ? `<span class="ma-zdjecia">${a.zdjecia && a.filmy.length && filtr === 'wszystko' ? `${IKONY.zdjecia}<span class="ukryte">i zdjęcia</span>` : ''}</span>` : ''}</${filtr === 'zdjecia' && !a.fotki.length ? 'a' : 'button'}></li>`;
       }).join('');
       const zajete = tyt + wys * cz.length, wolne = u.H - zajete, s = Math.min(stol ? 96 : 76, wolne - 40);
       strony.push(strona(`<div class="spis" style="--wys:${wys}px;--mal:${mal}px;--tyt:${tyt0}px;--dod:${dod}px">${nr === 0 ? '<h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>' + przelacznik() : ''}<ul>${wpisy}</ul></div>${s > 50 ? `<i class="naklejka" style="${naStrone({ x: u.W * .68, y: u.H - s - 26 - Math.max(0, wolne - 160) * .4, w: s, h: s })};--o:8deg" aria-hidden="true">${naklejka(L[0], 1)}</i>` : ''}`));

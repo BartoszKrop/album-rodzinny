@@ -10,7 +10,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { webcrypto as krypto } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
-import { zlozAlbum, porownaj, polaczZdjecia, nazwaZdjec } from '../js/zloz.mjs';
+import { zlozAlbum, porownaj, polaczZdjecia, nazwaZdjec, fotkiZdjec } from '../js/zloz.mjs';
 
 const PLIK = new URL('../dane.json', import.meta.url);
 const LISTA = new URL('../playlisty.txt', import.meta.url);
@@ -102,11 +102,12 @@ async function odciskMiniatury(yt) {
   return Buffer.from(await krypto.subtle.digest('SHA-256', await o.arrayBuffer())).toString('hex').slice(0, 8);
 }
 
-// ---------- Zdjęcia Google: tylko nazwa udostępnionego albumu ----------
+// ---------- Zdjęcia Google: nazwa i adresy zdjęć z udostępnionego albumu ----------
 async function pobierzZdjecia(url) {
-  const nazwa = nazwaZdjec(await (await pobierz(url, {}, 'Zdjęcia Google')).text());
+  const html = await (await pobierz(url, {}, 'Zdjęcia Google')).text(), nazwa = nazwaZdjec(html), fotki = fotkiZdjec(html);
   if (!nazwa) throw new Blad('nie widzę nazwy albumu w Zdjęciach Google. Sprawdź, czy udostępnianie linkiem jest włączone, albo wklej ten link w wierszu playlisty, po spacji');
-  return { nazwa, zdjecia: url };
+  if (!fotki.length) console.log('Uwaga: nie widzę zdjęć w jednym z albumów, zostaje sam odnośnik.');
+  return { nazwa, zdjecia: url, fotki };
 }
 
 // ---------- szyfrowanie: PBKDF2-SHA256 i AES-256-GCM, to samo robi przeglądarka w js/brama.js ----------
@@ -142,7 +143,8 @@ async function main() {
   for (const l of linki) {
     try {
       if (!l.lista && !l.film) { osobne.push(await pobierzZdjecia(l.zdjecia)); continue; }
-      albumy.push(zlozAlbum({ lista: l.lista, zdjecia: l.zdjecia, ...(l.lista ? await pobierzPlayliste(l.lista) : await pobierzFilm(l.film)) })); }
+      const z = l.zdjecia ? await pobierzZdjecia(l.zdjecia) : {};
+      albumy.push(zlozAlbum({ lista: l.lista, zdjecia: l.zdjecia, fotki: z.fotki, ...(l.lista ? await pobierzPlayliste(l.lista) : await pobierzFilm(l.film)) })); }
     catch (e) { throw new Blad(`Wiersz ${l.nr}: ${e instanceof Blad ? e.message : 'nie rozumiem odpowiedzi serwera'}.`); }
   }
   await Promise.all(albumy.flatMap((a) => a.filmy).map(async (f) => { f.m = await odciskMiniatury(f.yt); }));

@@ -29,10 +29,15 @@
     // miesiąc cyfrą rzymską, jak w papierowym albumie: „II 2006”; czytnikom ekranu i wyszukiwarce podajemy słowo
     a.data = a.miesiac ? `${RZYMSKIE[a.miesiac - 1]} ${a.rok}` : a.rok; a.dataSlownie = a.miesiac ? `${MIESIACE[a.miesiac - 1]} ${a.rok}` : a.rok;
     a.zdjecia = /^https:\/\//.test(a.zdjecia || '') ? esc(a.zdjecia) : null;
+    // zdjęcia z udostępnionego albumu; kod trafia do adresu, więc przepuszczamy tylko bezpieczne znaki
+    a.fotki = (a.zdjecia ? a.fotki || [] : []).filter((z) => /^[\w-]+$/.test(z[0])).map(([kod, w, h], n) => ({ foto: true, baza: `https://lh3.googleusercontent.com/pw/${kod}`, miniatura: `https://lh3.googleusercontent.com/pw/${kod}=w640`, w: Number(w) || 4, h: Number(h) || 3, n, tytul: '', surowy: '', czas: '' }));
     a.filmy.forEach((f) => { f.surowy = f.tytul; f.tytul = esc(f.tytul); f.czas = esc(f.czas || ''); });
   });
   const FILMY = new Map();
-  for (const a of D.albumy) a.filmy.forEach((f, i) => { f.id = `${a.id}-${i + 1}`; f.album = a; f.nr = i; FILMY.set(f.id, f); });
+  for (const a of D.albumy) {
+    a.filmy.forEach((f, i) => { f.id = `${a.id}-${i + 1}`; f.album = a; f.nr = i; FILMY.set(f.id, f); });
+    a.fotki.forEach((f, i) => { f.id = `${a.id}-z${i + 1}`; f.album = a; FILMY.set(f.id, f); });
+  }
 
   function odmien(n, jeden, kilka, wiele) {
     if (n === 1) return `${n} ${jeden}`;
@@ -40,6 +45,7 @@
     return `${n} ${d >= 2 && d <= 4 && !(s >= 12 && s <= 14) ? kilka : wiele}`;
   }
   const ileFilmow = (n) => odmien(n, 'film', 'filmy', 'filmów');
+  const ileW = (a) => (a.filmy.length ? ileFilmow(a.filmy.length) : a.fotki.length ? odmien(a.fotki.length, 'zdjęcie', 'zdjęcia', 'zdjęć') : 'zdjęcia');
   const uprosc = (t) => t.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 
   // ---------- ikony ----------
@@ -60,13 +66,13 @@
   let swieze = ''; try { swieze = localStorage.getItem('album-mini') || ''; } catch { /* tryb prywatny */ }
   const adresMini = (f) => f.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(f.yt)}/hqdefault.jpg?n=${f.m || ''}${swieze}`;
   const mini = (f) => doczytane.has(f.id)
-    ? `<span class="mini gotowa" data-mini="${f.id}"><img src="${adresMini(f)}" alt="" draggable="false"></span>`
+    ? `<span class="mini gotowa" data-mini="${f.id}"><img src="${adresMini(f)}" alt="" draggable="false"${f.foto ? ' referrerpolicy="no-referrer"' : ''}></span>`
     : `<span class="mini" data-mini="${f.id}"></span>`;
   function doczytaj(korzen) {
     $$('.mini:not(.gotowa):not(.wdrodze)', korzen).forEach(async (m) => {
       const f = FILMY.get(m.dataset.mini);
       m.classList.add('wdrodze');
-      const o = new Image(); o.alt = ''; o.draggable = false; o.src = adresMini(f);
+      const o = new Image(); o.alt = ''; o.draggable = false; if (f.foto) o.referrerPolicy = 'no-referrer'; o.src = adresMini(f);
       try { await o.decode(); } catch { m.classList.remove('wdrodze'); return; } // zostaje pusta odbitka, następne otwarcie strony spróbuje znowu
       m.append(o);
       void m.offsetWidth;
@@ -151,7 +157,7 @@
       w.strony.forEach((s) => doczytaj(s.el));
       const nast = widoki[akt + 1]; if (nast) setTimeout(() => nast.strony.forEach((s) => doczytaj(s.el)), akt ? 700 : 0);
       if (cicho) return;
-      const nazwa = w.rodzaj === 'okladka' ? 'Okładka albumu' : w.rodzaj === 'spis' ? 'Spis treści' : `${w.album.surowaNazwa} ${w.album.dataSlownie}, ${w.album.filmy.length ? ileFilmow(w.album.filmy.length) : 'zdjęcia'}`;
+      const nazwa = w.rodzaj === 'okladka' ? 'Okładka albumu' : w.rodzaj === 'spis' ? 'Spis treści' : `${w.album.surowaNazwa} ${w.album.dataSlownie}, ${ileW(w.album)}`;
       glos.textContent = w.rodzaj === 'okladka' ? nazwa : `${nazwa}. Strona ${w.strony[0].nr} z ${widoki.ileStron}`;
       if (film) {
         const b = $(`[data-film="${film}"]`, scena);
@@ -300,7 +306,7 @@
       if (tlumKlik) { tlumKlik = false; e.preventDefault(); return; }
       const c = e.target.closest('[data-nic], [data-film], [data-idz], [data-akcja]');
       if (!c || !$('#album').contains(c) || c.hasAttribute('data-nic')) return;
-      if (c.dataset.film) return odtworz(FILMY.get(c.dataset.film));
+      if (c.dataset.film) { const f = FILMY.get(c.dataset.film); return f.foto ? powieksz(f) : odtworz(f); }
       if (c.dataset.idz) return idz(szukajWidoku({ rodzaj: 'album', album: c.dataset.idz }));
       if (c.getAttribute('aria-disabled') !== 'true') wykonaj(c.dataset.akcja);
     });
@@ -318,7 +324,7 @@
     });
 
     // ---------- wyszukiwarka ----------
-    const indeks = [...FILMY.values()].map((f) => ({ f, t: uprosc(`${f.surowy} ${f.album.surowaNazwa} ${f.album.dataSlownie}`) }));
+    const indeks = [...FILMY.values()].filter((f) => !f.foto).map((f) => ({ f, t: uprosc(`${f.surowy} ${f.album.surowaNazwa} ${f.album.dataSlownie}`) }));
     function szukaj() {
       if (okna.length) return;
       const wroc = document.activeElement;
@@ -393,6 +399,43 @@
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: bezRuchu.matches ? 120 : 260 });
     }
 
+    // ---------- zdjęcie w powiększeniu ----------
+    function powieksz(pierwsze) {
+      if (okna.length || ruch) return;
+      const L = pierwsze.album.fotki, el = wezel(`<div class="okno lupa" role="dialog" aria-modal="true" aria-label="Zdjęcie w powiększeniu">
+        <div class="lu-gora"><p role="status"></p><button type="button" class="guzik lu-zamknij">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>
+        <div class="lu-ekran"><img alt="" referrerpolicy="no-referrer" draggable="false"><p class="lu-blad" hidden>Nie udało się wczytać zdjęcia.</p></div>
+        <div class="lu-dol"><button type="button" class="guzik" data-krok="-1">${IKONY.lewo}<span>Poprzednie</span></button><a href="${pierwsze.album.zdjecia}" target="_blank" rel="noopener noreferrer">Otwórz w Zdjęciach Google</a><button type="button" class="guzik" data-krok="1"><span>Następne</span>${IKONY.prawo}</button></div></div>`);
+      const img = $('img', el), blad = $('.lu-blad', el), licznik = $('.lu-gora p', el);
+      // rozmiar pod ekran: stary laptop nie musi dekodować pełnego zdjęcia z aparatu
+      const bok = Math.min(2048, Math.ceil(Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) / 320) * 320);
+      const adres = (f) => `${f.baza}=w${bok}-h${bok}`;
+      let i = pierwsze.n;
+      const pokaz = () => {
+        blad.hidden = true; img.hidden = false; img.src = adres(L[i]); img.alt = `Zdjęcie ${i + 1} z ${L.length}`;
+        licznik.textContent = `${i + 1} z ${L.length}`;
+        $$('[data-krok]', el).forEach((b) => b.setAttribute('aria-disabled', String(!L[i + Number(b.dataset.krok)])));
+      };
+      const krok = (o) => { if (L[i + o]) { i += o; pokaz(); } };
+      img.addEventListener('error', () => { img.hidden = true; blad.hidden = false; });
+      img.addEventListener('load', () => { if (L[i + 1]) { const n = new Image(); n.referrerPolicy = 'no-referrer'; n.src = adres(L[i + 1]); } });
+      $$('[data-krok]', el).forEach((b) => b.addEventListener('click', () => krok(Number(b.dataset.krok))));
+      el.addEventListener('keydown', (e) => { const o = { ArrowLeft: -1, ArrowRight: 1, PageUp: -1, PageDown: 1 }[e.key]; if (o) { e.preventDefault(); krok(o); } });
+      let x0 = null;
+      const ekran = $('.lu-ekran', el);
+      ekran.addEventListener('touchstart', (e) => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+      ekran.addEventListener('touchend', (e) => { const dx = x0 === null ? 0 : e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) krok(dx < 0 ? 1 : -1); x0 = null; });
+      $('.lu-zamknij', el).addEventListener('click', zamknijOkno);
+      film = true; // obrót ekranu przebuduje album dopiero po zamknięciu
+      otworzOkno(el, async () => {
+        film = false; przebuduj();
+        const m = $(`[data-film="${pierwsze.id}"]`, scena); if (m) m.focus({ preventScroll: true });
+        await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: bezRuchu.matches ? 80 : 180, fill: 'forwards' }).finished;
+      });
+      pokaz(); $('.lu-zamknij', el).focus({ preventScroll: true });
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
+    }
+
     let zegarRozmiaru;
     addEventListener('resize', () => { clearTimeout(zegarRozmiaru); zegarRozmiaru = setTimeout(przebuduj, 90); });
     addEventListener('orientationchange', () => setTimeout(przebuduj, 450)); // iPhone podaje nowy rozmiar z opóźnieniem
@@ -403,5 +446,5 @@
   }
 
 
-  window.Silnik = { uruchom, D, FILMY, $, $$, wezel, miedzy, odmien, ileFilmow, mini, IKONY, bezRuchu };
+  window.Silnik = { uruchom, D, FILMY, $, $$, wezel, miedzy, odmien, ileFilmow, ileW, mini, IKONY, bezRuchu };
 })();

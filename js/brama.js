@@ -33,13 +33,13 @@
   // Zwraca klucz i dane albo null, gdy hasło nie pasuje. Gdy crypto przeglądarki zawiedzie z jakiegokolwiek powodu, liczymy sami.
   async function odczytaj(haslo, p) {
     try { const surowy = await wyprowadz(haslo, p); return { surowy, dane: await odszyfruj(surowy, p) }; } catch { /* zaraz drugi sposób */ }
-    if (!window.Zapas) await skrypt('js/krypto.js?v=20');
+    if (!window.Zapas) await skrypt('js/krypto.js?v=21');
     const surowy = window.Zapas.klucz(haslo, bajty(p.sol), p.iteracje);
     try { return { surowy, dane: window.Zapas.odszyfruj(surowy, bajty(p.iv), bajty(p.dane)) }; } catch { return null; }
   }
   const skrypt = (src) => new Promise((ok, zle) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => zle(new Error(`brak pliku ${src}`)); document.body.append(s); });
 
-  // ---------- ukryte odświeżanie: trzy szybkie dotknięcia napisu „Album rodzinny” ----------
+  // ---------- ukryte ustawienia: trzy szybkie dotknięcia napisu „Album rodzinny” ----------
   const NOWSZE = 'album-nowsze', RAZ = 'album-klucz-raz';
   let otwarty = null, poHasle = false, dotkniec = 0, zegar;
   const kluczAes = (surowy) => crypto.subtle.importKey('raw', surowy, 'AES-GCM', false, ['encrypt', 'decrypt']);
@@ -53,14 +53,14 @@
     try { const n = JSON.parse(localStorage.getItem(NOWSZE)); if (n && n.do === p.iv) return await odszyfruj(surowy, n); if (n) localStorage.removeItem(NOWSZE); } catch { /* zostają dane ze strony */ }
     return dane;
   }
-  async function odswiez() { (await import('./odswiez.mjs?v=20')).odswiez(otwarty.dane, zapiszNowsze); }
+  async function odswiez() { (await import('./ustawienia.mjs?v=21')).ustawienia(otwarty, zapiszNowsze); }
   document.addEventListener('click', (e) => {
     const napis = e.target.closest('.etykieta');
     if (!napis || (!otwarty && !napis.closest('#brama'))) return;
     e.stopPropagation(); clearTimeout(zegar);
     if (++dotkniec >= 3) {
       dotkniec = 0;
-      if (otwarty) odswiez(); else { poHasle = true; komunikat.textContent = 'Po wpisaniu hasła sprawdzę, czy są nowe filmy.'; }
+      if (otwarty) odswiez(); else { poHasle = true; komunikat.textContent = 'Po wpisaniu hasła pokażę ustawienia.'; }
       return;
     }
     zegar = setTimeout(() => { const raz = dotkniec === 1; dotkniec = 0; if (raz && otwarty) window.__album.idz(1); }, 450); // jedno dotknięcie okładki otwiera album jak zwykle
@@ -72,8 +72,8 @@
     window.DANE = dane;
     await Promise.all(['Oooh Baby', 'Mynerve'].map((k) => document.fonts.load(`20px "${k}"`, 'Zażółć 1'))).catch(() => {}); // układ stron mierzy pismo
     $('album').hidden = false;
-    await skrypt('js/silnik.js?v=20');
-    await skrypt('js/album.js?v=20');
+    await skrypt('js/silnik.js?v=21');
+    await skrypt('js/album.js?v=21');
     await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
     const b = $('brama'), scena = $('scena'), karta = formularz.getBoundingClientRect();
     const bezRuchu = matchMedia('(prefers-reduced-motion: reduce)').matches;

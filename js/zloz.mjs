@@ -9,7 +9,7 @@ const rokZ = (t) => (t.match(/(?:^|\D)((?:19|20)\d{2})(?!\d)/) || ['', ''])[1];
 export const porownaj = (a, b) => (a.rok || '9999').slice(0, 4).localeCompare((b.rok || '9999').slice(0, 4)) || (a.miesiac || 13) - (b.miesiac || 13) || a.nazwa.localeCompare(b.nazwa, 'pl', { numeric: true });
 
 // Jedna playlista to jeden album: nazwa i data z playlisty, a gdy jej brakuje, rok z filmów "2009 Zakopane 01"
-export function zlozAlbum({ nazwa, filmy, lista, zdjecia = null }) {
+export function zlozAlbum({ nazwa, filmy, lista, zdjecia = null, fotki }) {
   const opisane = filmy.map((f) => { const d = czytajDate(f.tytul), n = d && d.reszta.match(/^(.*?)(?:\s+(\d{1,3}))?$/s); return { f, d: d && { ...d, tekst: n[1], nr: Number(n[2] || 0) } }; });
   const data = czytajDate(nazwa), lata = opisane.filter((x) => x.d).map((x) => x.d.rok).sort();
   const od = lata[0] || '', doRoku = lata[lata.length - 1] || '';
@@ -17,20 +17,20 @@ export function zlozAlbum({ nazwa, filmy, lista, zdjecia = null }) {
   // Gdy wszystkie tytuły mają rok, układamy filmy po kolei. W przeciwnym razie zostaje kolejność z playlisty.
   if (opisane.every((x) => x.d)) opisane.sort(({ d: a }, { d: b }) => a.rok.localeCompare(b.rok) || (a.miesiac || 13) - (b.miesiac || 13) || a.tekst.localeCompare(b.tekst, 'pl') || a.nr - b.nr);
   // lista i playlista (surowa nazwa) są potrzebne do ukrytego odświeżania w przeglądarce
-  return { rok, miesiac: data ? data.miesiac : 0, lista, playlista: nazwa, nazwa: (data ? data.reszta : nazwa.trim()) || opisane[0].d?.tekst || filmy[0].tytul, zdjecia, filmy: opisane.map((x) => x.f) };
+  return { rok, miesiac: data ? data.miesiac : 0, lista, playlista: nazwa, nazwa: (data ? data.reszta : nazwa.trim()) || opisane[0].d?.tekst || filmy[0].tytul, zdjecia, fotki, filmy: opisane.map((x) => x.f) };
 }
 
 // ---------- łączenie albumów ze Zdjęć Google z playlistami po nazwie ----------
 const klucz = (t) => t.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(?:19|20)\d{2}\b/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 export function polaczZdjecia(albumy, osobne) {
   const opis = osobne.map((o) => { const d = czytajDate(o.nazwa); return { ...o, rok: d ? d.rok : rokZ(o.nazwa), miesiac: d ? d.miesiac : 0, tekst: (d && d.reszta) || o.nazwa.trim() }; });
-  for (const { rok, miesiac, tekst, zdjecia } of opis.sort((a, b) => !a.rok - !b.rok || !a.miesiac - !b.miesiac)) { // najpierw nazwy z dokładną datą, są pewniejsze
+  for (const { rok, miesiac, tekst, zdjecia, fotki } of opis.sort((a, b) => !a.rok - !b.rok || !a.miesiac - !b.miesiac)) { // najpierw nazwy z dokładną datą, są pewniejsze
     const k = klucz(tekst);
     const pasuja = albumy.filter((a) => a.filmy.length && !a.zdjecia && k && klucz(a.nazwa) === k && !(miesiac && a.miesiac && a.miesiac !== miesiac));
     // Ta sama data wygrywa. Bez roku w nazwie łączymy tylko wtedy, gdy pasuje dokładnie jeden album.
     const para = pasuja.find((a) => rok && a.rok === rok && a.miesiac === miesiac) || pasuja.find((a) => rok && a.rok === rok) || (pasuja.length === 1 && (!rok || !/^\d{4}$/.test(pasuja[0].rok)) ? pasuja[0] : null);
-    if (para) para.zdjecia = zdjecia;
-    else albumy.push({ rok, miesiac, nazwa: tekst, zdjecia, filmy: [] });
+    if (para) Object.assign(para, { zdjecia, fotki });
+    else albumy.push({ rok, miesiac, nazwa: tekst, zdjecia, fotki, filmy: [] });
   }
   return albumy;
 }
@@ -40,4 +40,11 @@ export function nazwaZdjec(html) {
   const znaki = (t) => t.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
   const czysto = (t) => znaki(t || '').replace(/\s+[-–—]\s+(Google Photos|Zdjęcia Google)\s*$/i, '').replace(/\s+·\s.*$/s, '').trim();
   return [og && og[1], tytul && tytul[1]].map(czysto).find((t) => t && !/^(Google Photos|Zdjęcia Google|Google Fotos)$/i.test(t)) || '';
+}
+
+// Zdjęcia ze strony udostępnionego albumu: [kod adresu, szerokość, wysokość]. To nie jest oficjalny interfejs Google:
+// gdy strona się zmieni, lista wyjdzie pusta, a w albumie zostanie sam odnośnik do Zdjęć Google.
+export function fotkiZdjec(html) {
+  const w = html.matchAll(/\["AF1Qip[\w-]+",\["https:\/\/lh3\.googleusercontent\.com\/pw\/([\w-]+)",(\d+),(\d+)/g);
+  return [...new Map([...w].map(([, k, s, h]) => [k, [k, Number(s), Number(h)]])).values()];
 }
