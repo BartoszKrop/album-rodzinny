@@ -30,15 +30,23 @@
     // miesiąc cyfrą rzymską, jak w papierowym albumie: „II 2006”; czytnikom ekranu i wyszukiwarce podajemy słowo
     const zMies = a.miesiac && a.rok.length === 4; // przy zakresie lat miesiąc się nie mieści
     a.data = zMies ? `${RZYMSKIE[a.miesiac - 1]} ${a.rok}` : a.rok; a.dataSlownie = zMies ? `${MIESIACE[a.miesiac - 1]} ${a.rok}` : a.rok;
+    a.adres = a.zdjecia;
     a.zdjecia = /^https:\/\//.test(a.zdjecia || '') ? esc(a.zdjecia) : null;
     // zdjęcia z udostępnionego albumu; kod trafia do adresu, więc przepuszczamy tylko bezpieczne znaki
-    a.fotki = (a.zdjecia ? a.fotki || [] : []).filter((z) => /^[\w-]+$/.test(z[0])).map(([kod, w, h], n) => ({ foto: true, baza: `https://lh3.googleusercontent.com/pw/${kod}`, miniatura: `https://lh3.googleusercontent.com/pw/${kod}=w640`, w: Number(w) || 4, h: Number(h) || 3, n, tytul: '', surowy: '', czas: '' }));
+    // „wszystkie” razem z usuniętymi: podział na strony liczymy z nich, żeby usunięcie nie przetasowało albumu
+    a.wszystkie = (a.zdjecia ? a.fotki || [] : []).filter((z) => /^[\w-]+$/.test(z[0])).map(([kod, w, h, id]) => ({ foto: true, klucz: id || kod, baza: `https://lh3.googleusercontent.com/pw/${kod}`, miniatura: `https://lh3.googleusercontent.com/pw/${kod}=w640`, w: Number(w) || 4, h: Number(h) || 3, tytul: '', surowy: '', czas: '' }));
     a.filmy.forEach((f) => { f.surowy = f.tytul; f.tytul = esc(f.tytul); f.czas = esc(f.czas || ''); });
   });
   const FILMY = new Map();
   for (const a of D.albumy) {
     a.filmy.forEach((f, i) => { f.id = `${a.id}-${i + 1}`; f.album = a; f.nr = i; FILMY.set(f.id, f); });
-    a.fotki.forEach((f, i) => { f.id = `${a.id}-z${i + 1}`; f.album = a; FILMY.set(f.id, f); });
+    a.wszystkie.forEach((f) => { f.id = `${a.id}-z-${f.klucz}`; f.album = a; FILMY.set(f.id, f); });
+    widoczne(a);
+  }
+  function widoczne(a) {
+    const u = new Set(a.ukryte || []);
+    a.fotki = a.wszystkie.filter((f) => !u.has(f.klucz));
+    a.fotki.forEach((f, i) => { f.n = i; });
   }
 
   function odmien(n, jeden, kilka, wiele) {
@@ -330,11 +338,78 @@
       if (tlumKlik) { tlumKlik = false; e.preventDefault(); return; }
       const c = e.target.closest('[data-nic], [data-film], [data-idz], [data-akcja]');
       if (!c || !$('#album').contains(c) || c.hasAttribute('data-nic')) return;
-      if (c.dataset.film) { const f = FILMY.get(c.dataset.film); return f.foto ? powieksz(f) : odtworz(f); }
+      if (c.dataset.film) {
+        const f = FILMY.get(c.dataset.film);
+        if (!f.foto) return odtworz(f);
+        if (!mozeZmieniac() || e.detail === 0) return powieksz(f);
+        // na urządzeniu z kluczem czekamy chwilę, czy to nie dwa kliknięcia
+        if (czeka && czeka.f === f) { clearTimeout(czeka.t); czeka = null; return zapytajUsun(f); }
+        if (czeka) clearTimeout(czeka.t);
+        czeka = { f, t: setTimeout(() => { czeka = null; powieksz(f); }, 280) };
+        return;
+      }
       if (c.dataset.idz) return idz(szukajWidoku({ rodzaj: 'album', album: c.dataset.idz }));
       if (c.getAttribute('aria-disabled') !== 'true') wykonaj(c.dataset.akcja);
     });
     document.addEventListener('change', (e) => { if (e.target.matches('.lata')) wykonaj(`rok-${e.target.value}`); });
+    // ---------- usuwanie zdjęć ----------
+    let czeka = null, trzyma = null;
+    const mozeZmieniac = () => !!window.ALBUM && window.ALBUM.mozeZmieniac();
+    const puscTrzymanie = () => { if (trzyma) clearTimeout(trzyma.t); trzyma = null; };
+    strefa.addEventListener('pointerdown', (e) => {
+      puscTrzymanie();
+      const c = e.target.closest('[data-film]'), f = c && FILMY.get(c.dataset.film);
+      if (!f || !f.foto || !e.isPrimary || e.button || !mozeZmieniac()) return;
+      trzyma = { x: e.clientX, y: e.clientY, t: setTimeout(() => { trzyma = null; gest = null; tlumKlik = true; zapytajUsun(f); }, 600) };
+    });
+    strefa.addEventListener('pointermove', (e) => { if (trzyma && Math.hypot(e.clientX - trzyma.x, e.clientY - trzyma.y) > 9) puscTrzymanie(); });
+    strefa.addEventListener('pointerup', puscTrzymanie);
+    strefa.addEventListener('pointercancel', puscTrzymanie);
+    strefa.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-film]')) e.preventDefault(); }); // bez menu przeglądarki na zdjęciu
+
+    function powiedz(tekst, cofnij) {
+      const stare = $('.dymek'); if (stare) stare.remove();
+      const d = wezel(`<div class="dymek" role="status"><span></span>${cofnij ? '<button type="button" class="guzik">Cofnij</button>' : ''}</div>`);
+      $('span', d).textContent = tekst;
+      if (cofnij) $('button', d).addEventListener('click', () => { d.remove(); cofnij(); });
+      document.body.append(d);
+      setTimeout(() => d.remove(), 9000);
+    }
+    function przelicz(a, obok) {
+      widoczne(a);
+      if (obok) kotwica = { ...kotwica, film: obok };
+      rozmiar = ''; przebuduj();
+    }
+    function ukryj(f, tak) {
+      const a = f.album, u = new Set(a.ukryte || []), strona = widoki[akt].filmy || [];
+      if (tak) u.add(f.klucz); else u.delete(f.klucz);
+      a.ukryte = [...u];
+      przelicz(a, tak ? strona.find((id) => id !== f.id) : f.id);
+      window.ALBUM.zmien({ co: tak ? 'ukryj' : 'pokaz', album: a.adres, zdjecie: f.klucz }, powiedz);
+    }
+    function zapytajUsun(f) {
+      if (ruch || $('.pytanie')) return;
+      const el = wezel(`<div class="okno pytanie" role="alertdialog" aria-modal="true" aria-label="Usunąć to zdjęcie z albumu?"><div class="tlo"></div><div class="karta-szukaj">
+        <h2>Usunąć to zdjęcie z albumu?</h2><p>Zniknie u wszystkich. W Zdjęciach Google zostanie.</p>
+        <div class="przyciski"><button type="button" class="guzik nie">Zostaw</button><button type="button" class="guzik tak">Usuń</button></div></div></div>`);
+      const odKiedy = Date.now(); // palec puszczony po przytrzymaniu nie może od razu nacisnąć przycisku
+      const zamknij = (usun) => {
+        if (Date.now() - odKiedy < 350) return;
+        const lupa = okna.length > 1;
+        zamknijOkno();
+        if (!usun) return;
+        setTimeout(() => {
+          if (lupa) zamknijOkno();
+          setTimeout(() => { ukryj(f, true); powiedz('Zdjęcie usunięte z albumu.', () => ukryj(f, false)); }, 80);
+        }, lupa ? 80 : 0);
+      };
+      $('.tlo', el).addEventListener('click', () => zamknij(false));
+      $('.nie', el).addEventListener('click', () => zamknij(false));
+      $('.tak', el).addEventListener('click', () => zamknij(true));
+      otworzOkno(el, () => { tlumKlik = false; });
+      $('.nie', el).focus({ preventScroll: true });
+    }
+
     function klawisz(k) {
       if (okna.length) return false;
       if (k === 'ArrowRight' || k === 'PageDown') wykonaj('nastepna');
@@ -430,7 +505,7 @@
     function powieksz(pierwsze) {
       if (okna.length || ruch) return;
       const L = pierwsze.album.fotki, el = wezel(`<div class="okno lupa" role="dialog" aria-modal="true" aria-label="Zdjęcie w powiększeniu">
-        <div class="lu-gora"><p role="status"></p><button type="button" class="guzik lu-zamknij">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>
+        <div class="lu-gora"><p role="status"></p>${mozeZmieniac() ? '<button type="button" class="guzik lu-usun">Usuń</button>' : ''}<button type="button" class="guzik lu-zamknij">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>
         <div class="lu-ekran"><img alt="" referrerpolicy="no-referrer" draggable="false"><p class="lu-blad" hidden>Nie udało się wczytać zdjęcia.</p></div>
         <div class="lu-dol"><button type="button" class="guzik" data-krok="-1">${IKONY.lewo}<span>Poprzednie</span></button><a href="${pierwsze.album.zdjecia}" target="_blank" rel="noopener noreferrer">Otwórz w Zdjęciach Google</a><button type="button" class="guzik" data-krok="1"><span>Następne</span>${IKONY.prawo}</button></div></div>`);
       const img = $('img', el), blad = $('.lu-blad', el), licznik = $('.lu-gora p', el);
@@ -439,6 +514,8 @@
       const bok = Math.min(2048, Math.ceil(Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) / 320) * 320);
       const adres = (f) => `${f.baza}=w${bok}-h${bok}`;
       let i = pierwsze.n;
+      const usun = $('.lu-usun', el); if (usun) usun.addEventListener('click', () => zapytajUsun(L[i]));
+      img.addEventListener('dblclick', () => { if (mozeZmieniac()) zapytajUsun(L[i]); });
       const pokaz = () => {
         blad.hidden = true; img.hidden = false; img.src = adres(L[i]); img.alt = `Zdjęcie ${i + 1} z ${L.length}`;
         licznik.textContent = `${i + 1} z ${L.length}`;

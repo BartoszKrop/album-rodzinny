@@ -2,44 +2,9 @@
    Kto ma klucz GitHuba do tego repozytorium, zapisuje zmiany dla całej rodziny. Klucz leży tylko w pamięci
    przeglądarki na jego urządzeniu i jest wysyłany wyłącznie do api.github.com. Bez klucza nic nie da się zmienić
    na stronie; „Odśwież” działa wtedy tylko na tym urządzeniu. */
-import { zlozAlbum, porownaj, czytajDate } from './zloz.mjs?v=25';
-import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=25';
-
-const PLIK = 'https://api.github.com/repos/BartoszKrop/album-rodzinny/contents/dane.json';
-const KLUCZ = 'album-token';
-class Blad extends Error {}
-const token = () => { try { return localStorage.getItem(KLUCZ) || ''; } catch { return ''; } };
-const b64 = (b) => btoa(Array.from(new Uint8Array(b), (z) => String.fromCharCode(z)).join(''));
-const zB64 = (t) => Uint8Array.from(atob(t.replace(/\s/g, '')), (z) => z.charCodeAt(0));
-
-async function github(opcje = {}, klucz = token()) {
-  let o;
-  try { o = await fetch(PLIK + (opcje.method ? '' : `?t=${Date.now()}`), { ...opcje, cache: 'no-store', headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${klucz}` } }); }
-  catch { throw new Blad('Nie udało się połączyć z GitHubem. Sprawdź internet.'); }
-  if (o.status === 401) throw new Blad('GitHub nie przyjął klucza. Mógł wygasnąć, wtedy zrób nowy.');
-  if (o.status === 403 || o.status === 404) throw new Blad('Ten klucz nie ma prawa zapisu do albumu (Contents: Read and write).');
-  if (o.status === 409) throw new Blad('Ktoś właśnie zmienił album. Spróbuj jeszcze raz.');
-  if (!o.ok) throw new Blad(`GitHub odpowiedział błędem ${o.status}.`);
-  return o.json();
-}
-
-/* Pobiera najnowszy dane.json prosto z repozytorium, zmienia go i zapisuje zaszyfrowany tym samym kluczem. */
-async function zmienDlaWszystkich(surowy, zmiana, zawsze) {
-  const plik = await github(), p = JSON.parse(new TextDecoder().decode(zB64(plik.content)));
-  const klucz = await crypto.subtle.importKey('raw', surowy, 'AES-GCM', false, ['encrypt', 'decrypt']);
-  let dane;
-  try { dane = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: zB64(p.iv) }, klucz, zB64(p.dane)))); }
-  catch { throw new Blad('Hasło albumu się zmieniło. Odśwież stronę i spróbuj jeszcze raz.'); }
-  const stare = JSON.stringify(dane);
-  const komunikat = await zmiana(dane);
-  dane.albumy.sort(porownaj);
-  if (JSON.stringify(dane) === stare && !(zawsze && dane.albumy.some((a) => a.zdjecia))) return { komunikat: 'Album jest aktualny.' };
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const tresc = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, klucz, new TextEncoder().encode(JSON.stringify(dane)));
-  const nowy = { v: p.v, iteracje: p.iteracje, sol: p.sol, iv: b64(iv), dane: b64(tresc) };
-  await github({ method: 'PUT', body: JSON.stringify({ message: 'Aktualizacja albumu', sha: plik.sha, content: btoa(`${JSON.stringify(nowy)}\n`) }) });
-  return { komunikat, dane };
-}
+import { porownaj, czytajDate } from './zloz.mjs?v=26';
+import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj } from './zapis.mjs?v=26';
+import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=26';
 
 // ---------- rozpoznawanie linku i łączenie z istniejącym albumem ----------
 export function rozpoznaj(tekst) {
@@ -124,7 +89,7 @@ async function odswiezWszystko(dane, odczyt) {
 }
 
 // ---------- okno ----------
-let trwa = false;
+let trwa = false, otwarteUsuniete = false;
 export function ustawienia(otwarty, zapiszTutaj) {
   if (trwa) return;
   trwa = true;
@@ -207,6 +172,7 @@ export function ustawienia(otwarty, zapiszTutaj) {
       if (r.zdjecia && !w.nazwa.trim()) { pola.el.hidden = false; pola.el.querySelector('input').focus(); stan.textContent = 'Wpisz nazwę albumu zdjęć. Strona nie może jej sama odczytać.'; return; }
       if (await zrob('Dodaję…', dlaWszystkich(async (d) => (r.zdjecia ? dodajZdjecia(d, w, r.zdjecia) : dodajFilmy(d, await zPlaylisty(r.lista, odczyt), w))))) rysuj();
     } }, link, pola.el, el('button', { type: 'submit', className: 'guzik', textContent: 'Dodaj' })));
+    const usuniete = dane.albumy.flatMap((a) => (a.ukryte || []).filter((k) => !(a.skasowane || []).includes(k)).map((k) => ({ a, k, f: (a.fotki || []).find((z) => (z[3] || z[0]) === k) }))).filter((x) => x.f);
     const spis = el('ul');
     for (const a of dane.albumy) {
       const wiersz = el('li', {}, el('span', { textContent: opis(a) }));
@@ -230,6 +196,19 @@ export function ustawienia(otwarty, zapiszTutaj) {
         wiersz.append(b);
       }
       spis.append(wiersz);
+    }
+    if (usuniete.length) {
+      const zrobione = (t) => (t ? new Date(t).toLocaleString('pl-PL', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' }) : 'bez daty');
+      // wprost do zdjęcia, gdy znamy długi adres albumu; inaczej do całego albumu
+      const wGoogle = (a, f) => { if (!a.dlugi || !f[3]) return a.zdjecia; const [adres, reszta] = a.dlugi.split('?'); return `${adres}/photo/${f[3]}${reszta ? `?${reszta}` : ''}`; };
+      const zmien = (co, a, k, napis) => async () => { if (await zrob('Zapisuję…', dlaWszystkich((d) => { zastosuj(d, { co, album: a.zdjecia, zdjecie: k }); return napis; }))) rysuj(); };
+      tresc.append(el('details', { open: otwarteUsuniete, ontoggle: (e) => { otwarteUsuniete = e.target.open; } }, el('summary', { textContent: `Usunięte zdjęcia (${usuniete.length})` }),
+        el('p', { textContent: 'W albumie już ich nie ma. Żeby skasować je też w Google, otwórz każde, usuń tam i oznacz „Skasowane w Google”.' }),
+        el('div', { className: 'usuniete' }, ...usuniete.map(({ a, k, f }) => el('figure', {},
+          el('img', { src: `https://lh3.googleusercontent.com/pw/${f[0]}=w200`, alt: '', referrerPolicy: 'no-referrer', loading: 'lazy' }),
+          el('figcaption', {}, el('span', { textContent: `${a.nazwa}, ${zrobione(f[4])}` }),
+            el('a', { href: wGoogle(a, f), target: '_blank', rel: 'noopener noreferrer', textContent: 'Otwórz w Zdjęciach Google' }),
+            guzik('Przywróć', zmien('pokaz', a, k, 'Przywrócone.'), 'odlacz'), guzik('Skasowane w Google', zmien('skasowane', a, k, 'Zdjęte z listy.'), 'odlacz')))))));
     }
     tresc.append(spis, guzik('Odśwież wszystko', async () => { if (await zrob('Sprawdzam YouTube…', dlaWszystkich((d) => odswiezWszystko(d, odczyt), true))) rysuj(); }),
       guzik('Usuń klucz z tego urządzenia', () => { localStorage.removeItem(KLUCZ); stan.textContent = 'Klucz usunięty.'; rysuj(); }, 'odlacz'));

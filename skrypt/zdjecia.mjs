@@ -13,6 +13,7 @@ for (const a of dane.albumy.filter((x) => x.zdjecia)) {
     const o = await fetch(a.zdjecia, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(30000) });
     const fotki = o.ok ? fotkiZdjec(await o.text()) : [];
     if (fotki.length) a.fotki = fotki; else bledy++; // nieudany odczyt nie kasuje zdjęć, które już są
+    if (o.url.includes('/share/')) a.dlugi = o.url; // z niego składa się odnośnik do pojedynczego zdjęcia
   } catch { bledy++; }
 }
 if (JSON.stringify(dane) !== przed) await writeFile(PLIK, `${JSON.stringify(await zaszyfruj(dane, haslo, Buffer.from(paczka.sol, 'base64')))}\n`);

@@ -255,6 +255,23 @@ img { display: block; }
 @media (max-width: 430px) { .filtr button { padding: 0 7px; font-size: 19px; } .filtr select { max-width: 104px; font-size: 17px; } }
 .bilet b.duza { font-size: 25px; padding: 6px 12px; }
 
+/* usuwanie zdjęć */
+.foto { -webkit-touch-callout: none; }
+.pytanie { z-index: 55; }
+.pytanie h2 { font: 400 30px/1.15 var(--druk); }
+.pytanie p { margin: 8px 0 16px; }
+.pytanie .przyciski { display: flex; gap: 12px; }
+.pytanie .guzik { flex: 1; }
+.pytanie .nie { background: #6d685c; }
+.pytanie .tak { background: #a11d14; }
+.dymek { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(96px, env(safe-area-inset-bottom, 0px)); z-index: 70; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 10px 14px; background: #22261f; color: #fff; border-radius: 8px; font-size: 19px; line-height: 1.25; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.dymek .guzik { background: #fff; color: #1f4f22; border-radius: 4px; min-height: 44px; }
+.lu-usun { margin-left: auto; }
+.usuniete figure { display: flex; gap: 10px; margin: 0; padding: 8px 0; border-bottom: 1px solid rgba(40,108,34,.22); }
+.usuniete img { width: 92px; height: 80px; flex: none; object-fit: cover; background: #ddd; }
+.usuniete figcaption { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.usuniete a { color: var(--turkus); min-height: 44px; display: flex; align-items: center; }
+
 /* zdjęcie w powiększeniu */
 .lupa { display: flex; flex-direction: column; background: #14120f; color: #fff; }
 .lu-gora, .lu-dol { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 10px; flex: none; }

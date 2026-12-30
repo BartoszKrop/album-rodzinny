@@ -33,7 +33,7 @@
   // Zwraca klucz i dane albo null, gdy hasło nie pasuje. Gdy crypto przeglądarki zawiedzie z jakiegokolwiek powodu, liczymy sami.
   async function odczytaj(haslo, p) {
     try { const surowy = await wyprowadz(haslo, p); return { surowy, dane: await odszyfruj(surowy, p) }; } catch { /* zaraz drugi sposób */ }
-    if (!window.Zapas) await skrypt('js/krypto.js?v=25');
+    if (!window.Zapas) await skrypt('js/krypto.js?v=26');
     const surowy = window.Zapas.klucz(haslo, bajty(p.sol), p.iteracje);
     try { return { surowy, dane: window.Zapas.odszyfruj(surowy, bajty(p.iv), bajty(p.dane)) }; } catch { return null; }
   }
@@ -53,7 +53,16 @@
     try { const n = JSON.parse(localStorage.getItem(NOWSZE)); if (n && n.do === p.iv) return await odszyfruj(surowy, n); if (n) localStorage.removeItem(NOWSZE); } catch { /* zostają dane ze strony */ }
     return dane;
   }
-  async function odswiez() { (await import('./ustawienia.mjs?v=25')).ustawienia(otwarty, zapiszNowsze); }
+  // Zmiany z albumu (np. usunięcie zdjęcia): tylko na urządzeniu z kluczem z ustawień.
+  let modulZapisu = null;
+  const zapis = () => (modulZapisu = modulZapisu || import('./zapis.mjs?v=26'));
+  const maKlucz = () => { try { return !!localStorage.getItem('album-token'); } catch { return false; } };
+  window.ALBUM = {
+    mozeZmieniac: maKlucz,
+    async zmien(op, powiedz) { (await zapis()).dodaj(otwarty, zapiszNowsze, op, powiedz); }
+  };
+  addEventListener('online', () => { if (otwarty && maKlucz()) window.ALBUM.zmien(null, () => {}); });
+  async function odswiez() { (await import('./ustawienia.mjs?v=26')).ustawienia(otwarty, zapiszNowsze); }
   document.addEventListener('click', (e) => {
     const napis = e.target.closest('.etykieta');
     if (!napis || (!otwarty && !napis.closest('#brama'))) return;
@@ -67,13 +76,16 @@
   }, true);
 
   async function otworz(dane0, surowy, p) {
-    const dane = await nowsze(surowy, p, dane0);
+    let dane = await nowsze(surowy, p, dane0);
     otwarty = { surowy, p, dane: JSON.parse(JSON.stringify(dane)) };
+    if (maKlucz()) { // wyślij to, co ostatnio nie poszło
+      try { dane = await (await zapis()).nalozKolejke(surowy, dane); window.ALBUM.zmien(null, () => {}); } catch { /* bez zmian z kolejki */ }
+    }
     window.DANE = dane;
     await Promise.all(['Oooh Baby', 'Mynerve'].map((k) => document.fonts.load(`20px "${k}"`, 'Zażółć 1'))).catch(() => {}); // układ stron mierzy pismo
     $('album').hidden = false;
-    await skrypt('js/silnik.js?v=25');
-    await skrypt('js/album.js?v=25');
+    await skrypt('js/silnik.js?v=26');
+    await skrypt('js/album.js?v=26');
     await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
     const b = $('brama'), scena = $('scena'), karta = formularz.getBoundingClientRect();
     const bezRuchu = matchMedia('(prefers-reduced-motion: reduce)').matches;

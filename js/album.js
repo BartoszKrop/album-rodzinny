@@ -205,18 +205,19 @@
   // Im więcej zdjęć w albumie, tym gęściej: średnio od 2,5 na stronę przy dwudziestu do 6 przy kilkuset.
   const gestosc = (n) => (n <= 30 ? 2.5 : n <= 50 ? 3 : n <= 80 ? 3.6 : n <= 130 ? 4.5 : n <= 200 ? 5.2 : 6);
   const porcje = (a, u, od) => {
-    const r = los(`wzory|${a.surowaNazwa}`), n = a.fotki.length, maly = u.tryb !== 'stol' || u.poziomo, max = maly ? 5 : 7, sr = maly ? Math.min(3.6, gestosc(n) * .8) : gestosc(n), wynik = [];
+    const r = los(`wzory|${a.surowaNazwa}`), L = a.wszystkie, n = L.length, maly = u.tryb !== 'stol' || u.poziomo, max = maly ? 5 : 7, sr = maly ? Math.min(3.6, gestosc(n) * .8) : gestosc(n), wynik = [];
     let i = od;
     while (i < n) {
       const zostalo = n - i, luzna = sr >= 3.4 && wynik.length % 6 === 3;
       let ile = luzna ? (r() < .5 ? 1 : 2) : miedzy(2, px(sr + r(-.9, .9)), max);
       if (zostalo <= Math.min(max, ile + 1)) ile = zostalo; else if (zostalo - ile === 1) ile += ile > 2 ? -1 : 1;
-      wynik.push(a.fotki.slice(i, i += ile));
+      wynik.push(L.slice(i, i += ile));
     }
     return wynik;
   };
   // Układ dla jednej strony: spośród prawie najlepszych, ale inny niż na dwóch poprzednich.
   function wybierz(co, W, H, odstep, r, ostatnie) {
+    if (!co.length) return { nr: -1, pola: [] };
     const asp = co.map(proporcja);
     let k = UKLADY.filter((x) => x.ile === co.length).map((uk) => { const pola = podziel(uk, W, H, asp, odstep); return { nr: uk.nr, pola, o: ocenUklad(pola, W, H, asp) }; });
     const najlepsza = Math.max(...k.map((x) => x.o)), inne = k.filter((x) => !ostatnie.includes(x.nr) && x.o >= najlepsza - .15);
@@ -463,6 +464,7 @@
     };
     const zTytulem = (ile) => (nr) => { const zb = (nr ? DALSZE : PIERWSZE)[ile]; return zb[(start + nr) % zb.length]; };
     let od = 0; // ile zdjęć poszło na stronę z nazwą albumu
+    const zostaja = new Set(a.fotki), widac = (f) => zostaja.has(f);
     // układ każdej strony pamiętamy, żeby następne mogły wybrać inny; strony powstają w dowolnej kolejności
     const wybrane = [], poprzednie = (nr) => [nr - 1, nr - 2].map((i) => wybrane[i]);
     const zdjeciami = (co, h) => dodaj(co, (nr) => {
@@ -470,8 +472,8 @@
       return { fz: true, h, f: [], ostatnie: poprzednie(nr), wybrany: (x) => { wybrane[nr] = x; } };
     });
     if (a.filmy.length || !a.fotki.length) { let i = 0; rozloz(a.filmy.length, u).forEach((ile) => dodaj(a.filmy.slice(i, i += ile), zTytulem(ile))); }
-    else { od = a.fotki.length <= 4 ? a.fotki.length : a.fotki.length <= 30 ? 2 : 3; zdjeciami(a.fotki.slice(0, od), [0, 0, 1, u.poziomo ? .28 : u.tryb === 'stol' ? .2 : .22]); }
-    for (const co of porcje(a, u, od)) zdjeciami(co);
+    else { const n = a.wszystkie.length; od = n <= 4 ? n : n <= 30 ? 2 : 3; zdjeciami(a.wszystkie.slice(0, od).filter(widac), [0, 0, 1, u.poziomo ? .28 : u.tryb === 'stol' ? .2 : .22]); }
+    for (const porcja of porcje(a, u, od)) { const co = porcja.filter(widac); if (co.length) zdjeciami(co); }
     return { rodzaj: 'album', album: a, strony };
   }
   // pusta kartka po prawej: naklejka i kółka, żeby nie wyglądała na niedokończoną

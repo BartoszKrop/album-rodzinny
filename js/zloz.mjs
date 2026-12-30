@@ -42,9 +42,13 @@ export function nazwaZdjec(html) {
   return [og && og[1], tytul && tytul[1]].map(czysto).find((t) => t && !/^(Google Photos|Zdjęcia Google|Google Fotos)$/i.test(t)) || '';
 }
 
-// Zdjęcia ze strony udostępnionego albumu: [kod adresu, szerokość, wysokość]. To nie jest oficjalny interfejs Google:
-// gdy strona się zmieni, lista wyjdzie pusta, a w albumie zostanie sam odnośnik do Zdjęć Google.
+// Zdjęcia ze strony udostępnionego albumu: [kod adresu, szerokość, wysokość, trwały identyfikator, czas zrobienia].
+// Czas to milisekundy już w strefie, w której zrobiono zdjęcie (0, gdy brak). Nazw plików ta strona nie podaje.
+// To nie jest oficjalny interfejs Google: gdy strona się zmieni, lista wyjdzie pusta, a w albumie zostanie sam odnośnik.
 export function fotkiZdjec(html) {
-  const w = html.matchAll(/\["AF1Qip[\w-]+",\["https:\/\/lh3\.googleusercontent\.com\/pw\/([\w-]+)",(\d+),(\d+)/g);
-  return [...new Map([...w].map(([, k, s, h]) => [k, [k, Number(s), Number(h)]])).values()];
+  const w = [...html.matchAll(/\["(AF1Qip[\w-]+)",\["https:\/\/lh3\.googleusercontent\.com\/pw\/([\w-]+)",(\d+),(\d+)/g)];
+  return [...new Map(w.map(([, id, k, s, h], i) => {
+    const czas = html.slice(w[i].index, w[i + 1] ? w[i + 1].index : w[i].index + 3000).match(/\],(\d{12,13}),"[\w-]+",(-?\d+),/);
+    return [id, [k, Number(s), Number(h), id, czas ? Number(czas[1]) + Number(czas[2]) : 0]];
+  })).values()];
 }
