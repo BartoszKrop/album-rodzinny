@@ -33,7 +33,7 @@
   // Zwraca klucz i dane albo null, gdy hasło nie pasuje. Gdy crypto przeglądarki zawiedzie z jakiegokolwiek powodu, liczymy sami.
   async function odczytaj(haslo, p) {
     try { const surowy = await wyprowadz(haslo, p); return { surowy, dane: await odszyfruj(surowy, p) }; } catch { /* zaraz drugi sposób */ }
-    if (!window.Zapas) await skrypt('js/krypto.js?v=17');
+    if (!window.Zapas) await skrypt('js/krypto.js?v=18');
     const surowy = window.Zapas.klucz(haslo, bajty(p.sol), p.iteracje);
     try { return { surowy, dane: window.Zapas.odszyfruj(surowy, bajty(p.iv), bajty(p.dane)) }; } catch { return null; }
   }
@@ -53,7 +53,7 @@
     try { const n = JSON.parse(localStorage.getItem(NOWSZE)); if (n && n.do === p.iv) return await odszyfruj(surowy, n); if (n) localStorage.removeItem(NOWSZE); } catch { /* zostają dane ze strony */ }
     return dane;
   }
-  async function odswiez() { (await import('./odswiez.mjs?v=17')).odswiez(otwarty.dane, zapiszNowsze); }
+  async function odswiez() { (await import('./odswiez.mjs?v=18')).odswiez(otwarty.dane, zapiszNowsze); }
   document.addEventListener('click', (e) => {
     const napis = e.target.closest('.etykieta');
     if (!napis || (!otwarty && !napis.closest('#brama'))) return;
@@ -72,8 +72,8 @@
     window.DANE = dane;
     await Promise.all(['Oooh Baby', 'Mynerve'].map((k) => document.fonts.load(`20px "${k}"`, 'Zażółć 1'))).catch(() => {}); // układ stron mierzy pismo
     $('album').hidden = false;
-    await skrypt('js/silnik.js?v=17');
-    await skrypt('js/album.js?v=17');
+    await skrypt('js/silnik.js?v=18');
+    await skrypt('js/album.js?v=18');
     await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
     const b = $('brama'), scena = $('scena'), karta = formularz.getBoundingClientRect();
     const bezRuchu = matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -240,7 +240,7 @@ img { display: block; }
 .wpis .ik { display: block; width: 20px; height: 20px; }
 @media (hover: hover) { .wpis:hover .nazwa { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; } }
 
-/* film: tam, gdzie można, na całym ekranie; na iPhonie zwykły odtwarzacz YouTube */
+/* film: zwykły odtwarzacz YouTube; pełny ekran włącza się przyciskiem w odtwarzaczu */
 .odtwarzacz { display: flex; flex-direction: column; background: #000; width: 100%; height: 100%; }
 .od-ekran { position: relative; flex: 1; min-height: 0; }
 .od-ekran iframe { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; border: 0; }
@@ -248,12 +248,17 @@ img { display: block; }
 .od-dol { padding: 18px 16px; text-align: center; color: #fff; }
 .od-dol p { font: 400 30px/1.15 var(--pismo); margin: 0 0 8px; }
 .od-dol a { display: inline-block; padding: 14px; font-size: 20px; color: #fff; }
-.zwykly { justify-content: center; }
-.zwykly .od-ekran { flex: none; width: 100%; height: 56.25vw; background: #16201a; }
-.zwykly .od-zamknij { margin: 0 16px; }
-@media (orientation: landscape) { /* film zajmuje wszystko, w rogu zostaje krzyżyk */
-  .zwykly .od-ekran { flex: 1; height: auto; }
+.odtwarzacz { justify-content: center; }
+.od-ekran { flex: none; width: 100%; height: 56.25vw; background: #16201a; }
+.od-zamknij { margin: 0 16px; }
+@media (orientation: landscape) and (max-height: 539px) { /* telefon na boku: film zajmuje wszystko, w rogu zostaje krzyżyk */
+  .od-ekran { flex: 1; height: auto; }
   .od-dol { display: none; }
-  .od-zamknij, .zwykly .od-zamknij { position: absolute; margin: 0; left: max(14px, env(safe-area-inset-left, 0px)); top: 14px; width: 54px; min-height: 54px; padding: 0; border-radius: 50%; background: rgba(20,24,20,.72); }
+  .od-zamknij { position: absolute; margin: 0; left: max(14px, env(safe-area-inset-left, 0px)); top: 14px; width: 54px; min-height: 54px; padding: 0; border-radius: 50%; background: rgba(20,24,20,.72); }
   .od-zamknij span { display: none; }
+}
+@media (orientation: landscape) and (min-height: 540px) { /* laptop i tablet: film na całą szerokość, pod nim odnośnik i powrót */
+  .od-ekran { flex: 1; height: auto; min-height: 0; }
+  .od-dol { padding: 6px 16px; } .od-dol p { display: none; }
+  .od-zamknij { align-self: center; margin: 0 0 12px; }
 }

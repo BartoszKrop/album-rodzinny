@@ -364,35 +364,26 @@
       pole.focus();
     }
 
-    // ---------- odtwarzacz YouTube: na pełnym ekranie, poza iPhonem i iPadem ----------
+    // ---------- odtwarzacz YouTube ----------
     let film = false;
-    const apple = /iP(hone|od|ad)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1); // tam strona nie może sama włączyć filmu ani pełnego ekranu
-    const naPelny = !apple && (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
-    const wPelnym = () => document.fullscreenElement || document.webkitFullscreenElement;
+    // Wszędzie ten sam zwykły odtwarzacz YouTube, bez autoplay i bez wymuszania pełnego ekranu: tamto dawało czarny ekran.
+    // Film rusza po „play” w odtwarzaczu, tam też jest przycisk pełnego ekranu.
     function odtworz(f) {
       if (okna.length || ruch) return;
-      const el = wezel(`<div class="okno odtwarzacz${naPelny ? '' : ' zwykly'}" role="dialog" aria-modal="true" aria-label="Film ${f.tytul}">
-        <div class="od-ekran"></div>${naPelny ? '' : `<div class="od-dol"><p>${f.tytul}</p><a href="https://youtu.be/${encodeURIComponent(f.yt)}" target="_blank" rel="noopener">Otwórz w YouTube</a></div>`}<button type="button" class="guzik od-zamknij" aria-label="Wróć do albumu">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>`);
+      const el = wezel(`<div class="okno odtwarzacz" role="dialog" aria-modal="true" aria-label="Film ${f.tytul}">
+        <div class="od-ekran"></div><div class="od-dol"><p>${f.tytul}</p><a href="https://youtu.be/${encodeURIComponent(f.yt)}" target="_blank" rel="noopener">Otwórz w YouTube</a></div><button type="button" class="guzik od-zamknij" aria-label="Wróć do albumu">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>`);
       const miniatura = () => $(`[data-film="${f.id}"]`, scena);
       $('.od-zamknij', el).addEventListener('click', zamknijOkno);
       film = true;
-      const zmiana = () => { if (!wPelnym() && okna.length && okna[okna.length - 1].el === el) zamknijOkno(); }; // Esc albo gest „wstecz” wraca do albumu
       otworzOkno(el, async () => {
-        for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.removeEventListener(n, zmiana);
         const ramka = $('iframe', el); if (ramka) ramka.remove(); // od razu ucisza film
-        if (wPelnym()) try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch { /* już zamknięty */ }
         film = false; przebuduj();
         const m = miniatura(); if (m) m.focus({ preventScroll: true });
         await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: bezRuchu.matches ? 120 : 260, fill: 'forwards' }).finished;
       });
-      if (naPelny) { // musi ruszyć od razu w dotknięciu, inaczej przeglądarka odmówi
-        for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, zmiana);
-        Promise.resolve(naPelny.call(el)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => { /* zostaje na całej stronie */ });
-      }
       // Ramka powstaje dopiero po dotknięciu filmu, dzięki temu album otwiera się szybko.
       const r = document.createElement('iframe');
-      // Na iPhonie bez autoplay: film rusza po dotknięciu „play” w odtwarzaczu, tam też jest jego pełny ekran.
-      r.src = `https://www.youtube.com/embed/${encodeURIComponent(f.yt)}?rel=0&hl=pl&playsinline=1${naPelny ? '&autoplay=1&fs=0' : ''}`;
+      r.src = `https://www.youtube.com/embed/${encodeURIComponent(f.yt)}?rel=0&hl=pl&playsinline=1`;
       r.title = `Film ${f.surowy}`; r.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; r.allowFullscreen = true;
       r.referrerPolicy = 'strict-origin-when-cross-origin'; // YouTube odmawia odtwarzania bez adresu strony
       $('.od-ekran', el).append(r);
