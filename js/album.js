@@ -82,17 +82,22 @@
 
   // ---------- układ ----------
   const ustawZmienne = (o) => { for (const k in o) korzen.setProperty('--' + k, Math.round(o[k]) + 'px'); };
-  // Pionowo jedna strona, poziomo zawsze otwarty album: dwie strony. Niski ekran (telefon na boku) ma pasek z prawej.
+  // Pionowo jedna strona, poziomo zawsze otwarty album: dwie strony. Dookoła zostaje wąski brzeg okładki i kartek.
+  const sonda = wezel('<i style="position:fixed;visibility:hidden;pointer-events:none;padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)"></i>');
+  document.body.append(sonda);
   function uklad() {
     const { clientWidth: vw, clientHeight: vh } = document.documentElement; // bez wpływu klawiatury telefonu
+    const st = getComputedStyle(sonda), dolny = parseFloat(st.paddingBottom) || 0, boczny = Math.max(parseFloat(st.paddingLeft) || 0, parseFloat(st.paddingRight) || 0);
     if (vw > vh) {
-      const poziomo = vh < 540, pas = poziomo ? 0 : 84, pasX = poziomo ? 92 : 0;
-      const H0 = poziomo ? vh : vh - pas - 46, W = Math.floor(poziomo ? (vw - pasX) / 2 : Math.min((vw - 70) / 2, H0 * 1.2)), H = Math.floor(poziomo ? vh : Math.min(H0, W * 1.25));
-      ustawZmienne({ W, H, pas, pasX });
+      const poziomo = vh < 540, ob = poziomo ? 9 : 15, obY = poziomo ? 6 : 10, pas = poziomo ? 0 : 82;
+      // niski ekran: zakładki wystają po bokach, album stoi pośrodku
+      const min = poziomo ? Math.max(68, boczny + ob) : 32, H0 = vh - pas - 2 * obY - (poziomo ? 4 : 24);
+      const W = Math.floor(Math.min((vw - 2 * min) / 2, H0 * 1.2)), H = Math.floor(poziomo ? H0 : Math.min(H0, W * 1.25));
+      ustawZmienne({ W, H, pas, ob, obY, bok: vw / 2 - W, pasY: (vh - pas) / 2 + H / 2 + obY });
       return { tryb: 'stol', naWidok: 2, W, H, poziomo };
     }
-    const pas = 76, W = vw, H = vh - pas;
-    ustawZmienne({ W, H, pas, pasX: 0 });
+    const ob = 9, obY = 7, pas = 74 + Math.max(0, dolny - 10), W = vw - ob - 3, H = vh - pas - 2 * obY;
+    ustawZmienne({ W, H, pas, ob, obY, bok: 0, pasY: H + 2 * obY });
     return { tryb: 'telefon', naWidok: 1, W, H, poziomo: false };
   }
 
@@ -320,7 +325,9 @@
   let okl;
   const wezOkladke = () => (okl = okl || okladka());
 
-  function ustaw(w) {
+  function ustaw(w, widoki) {
+    const gdzie = w.nr / Math.max(1, widoki.length - 1), warstw = (x) => (1 + 3 * x).toFixed(2);
+    S.ksiega.style.setProperty('--kP', warstw(1 - gdzie)); S.ksiega.style.setProperty('--kL', warstw(gdzie));
     const zam = w.rodzaj === 'okladka', stol = tryb.tryb === 'stol';
     for (const c of [S.cL, S.cP]) c.style.opacity = 0;
     S.karta.pokaz(false); S.perg.pokaz(false);
@@ -403,10 +410,10 @@
 
   pasek.innerHTML = `
     <button type="button" class="guzik glowny" data-akcja="otworz">Otwórz album</button>
-    <button type="button" class="guzik w-srodku" data-akcja="poprzednia">${IKONY.lewo}<span>Wstecz</span></button>
-    <button type="button" class="guzik w-srodku" data-akcja="spis">${IKONY.spis}<span>Spis treści</span></button>
-    <button type="button" class="guzik w-srodku" data-akcja="szukaj">${IKONY.lupa}<span>Szukaj</span></button>
-    <button type="button" class="guzik w-srodku" data-akcja="nastepna"><span>Dalej</span>${IKONY.prawo}</button>`;
+    <button type="button" class="guzik w-srodku z-poprzednia" data-akcja="poprzednia">${IKONY.lewo}<span>Wstecz</span></button>
+    <button type="button" class="guzik w-srodku z-spis" data-akcja="spis">${IKONY.spis}<span>Spis treści</span></button>
+    <button type="button" class="guzik w-srodku z-szukaj" data-akcja="szukaj">${IKONY.lupa}<span>Szukaj</span></button>
+    <button type="button" class="guzik w-srodku z-nastepna" data-akcja="nastepna"><span>Dalej</span>${IKONY.prawo}</button>`;
 
   Silnik.uruchom({
     filtruj(co) { filtr = co; },
@@ -418,7 +425,7 @@
     tZPalca(droga, x0, wPrzod, a) {
       let t = miedzy(0, droga / tryb.W, 1);
       if (tryb.tryb === 'stol' && a.rodzaj !== 'okladka') {
-        const grzbiet = tryb.poziomo ? tryb.W : document.documentElement.clientWidth / 2;
+        const grzbiet = document.documentElement.clientWidth / 2;
         t = Math.acos(miedzy(-1, 1 - droga / Math.max(Math.abs(x0 - grzbiet), tryb.W * .3), 1)) / Math.PI;
       }
       return wPrzod ? t : 1 - t;
