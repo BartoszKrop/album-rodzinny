@@ -183,6 +183,7 @@
       const wl = (akcja, tak) => $$(`[data-akcja="${akcja}"]`).forEach((b) => b.tagName === 'BUTTON' && b.setAttribute('aria-disabled', String(!tak)));
       wl('poprzednia', akt > 0); wl('nastepna', akt < widoki.length - 1); wl('spis', w.rodzaj !== 'spis');
       if (K.poZmianie) K.poZmianie(w, widoki);
+      document.dispatchEvent(new CustomEvent('album-widok'));
       w.strony.forEach((s) => doczytaj(s.el));
       const nast = widoki[akt + 1]; if (nast) setTimeout(() => nast.strony.forEach((s) => doczytaj(s.el)), akt ? 700 : 0);
       if (cicho) return;
@@ -554,7 +555,9 @@
     rozmiar = zmierz(); zbuduj(); K.ustaw(widoki[0], widoki); poZmianie({ cicho: true });
     document.body.focus();
 
-    window.__album = { idz, stan: () => ({ akt, ile: widoki.length, widok: widoki[akt].rodzaj, ruch: !!ruch }) };
+    // po ozdabianiu strony: przelicz i zostań tam, gdzie się było
+    const zmienionyAlbum = (obok) => { if (obok) kotwica = { ...kotwica, film: obok }; rozmiar = ''; przebuduj(); };
+    window.__album = { widok: () => widoki[akt], zmienionyAlbum, powiedz, idz, stan: () => ({ akt, ile: widoki.length, widok: widoki[akt].rodzaj, ruch: !!ruch }) };
   }
 
 

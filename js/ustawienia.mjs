@@ -2,9 +2,9 @@
    Kto ma klucz GitHuba do tego repozytorium, zapisuje zmiany dla całej rodziny. Klucz leży tylko w pamięci
    przeglądarki na jego urządzeniu i jest wysyłany wyłącznie do api.github.com. Bez klucza nic nie da się zmienić
    na stronie; „Odśwież” działa wtedy tylko na tym urządzeniu. */
-import { porownaj, czytajDate } from './zloz.mjs?v=27';
-import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj } from './zapis.mjs?v=27';
-import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=27';
+import { porownaj, czytajDate } from './zloz.mjs?v=28';
+import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj } from './zapis.mjs?v=28';
+import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=28';
 
 // ---------- rozpoznawanie linku i łączenie z istniejącym albumem ----------
 export function rozpoznaj(tekst) {
@@ -60,7 +60,7 @@ export function dodajFilmy(dane, album, pola) {
   const i = dane.albumy.findIndex((x) => !x.filmy.length && pasuje(x, album));
   if (i < 0) { dane.albumy.push(album); return `Nowy album „${opis(album)}”, filmów: ${album.filmy.length}.`; }
   const x = dane.albumy[i];
-  dane.albumy[i] = { ...album, zdjecia: x.zdjecia, fotki: x.fotki, rok: album.rok || x.rok, miesiac: album.miesiac || x.miesiac };
+  dane.albumy[i] = { ...album, zdjecia: x.zdjecia, fotki: x.fotki, ukryte: x.ukryte, skasowane: x.skasowane, strony: x.strony, rok: album.rok || x.rok, miesiac: album.miesiac || x.miesiac };
   if (x.wlasne) Object.assign(dane.albumy[i], { wlasne: true, nazwa: x.nazwa, rok: x.rok, miesiac: x.miesiac, rokDo: x.rokDo });
   return `Dodane filmy do albumu „${opis(dane.albumy[i])}”, filmów: ${album.filmy.length}.`;
 }

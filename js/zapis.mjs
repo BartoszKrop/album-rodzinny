@@ -2,7 +2,7 @@
    dane.json prosto z repozytorium, więc dwa urządzenia nie nadpisują sobie nawzajem pracy. Operacje, których nie
    udało się wysłać, czekają na tym urządzeniu (zaszyfrowane) i idą przy następnej okazji.
    Klucz GitHuba leży tylko w pamięci przeglądarki i jest wysyłany wyłącznie do api.github.com. */
-import { porownaj } from './zloz.mjs?v=27';
+import { porownaj } from './zloz.mjs?v=28';
 
 const PLIK = 'https://api.github.com/repos/BartoszKrop/album-rodzinny/contents/dane.json';
 export const KLUCZ = 'album-token';
@@ -51,6 +51,14 @@ export async function zmienDlaWszystkich(surowy, zmiana, zawsze) {
 export function zastosuj(dane, op) {
   const a = dane.albumy.find((x) => x.zdjecia === op.album);
   if (!a) return;
+  // strona ułożona ręcznie zastępuje wcześniejsze układy z tymi samymi zdjęciami
+  if (op.co === 'strona' || op.co === 'przywroc') {
+    const z = op.co === 'strona' ? op.strona.z : op.z;
+    a.strony = (a.strony || []).filter((s) => !s.z.some((k) => z.includes(k)));
+    if (op.co === 'strona') a.strony.push(op.strona);
+    if (!a.strony.length) delete a.strony;
+    return;
+  }
   if (op.co === 'skasowane') a.skasowane = [...new Set([...(a.skasowane || []), op.zdjecie])]; // zniknęło z listy, nadal się nie pokazuje
   if (op.co === 'ukryj' || op.co === 'pokaz') {
     const u = new Set(a.ukryte || []);
