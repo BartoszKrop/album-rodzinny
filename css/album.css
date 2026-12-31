@@ -75,6 +75,9 @@ img { display: block; }
 .lico, .odwrot { position: absolute; top: 0; right: 0; bottom: 0; left: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .odwrot { transform: rotateY(180deg); }
 .wnetrze { position: absolute; top: calc(var(--obY) * -1); right: 0; bottom: calc(var(--obY) * -1); left: calc(var(--ob) * -1); border-radius: 8px 0 0 8px; border: var(--obY) solid transparent; border-left-width: var(--ob); border-right: 0; background: linear-gradient(#f4f0e9 0 0) padding-box, linear-gradient(rgba(206,150,98,.3) 0 0) border-box, #f0d6b9 url(../grafika/okladka-papier.webp) 0 0 / 460px border-box; box-shadow: inset 0 0 0 1px rgba(140,90,45,.3); }
+/* Naklejki mają własny z-index. Bez zamknięcia każdej strony w osobnej warstwie wychodziły ponad cień,
+   a w Safari także przed kartkę, więc było widać w lustrzanym odbiciu to, co jest po jej drugiej stronie. */
+.slot, .lico, .odwrot, .przod, .tyl, .tu { isolation: isolate; }
 .cien { position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0; pointer-events: none; }
 /* cień w ruchu jest jednolity: gradient na całą stronę liczony w każdej klatce zacinał słabsze komputery */
 .cien { background: rgba(52,48,62,.38); }
@@ -94,9 +97,12 @@ img { display: block; }
 .gnij.widac { visibility: visible; }
 .pas { position: absolute; top: 0; height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; will-change: transform; }
 .przod, .tyl { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: #f6f5f2; }
-.tyl { transform: rotateY(180deg); }
+/* Nie równe 180: przy nich Chrome źle przycina tył kartki wystający nad ekran i dół wychodził w ząbki.
+   Odsunięcie: w Safari cień z zakrytej strony paska przebijał na wierzch. */
+.tyl { transform: rotateY(179.9deg) translateZ(.5px); }
 .przod .tu, .tyl .tu { position: absolute; top: 0; width: var(--W); height: 100%; }
-.mrok { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #34303e; opacity: 0; will-change: opacity; }
+/* szerszy od paska (i tak przycięty), bo przy ułamkowej szerokości zostawała na styku jasna kreska bez cienia */
+.mrok { position: absolute; top: 0; right: -2px; bottom: 0; left: -2px; background: #34303e; opacity: 0; will-change: opacity; }
 .perg .mrok { display: none; }
 @media (hover: hover) { [data-tryb="stol"]:not([data-widok="okladka"]) .slot { cursor: grab; } .trzyma, .trzyma * { cursor: grabbing !important; } }
 .perg .przod, .perg .tyl { background: #eeeff0 url(../grafika/pergamin.webp); }
