@@ -605,15 +605,18 @@
     // na wąskiej kartce (telefon) nazwa obok roku i liczby się nie mieści, więc dostaje własny wiersz
     const obok = (u.W - (stol ? u.W * .13 : 43)) - sRok - sIle - 28 - (zeZdjeciami ? 28 : 0), dwa = obok < 170;
     const pole = dwa ? obok + sRok + sIle + 14 : obok, wys = dwa ? 34 + mal : stol ? 54 : 52, ile = Math.max(1, Math.floor(miejsce / wys));
-    if (!L.length) strony.push(strona(`<div class="spis" style="--tyt:${tyt0}px;--dod:${dod}px"><h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>${przelacznik()}<ul><li>Nic z tego roku.</li></ul></div>`));
+    // wstążka-zakładka stoi obok tytułu i nie może go dotknąć; silnik.js wpisuje nazwę albumu i ją pokazuje
+    const obokTytulu = u.W - (stol ? u.W * .075 : 28) - szerokosc('Spis treści', tyt0 * .54, .03) - 26;
+    const zakladka = `<button type="button" class="zakladka" data-akcja="zakladka" style="max-width:${px(Math.min(obokTytulu, 300))}px;--zk:${tyt0 - 2}px" hidden><span class="zk-karta"><small>Wróć, gdzie skończyłeś</small><span class="zk-nazwa"></span></span><i class="zk-wstazka" aria-hidden="true"></i></button>`;
+    if (!L.length) strony.push(strona(`<div class="spis" style="--tyt:${tyt0}px;--dod:${dod}px"><h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>${zakladka}${przelacznik()}<ul><li>Nic z tego roku.</li></ul></div>`));
     for (let i = 0, nr = 0; i < L.length; i += ile, nr++) {
       const cz = L.slice(i, i + ile), r = los('spis' + nr);
       const wpisy = cz.map((a) => {
         const d = dopasuj(a.surowaNazwa, pole, dwa ? wys - mal - 4 : wys - 2, dwa ? Math.min(duze, 25) : duze, u.poziomo ? 18 : u.W < 365 ? 17 : 21);
-        return `<li><${wpis(a, dwa ? 'wpis dwa' : 'wpis')}><span class="nazwa" style="font-size:${d.w}px">${pisz(d, pole, () => 0)}</span> <span class="rok" style="width:${px(sRok)}px">${a.data !== a.rok ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span> <span class="ile" style="width:${px(sIle)}px">${filtr !== 'zdjecia' || a.fotki.length ? ileW(filtr === 'zdjecia' ? { filmy: [], fotki: a.fotki } : a) : 'zdjęcia'}</span>${zeZdjeciami ? `<span class="ma-zdjecia">${a.zdjecia && a.filmy.length && filtr === 'wszystko' ? `${IKONY.zdjecia}<span class="ukryte">i zdjęcia</span>` : ''}</span>` : ''}</${filtr === 'zdjecia' && !a.fotki.length ? 'a' : 'button'}></li>`;
+        return `<li><${wpis(a, dwa ? 'wpis dwa' : 'wpis')}><span class="nazwa" style="font-size:${d.w}px">${pisz(d, pole, () => 0)}</span> <span class="rok" style="width:${px(sRok)}px">${dwa ? `${a.dataSlownie}${a.dataSlownie ? ' ·' : ''}` : a.data !== a.rok ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span> <span class="ile" style="width:${px(sIle)}px">${filtr !== 'zdjecia' || a.fotki.length ? ileW(filtr === 'zdjecia' ? { filmy: [], fotki: a.fotki } : a) : 'zdjęcia'}</span>${zeZdjeciami ? `<span class="ma-zdjecia">${a.zdjecia && a.filmy.length && filtr === 'wszystko' ? `${IKONY.zdjecia}<span class="ukryte">i zdjęcia</span>` : ''}</span>` : ''}</${filtr === 'zdjecia' && !a.fotki.length ? 'a' : 'button'}></li>`;
       }).join('');
       const zajete = tyt + wys * cz.length, wolne = u.H - zajete, s = Math.min(stol ? 96 : 76, wolne - 40);
-      strony.push(strona(`<div class="spis" style="--wys:${wys}px;--mal:${mal}px;--tyt:${tyt0}px;--dod:${dod}px">${nr === 0 ? '<h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>' + przelacznik() : ''}<ul>${wpisy}</ul></div>${s > 50 ? `<i class="naklejka" style="${naStrone({ x: u.W * .68, y: u.H - s - 26 - Math.max(0, wolne - 160) * .4, w: s, h: s })};--o:8deg" aria-hidden="true">${naklejka(L[0], 1)}</i>` : ''}`));
+      strony.push(strona(`<div class="spis" style="--wys:${wys}px;--mal:${mal}px;--tyt:${tyt0}px;--dod:${dod}px">${nr === 0 ? '<h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>' + zakladka + przelacznik() : ''}<ul>${wpisy}</ul></div>${s > 50 ? `<i class="naklejka" style="${naStrone({ x: u.W * .68, y: u.H - s - 26 - Math.max(0, wolne - 160) * .4, w: s, h: s })};--o:8deg" aria-hidden="true">${naklejka(L[0], 1)}</i>` : ''}`));
     }
     return { rodzaj: 'spis', strony };
   }

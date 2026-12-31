@@ -56,8 +56,15 @@ export function zastosuj(dane, op) {
     dane.znaczki = (dane.znaczki || []).filter((z) => z.id !== (op.z ? op.z.id : op.id)).concat(op.z ? [op.z] : (dane.znaczki || []).filter((z) => z.id === op.id).map((z) => ({ ...z, ukryty: true })));
     return sprzatnij(dane);
   }
-  const a = dane.albumy.find((x) => x.zdjecia === op.album);
+  // klucz albumu to adres zdjęć albo playlisty; szukamy po obu, bo starsza zmiana mogła czekać, aż albumowi dodano zdjęcia
+  const a = op.album && (dane.albumy.find((x) => x.zdjecia === op.album) || dane.albumy.find((x) => x.lista === op.album));
   if (!a) return;
+  if (op.co === 'papier') { if (PAPIERY.includes(op.papier)) a.papier = op.papier; else delete a.papier; return; }
+  if (op.co === 'podpis') {
+    const t = String(op.t || '').trim().slice(0, 200);
+    return wpisz(a, 'podpisy', op.zdjecie, t && (op.s ? { t, s: 1 } : { t }));
+  }
+  if (op.co === 'glos') return wpisz(a, 'glosy', op.zdjecie, op.g && { id: op.g.id, s: op.g.s });
   // strona ułożona ręcznie zastępuje wcześniejsze układy z tymi samymi zdjęciami
   if (op.co === 'strona' || op.co === 'przywroc') {
     const z = op.co === 'strona' ? op.strona.z : op.z;
@@ -74,6 +81,14 @@ export function zastosuj(dane, op) {
     if (!a.ukryte.length) delete a.ukryte;
     if (op.co === 'pokaz' && a.skasowane) a.skasowane = a.skasowane.filter((z) => z !== op.zdjecie);
   }
+}
+const PAPIERY = ['bialy', 'kremowy', 'szary', 'linie', 'kratka', 'czarny'];
+// wpis pod kluczem rzeczy; pusta wartość go usuwa, a pusty zbiór znika z albumu
+function wpisz(a, pole, klucz, wartosc) {
+  if (!klucz) return;
+  const z = { ...a[pole] };
+  if (wartosc) z[klucz] = wartosc; else delete z[klucz];
+  if (Object.keys(z).length) a[pole] = z; else delete a[pole];
 }
 function sprzatnij(dane) {
   if (!dane.znaczki) return;

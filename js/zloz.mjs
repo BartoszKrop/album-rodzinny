@@ -20,6 +20,10 @@ export function zlozAlbum({ nazwa, filmy, lista, zdjecia = null, fotki }) {
   return { rok, miesiac: data ? data.miesiac : 0, lista, playlista: nazwa, nazwa: (data ? data.reszta : nazwa.trim()) || opisane[0].d?.tekst || filmy[0].tytul, zdjecia, fotki, filmy: opisane.map((x) => x.f) };
 }
 
+// To, co rodzina dopisała do albumu. Musi przetrwać każde składanie albumu od nowa.
+export const POLA = ['strony', 'papier', 'podpisy', 'glosy', 'ukryte', 'skasowane', 'dlugi'];
+export function przeniesPola(z, na) { for (const k of POLA) if (z[k] !== undefined) na[k] = z[k]; return na; }
+
 // ---------- łączenie albumów ze Zdjęć Google z playlistami po nazwie ----------
 const klucz = (t) => t.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(?:19|20)\d{2}\b/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 export function polaczZdjecia(albumy, osobne) {

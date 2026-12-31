@@ -1,6 +1,6 @@
 /* Ukryte odświeżanie. Listę filmów podaje zwykły odtwarzacz YouTube, a tytuły usługa oEmbed,
    więc nie trzeba klucza ani serwera. Panel z przyciskami jest w ustawienia.mjs. */
-import { zlozAlbum } from './zloz.mjs?v=40';
+import { zlozAlbum, przeniesPola } from './zloz.mjs?v=40';
 
 let api;
 export const wczytajApi = () => (api = api || new Promise((ok, zle) => {
@@ -46,6 +46,6 @@ export async function nowyAlbum(a, gdzie) {
   const nowy = zlozAlbum({ nazwa, lista: a.lista, zdjecia: a.zdjecia, fotki: a.fotki, filmy });
   // nazwa i lata poprawione w ustawieniach zostają, choćby playlista na YouTube nazywała się inaczej
   if (a.wlasne) Object.assign(nowy, { wlasne: true, nazwa: a.nazwa, rok: a.rok, miesiac: a.miesiac, rokDo: a.rokDo });
-  for (const k of ['ukryte', 'skasowane', 'strony', 'dlugi']) if (a[k]) nowy[k] = a[k];
+  przeniesPola(a, nowy);
   return { album: nowy };
 }

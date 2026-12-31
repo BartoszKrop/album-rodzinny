@@ -2,7 +2,7 @@
    Kto ma klucz GitHuba do tego repozytorium, zapisuje zmiany dla całej rodziny. Klucz leży tylko w pamięci
    przeglądarki na jego urządzeniu i jest wysyłany wyłącznie do api.github.com. Bez klucza nic nie da się zmienić
    na stronie; „Odśwież” działa wtedy tylko na tym urządzeniu. */
-import { porownaj, czytajDate } from './zloz.mjs?v=40';
+import { porownaj, czytajDate, przeniesPola } from './zloz.mjs?v=40';
 import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj } from './zapis.mjs?v=40';
 import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=40';
 
@@ -60,7 +60,7 @@ export function dodajFilmy(dane, album, pola) {
   const i = dane.albumy.findIndex((x) => !x.filmy.length && pasuje(x, album));
   if (i < 0) { dane.albumy.push(album); return `Nowy album „${opis(album)}”, filmów: ${album.filmy.length}.`; }
   const x = dane.albumy[i];
-  dane.albumy[i] = { ...album, zdjecia: x.zdjecia, fotki: x.fotki, ukryte: x.ukryte, skasowane: x.skasowane, strony: x.strony, rok: album.rok || x.rok, miesiac: album.miesiac || x.miesiac };
+  dane.albumy[i] = przeniesPola(x, { ...album, zdjecia: x.zdjecia, fotki: x.fotki, rok: album.rok || x.rok, miesiac: album.miesiac || x.miesiac });
   if (x.wlasne) Object.assign(dane.albumy[i], { wlasne: true, nazwa: x.nazwa, rok: x.rok, miesiac: x.miesiac, rokDo: x.rokDo });
   return `Dodane filmy do albumu „${opis(dane.albumy[i])}”, filmów: ${album.filmy.length}.`;
 }
@@ -68,8 +68,14 @@ export function odlacz(dane, a0, co) {
   const i = dane.albumy.findIndex((a) => a.nazwa === a0.nazwa && a.lista === a0.lista && a.zdjecia === a0.zdjecia);
   if (i < 0) throw new Blad('Tego albumu już nie ma.');
   const a = dane.albumy[i];
-  if (co === 'filmy') dane.albumy[i] = { rok: a.rok, miesiac: a.miesiac, rokDo: a.rokDo, wlasne: a.wlasne, nazwa: a.nazwa, zdjecia: a.zdjecia, fotki: a.fotki, filmy: [] };
-  else { a.zdjecia = null; delete a.fotki; }
+  // Strony, podpisy, nagrania i usunięte zdjęcia zostają przy albumie: czego w nim nie ma, to się nie pokazuje,
+  // a po ponownym podłączeniu wraca. Tylko kotwica strony nie może wskazywać na odłączoną rzecz, bo strona by zniknęła.
+  const bezKotwic = (odlaczona) => { if (a.strony) a.strony = a.strony.map((s) => { if (!s.kot || !odlaczona(s.kot)) return s; const { kot, ...reszta } = s; return reszta; }); };
+  if (co === 'filmy') {
+    bezKotwic((k) => k.startsWith('f:'));
+    const { lista, playlista, ...reszta } = a;
+    dane.albumy[i] = { ...reszta, filmy: [] };
+  } else { bezKotwic((k) => !k.startsWith('f:')); a.zdjecia = null; delete a.fotki; delete a.dlugi; }
   if (!dane.albumy[i].zdjecia && !dane.albumy[i].filmy.length) dane.albumy.splice(i, 1);
   return 'Odłączone.';
 }
@@ -201,7 +207,7 @@ export function ustawienia(otwarty, zapiszTutaj) {
       const zrobione = (t) => (t ? new Date(t).toLocaleString('pl-PL', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' }) : 'bez daty');
       // wprost do zdjęcia, gdy znamy długi adres albumu; inaczej do całego albumu
       const wGoogle = (a, f) => { if (!a.dlugi || !f[3]) return a.zdjecia; const [adres, reszta] = a.dlugi.split('?'); return `${adres}/photo/${f[3]}${reszta ? `?${reszta}` : ''}`; };
-      const zmien = (co, a, k, napis) => async () => { if (await zrob('Zapisuję…', dlaWszystkich((d) => { zastosuj(d, { co, album: a.zdjecia, zdjecie: k }); return napis; }))) rysuj(); };
+      const zmien = (co, a, k, napis) => async () => { if (await zrob('Zapisuję…', dlaWszystkich((d) => { zastosuj(d, { co, album: a.zdjecia || a.lista, zdjecie: k }); return napis; }))) rysuj(); };
       tresc.append(el('details', { open: otwarteUsuniete, ontoggle: (e) => { otwarteUsuniete = e.target.open; } }, el('summary', { textContent: `Usunięte zdjęcia (${usuniete.length})` }),
         el('p', { textContent: 'W albumie już ich nie ma. Żeby skasować któreś także w Google, otwórz je i usuń tam. „Usuń z tej listy” niczego nie kasuje w Google, a zdjęcie nadal nie wróci do albumu.' }),
         el('div', { className: 'usuniete' }, ...usuniete.map(({ a, k, f }) => el('figure', {},

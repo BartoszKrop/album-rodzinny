@@ -10,7 +10,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { webcrypto as krypto } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
-import { zlozAlbum, porownaj, polaczZdjecia, nazwaZdjec, fotkiZdjec } from '../js/zloz.mjs';
+import { zlozAlbum, porownaj, polaczZdjecia, nazwaZdjec, fotkiZdjec, przeniesPola } from '../js/zloz.mjs';
 
 const PLIK = new URL('../dane.json', import.meta.url);
 const LISTA = new URL('../playlisty.txt', import.meta.url);
@@ -154,7 +154,13 @@ async function main() {
 
   // Ta sama sól przy tym samym haśle: zapamiętane urządzenia rodziny nie muszą go wpisywać ponownie.
   let sol;
-  try { const stare = JSON.parse(await readFile(PLIK, 'utf8')); const d = await odszyfruj(stare, haslo); sol = Buffer.from(stare.sol, 'base64'); if (JSON.stringify(d) === JSON.stringify(dane)) { console.log('Bez zmian, album jest aktualny.'); return; } } catch { /* pierwszy raz albo nowe hasło */ }
+  try {
+    const stare = JSON.parse(await readFile(PLIK, 'utf8')); const d = await odszyfruj(stare, haslo); sol = Buffer.from(stare.sol, 'base64');
+    // to, co rodzina dopisała w albumie (strony, podpisy, usunięte zdjęcia), przechodzi do nowo złożonych albumów
+    for (const a of albumy) { const s = d.albumy.find((x) => (a.lista && x.lista === a.lista) || (a.zdjecia && x.zdjecia === a.zdjecia)); if (s) przeniesPola(s, a); }
+    if (d.znaczki) dane.znaczki = d.znaczki;
+    if (JSON.stringify(d) === JSON.stringify(dane)) { console.log('Bez zmian, album jest aktualny.'); return; }
+  } catch { /* pierwszy raz albo nowe hasło */ }
   await writeFile(PLIK, JSON.stringify(await zaszyfruj(dane, haslo, sol)) + '\n');
   console.log(`Gotowe. Albumów: ${albumy.length}, filmów: ${albumy.reduce((n, a) => n + a.filmy.length, 0)}, albumów ze zdjęciami: ${albumy.filter((a) => a.zdjecia).length}.`);
 }

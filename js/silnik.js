@@ -30,13 +30,16 @@
     // miesiąc cyfrą rzymską, jak w papierowym albumie: „II 2006”; czytnikom ekranu i wyszukiwarce podajemy słowo
     const zMies = a.miesiac && a.rok.length === 4; // przy zakresie lat miesiąc się nie mieści
     a.data = zMies ? `${RZYMSKIE[a.miesiac - 1]} ${a.rok}` : a.rok; a.dataSlownie = zMies ? `${MIESIACE[a.miesiac - 1]} ${a.rok}` : a.rok;
-    a.adres = a.zdjecia;
+    a.adres = a.zdjecia || a.lista; // klucz albumu w zapisywanych zmianach
     a.zdjecia = /^https:\/\//.test(a.zdjecia || '') ? esc(a.zdjecia) : null;
     // zdjęcia z udostępnionego albumu; kod trafia do adresu, więc przepuszczamy tylko bezpieczne znaki
     // „wszystkie” razem z usuniętymi: podział na strony liczymy z nich, żeby usunięcie nie przetasowało albumu
     a.wszystkie = (a.zdjecia ? a.fotki || [] : []).filter((z) => /^[\w-]+$/.test(z[0])).map(([kod, w, h, id]) => ({ foto: true, klucz: id || kod, baza: `https://lh3.googleusercontent.com/pw/${kod}`, miniatura: `https://lh3.googleusercontent.com/pw/${kod}=w640`, w: Number(w) || 4, h: Number(h) || 3, tytul: '', surowy: '', czas: '' }));
+    a.wszystkie.forEach((f) => ustawPodpis(f, (a.podpisy || {})[f.klucz]));
     a.filmy.forEach((f) => { f.surowy = f.tytul; f.tytul = esc(f.tytul); f.czas = esc(f.czas || ''); });
   });
+  // podpis zostaje surowy (nie HTML): kto go wstawia na stronę, ten zamienia znaki specjalne
+  function ustawPodpis(f, p) { f.podpis = p && p.t ? String(p.t) : ''; f.podpisNaStronie = !!(f.podpis && p.s); }
   const FILMY = new Map();
   for (const a of D.albumy) {
     a.filmy.forEach((f, i) => { f.id = `${a.id}-${i + 1}`; f.album = a; f.nr = i; FILMY.set(f.id, f); });
@@ -57,6 +60,18 @@
   const ileFilmow = (n) => odmien(n, 'film', 'filmy', 'filmów');
   const ileW = (a) => (a.filmy.length ? ileFilmow(a.filmy.length) : a.fotki.length ? odmien(a.fotki.length, 'zdjęcie', 'zdjęcia', 'zdjęć') : 'zdjęcia');
   const uprosc = (t) => t.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  // pierwsza z rzeczy o podanych kluczach, która jest w albumie (zdjęcie: klucz, film: „f:” i numer z YouTube)
+  const rzecz = (a, klucze) => { for (const k of klucze) { const f = String(k).startsWith('f:') ? a.filmy.find((x) => `f:${x.yt}` === k) : a.fotki.find((x) => x.klucz === k); if (f) return f; } return null; };
+  // ---------- zakładka: ostatnio oglądana strona, tylko na tym urządzeniu ----------
+  const ZAKLADKA = 'album-zakladka';
+  // adres albumu to link rodziny, więc w pamięci zostaje tylko jego krótki skrót
+  const skrot = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
+  function czytajZakladke() {
+    let z = null; try { z = JSON.parse(localStorage.getItem(ZAKLADKA)); } catch { /* brak albo tryb prywatny */ }
+    // po dołączeniu zdjęć do filmów adres albumu się zmienia, dlatego sprawdzamy też playlistę
+    const a = z && D.albumy.find((x) => [x.adres, x.lista].some((v) => v && skrot(v) === z.a));
+    return a ? { a, f: rzecz(a, [z.k]) } : null;
+  }
 
   // ---------- ikony ----------
   const ik = (d, x = '') => `<svg class="ik" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}${x}</svg>`;
@@ -153,6 +168,26 @@
         }
       }
       widoki.ileStron = nrStrony;
+      pokazZakladke();
+    }
+    function pokazZakladke() {
+      const z = czytajZakladke();
+      for (const w of widoki) if (w.rodzaj === 'spis') for (const s of w.strony) {
+        const b = $('.zakladka', s.el); if (!b) continue;
+        b.hidden = !z;
+        if (z) { $('.zk-nazwa', b).textContent = z.a.surowaNazwa; b.setAttribute('aria-label', `Wróć, gdzie skończyłeś: ${z.a.surowaNazwa}`); }
+      }
+    }
+    // zapis dopiero, gdy ktoś chwilę zostanie na stronie, a nie przy każdej przewracanej kartce
+    let zegarZakladki;
+    function zapamietaj(w) {
+      clearTimeout(zegarZakladki);
+      const f = w.rodzaj === 'album' && FILMY.get((w.filmy || [])[0]);
+      if (!f || !w.album.adres) return;
+      zegarZakladki = setTimeout(() => {
+        try { localStorage.setItem(ZAKLADKA, JSON.stringify({ a: skrot(w.album.adres), k: f.foto ? f.klucz : `f:${f.yt}` })); } catch { /* tryb prywatny */ }
+        pokazZakladke();
+      }, 1200);
     }
     function szukajWidoku(k) {
       if (k.rodzaj === 'okladka') return 0;
@@ -183,6 +218,7 @@
       const wl = (akcja, tak) => $$(`[data-akcja="${akcja}"]`).forEach((b) => b.tagName === 'BUTTON' && b.setAttribute('aria-disabled', String(!tak)));
       wl('poprzednia', akt > 0); wl('nastepna', akt < widoki.length - 1); wl('spis', w.rodzaj !== 'spis');
       if (K.poZmianie) K.poZmianie(w, widoki);
+      zapamietaj(w);
       document.dispatchEvent(new CustomEvent('album-widok'));
       w.strony.forEach((s) => doczytaj(s.el));
       const nast = widoki[akt + 1]; if (nast) setTimeout(() => nast.strony.forEach((s) => doczytaj(s.el)), akt ? 700 : 0);
@@ -328,6 +364,7 @@
       if (akcja === 'otworz') idz(1, { fokus: true });
       if (akcja === 'spis') idz(szukajWidoku({ rodzaj: 'spis' }));
       if (akcja === 'szukaj') szukaj();
+      if (akcja === 'zakladka' && !ruch) { const z = czytajZakladke(); if (z) idz(szukajWidoku({ rodzaj: 'album', album: z.a.id, film: z.f && z.f.id }), { fokus: true }); }
       if (akcja.startsWith('rok-') && !ruch) { // wybór roku w spisie
         K.filtrujRok(akcja.slice(4)); zbuduj(); akt = szukajWidoku({ rodzaj: 'spis' }); K.ustaw(widoki[akt], widoki); poZmianie({ cicho: true });
         const g = $('.lata', scena); if (g) g.focus({ preventScroll: true });
@@ -442,14 +479,32 @@
     });
 
     // ---------- wyszukiwarka ----------
-    const indeks = [...FILMY.values()].filter((f) => !f.foto).map((f) => ({ f, t: uprosc(`${f.surowy} ${f.album.surowaNazwa} ${f.album.dataSlownie}`) }));
+    const GRUPY = [['Albumy', 'album', 'albumy', 'albumów'], ['Filmy', 'film', 'filmy', 'filmów'], ['Zdjęcia', 'zdjęcie', 'zdjęcia', 'zdjęć'], ['Strony', 'strona', 'strony', 'stron']];
+    // Indeks powstaje przy otwarciu okna, nie na starcie. „w” to własny tekst rzeczy, „t” razem z nazwą i datą albumu.
+    function indeks() {
+      const g = [[], [], [], []];
+      for (const a of D.albumy) {
+        const tlo = uprosc(`${a.surowaNazwa} ${a.dataSlownie}`);
+        const ile = [a.filmy.length && ileFilmow(a.filmy.length), a.fotki.length && odmien(a.fotki.length, 'zdjęcie', 'zdjęcia', 'zdjęć')].filter(Boolean).join(', ') || 'zdjęcia';
+        g[0].push({ a, m: a.filmy[0] || a.fotki[0], t: tlo, tytul: () => a.nazwa, opis: `album, ${a.dataSlownie}, ${ile}` });
+        for (const f of a.filmy) g[1].push({ a, m: f, f, t: `${uprosc(f.surowy)} ${tlo}`, tytul: () => f.tytul, czas: f.czas });
+        for (const f of a.fotki) if (f.podpis) { const w = uprosc(f.podpis); g[2].push({ a, m: f, f, w, t: `${w} ${tlo}`, tytul: () => esc(f.podpis), opis: `podpis zdjęcia, ${a.nazwa}, ${a.dataSlownie}` }); }
+        for (const s of a.strony || []) {
+          const napisy = (s.t || []).map((e) => String(e.t)), f = napisy.length && rzecz(a, s.z || []);
+          if (!f) continue; // strony bez ani jednego widocznego zdjęcia albo filmu nie ma w albumie
+          const w = uprosc(napisy.join(' '));
+          g[3].push({ a, m: f, f, w, t: `${w} ${tlo}`, tytul: (slowa) => esc(napisy.find((n) => slowa.some((x) => uprosc(n).includes(x))) || napisy[0]), opis: `napis na stronie, ${a.nazwa}, ${a.dataSlownie}` });
+        }
+      }
+      return g;
+    }
     function szukaj() {
       if (okna.length) return;
-      const wroc = document.activeElement;
-      const el = wezel(`<div class="okno szukaj" role="dialog" aria-modal="true" aria-label="Szukaj filmu">
+      const wroc = document.activeElement, wszystko = indeks();
+      const el = wezel(`<div class="okno szukaj" role="dialog" aria-modal="true" aria-label="Szukaj">
         <div class="tlo" data-zamknij></div>
         <div class="karta-szukaj">
-          <div class="szukaj-gora"><h2>Szukaj filmu</h2><button type="button" class="guzik" data-zamknij>${IKONY.zamknij}<span>Zamknij</span></button></div>
+          <div class="szukaj-gora"><h2>Szukaj</h2><button type="button" class="guzik" data-zamknij>${IKONY.zamknij}<span>Zamknij</span></button></div>
           <label for="fraza">Rok, miejsce albo okazja</label>
           <div class="pole">${IKONY.lupa}<input id="fraza" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="np. zakopane albo 2009"></div>
           <p class="szukaj-stan" role="status"></p>
@@ -461,13 +516,18 @@
         const slowa = uprosc(pole.value).split(' ').filter(Boolean);
         lista.replaceChildren();
         if (!slowa.length) { stan.textContent = 'Wielkość liter i polskie znaki nie mają znaczenia.'; return; }
-        const w = indeks.filter((x) => slowa.every((s) => x.t.includes(s))).map((x) => x.f);
-        stan.textContent = w.length ? `Znaleziono ${ileFilmow(w.length)}` : `Żaden tytuł nie zawiera „${pole.value.trim()}”. Spróbuj samego roku, np. 2009.`;
-        for (const f of w) {
-          const li = wezel(`<li><button type="button">${mini(f)}<span class="w-tytul">${f.tytul}</span><span class="w-czas">${f.czas}</span></button></li>`);
-          li.firstElementChild.addEventListener('click', () => { wybrany = f; zamknijOkno(); });
-          lista.append(li);
-        }
+        // podpis i napis muszą same zawierać choć jedno ze słów, inaczej nazwa albumu wyciągnęłaby wszystkie
+        const g = wszystko.map((l) => l.filter((x) => slowa.every((s) => x.t.includes(s)) && (x.w === undefined || slowa.some((s) => x.w.includes(s)))));
+        const ile = g.map((l, i) => l.length && odmien(l.length, ...GRUPY[i].slice(1))).filter(Boolean);
+        stan.textContent = ile.length ? `Znaleziono ${ile.length > 1 ? `${ile.slice(0, -1).join(', ')} i ${ile[ile.length - 1]}` : ile[0]}` : `Nic nie pasuje do „${pole.value.trim()}”. Spróbuj krótszego słowa albo samego roku, np. 2009.`;
+        g.forEach((l, i) => {
+          if (l.length && ile.length > 1) lista.append(wezel(`<li class="grupa"><h3>${GRUPY[i][0]}</h3></li>`));
+          for (const x of l) {
+            const li = wezel(`<li><button type="button"${x.opis ? ' class="dwie"' : ''}>${x.m ? mini(x.m) : '<span class="mini"></span>'}<span class="w-tytul">${x.tytul(slowa)}${x.opis ? `<small>${x.opis}</small>` : ''}</span>${x.czas !== undefined ? `<span class="w-czas">${x.czas}</span>` : ''}</button></li>`);
+            li.firstElementChild.addEventListener('click', () => { wybrany = x; zamknijOkno(); });
+            lista.append(li);
+          }
+        });
         doczytaj(lista);
       };
       pole.addEventListener('input', odswiez);
@@ -481,7 +541,8 @@
       $$('[data-zamknij]', el).forEach((b) => b.addEventListener('click', zamknijOkno));
       odswiez();
       otworzOkno(el, async () => {
-        if (wybrany) idz(szukajWidoku({ rodzaj: 'album', album: wybrany.album.id, film: wybrany.id }), { film: wybrany.id });
+        const f = wybrany && wybrany.f, id = f && f.id;
+        if (wybrany) idz(szukajWidoku({ rodzaj: 'album', album: wybrany.a.id, film: id }), id ? { film: id } : { fokus: true });
         else if (wroc && wroc.isConnected) wroc.focus({ preventScroll: true });
         await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: bezRuchu.matches ? 80 : 160, fill: 'forwards' }).finished;
       });
@@ -525,9 +586,11 @@
       const L = pierwsze.album.fotki, el = wezel(`<div class="okno lupa" role="dialog" aria-modal="true" aria-label="Zdjęcie w powiększeniu">
         <div class="lu-tlo"></div>
         <div class="lu-gora"><p role="status"></p><button type="button" class="guzik lu-zamknij">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>
-        <div class="lu-ekran"><figure class="lu-odbitka"><img class="lu-mala" alt="" referrerpolicy="no-referrer" draggable="false"><img class="lu-duza" alt="" referrerpolicy="no-referrer" draggable="false"><p class="lu-blad" hidden>Nie udało się wczytać zdjęcia.</p></figure>
+        <div class="lu-ekran"><figure class="lu-odbitka"><img class="lu-mala" alt="" referrerpolicy="no-referrer" draggable="false"><img class="lu-duza" alt="" referrerpolicy="no-referrer" draggable="false"><p class="lu-blad" hidden>Nie udało się wczytać zdjęcia.</p><figcaption class="lu-podpis" hidden><span class="lu-tekst" tabindex="0"></span><span class="lu-skad"></span></figcaption></figure>
           <button type="button" class="guzik lu-strzalka" data-krok="-1" aria-label="Poprzednie zdjęcie">${IKONY.lewo}</button><button type="button" class="guzik lu-strzalka" data-krok="1" aria-label="Następne zdjęcie">${IKONY.prawo}</button></div>
-        <div class="lu-dol"><a href="${pierwsze.album.zdjecia}" target="_blank" rel="noopener noreferrer">Otwórz w Zdjęciach Google</a>${mozeZmieniac() ? '<button type="button" class="lu-usun">Usuń zdjęcie</button>' : ''}</div></div>`);
+        ${mozeZmieniac() ? `<form class="lu-forma" hidden><label for="lu-pole">Kto, gdzie, kiedy</label><textarea id="lu-pole" maxlength="200" rows="2" enterkeyhint="done"></textarea>
+          <div class="lu-rzad"><label class="lu-na"><input type="checkbox"><span>Pokaż też na stronie albumu</span></label><span class="lu-przyciski"><button type="button" class="guzik lu-anuluj">Anuluj</button><button type="submit" class="guzik lu-zapisz">Zapisz</button></span></div></form>` : ''}
+        <div class="lu-dol">${L.length > 1 ? `<button type="button" class="guzik lu-pokaz">${IKONY.graj}<span>Pokaz</span></button>` : ''}${mozeZmieniac() ? '<button type="button" class="guzik lu-pisz"></button>' : ''}<a href="${pierwsze.album.zdjecia}" target="_blank" rel="noopener noreferrer">Otwórz w Zdjęciach Google</a>${mozeZmieniac() ? '<button type="button" class="lu-usun">Usuń zdjęcie</button>' : ''}</div></div>`);
       const ekran = $('.lu-ekran', el), odbitka = $('.lu-odbitka', el), mala = $('.lu-mala', el), img = $('.lu-duza', el), blad = $('.lu-blad', el), licznik = $('.lu-gora p', el);
       const lekko = () => document.body.classList.contains('lekki');
       kotwica = { ...kotwica, film: pierwsze.id }; // po obrocie i zamknięciu wraca strona z tym zdjęciem
@@ -537,14 +600,60 @@
       // miniatura z kartki jest już wczytana, więc widać ją od razu
       const naKartce = (f) => [...scena.querySelectorAll(`[data-film="${f.id}"] .mini`)].find((m) => { const r = m.getBoundingClientRect(); return r.width && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; });
       let i = pierwsze.n, zegar = 0;
+      const napis = $('.lu-podpis', el), forma = $('.lu-forma', el), pisz = $('.lu-pisz', el);
+      let pisze = false, trwaPokaz = null, zamkniete = false;
       const wymierz = () => {
         const f = L[i], a = (f.w && f.h) ? f.w / f.h : img.naturalWidth ? img.naturalWidth / img.naturalHeight : 4 / 3;
         const bokiem = ekran.clientWidth > 700 ? 84 : 8, W = Math.max(60, ekran.clientWidth - 2 * bokiem - 20), H = Math.max(60, ekran.clientHeight - 24);
-        const w = Math.round(Math.min(W, H * a)), h = Math.round(w / a);
-        odbitka.style.width = `${w + 20}px`; odbitka.style.height = `${h + 20}px`;
+        let w = Math.round(Math.min(W, H * a)), h = Math.round(w / a), pod = 0, szer = w;
+        // podpis zabiera miejsce zdjęciu od dołu; dwa przebiegi, bo węższa odbitka to więcej linijek
+        for (let n = 0; f.podpis && n < 2; n++) {
+          szer = Math.max(w, Math.min(W, 300)); napis.style.width = `${szer}px`; pod = napis.offsetHeight;
+          w = Math.round(Math.min(W, Math.max(40, H - pod) * a)); h = Math.round(w / a);
+        }
+        szer = f.podpis ? Math.max(w, Math.min(W, 300)) : w;
+        if (f.podpis) { napis.style.width = `${szer}px`; pod = napis.offsetHeight; }
+        odbitka.style.setProperty('--pod', `${pod}px`);
+        odbitka.style.width = `${szer + 20}px`; odbitka.style.height = `${h + 20 + pod}px`;
+      };
+      const opisz = () => {
+        const f = L[i];
+        napis.hidden = !f.podpis;
+        $('.lu-tekst', napis).textContent = f.podpis; $('.lu-tekst', napis).scrollTop = 0;
+        $('.lu-skad', napis).innerHTML = `${f.album.nazwa}, ${f.album.dataSlownie}`;
+        if (pisz) pisz.textContent = f.podpis ? 'Popraw podpis' : 'Dodaj podpis';
       };
       const usun = $('.lu-usun', el); if (usun) usun.addEventListener('click', () => zapytajUsun(L[i]));
-      odbitka.addEventListener('dblclick', () => { if (mozeZmieniac()) zapytajUsun(L[i]); });
+      odbitka.addEventListener('dblclick', (e) => { if (mozeZmieniac() && !pisze && !e.target.closest('.lu-podpis')) zapytajUsun(L[i]); });
+      // ---------- podpis ----------
+      const koniecPisania = () => {
+        if (!pisze) return;
+        pisze = false; el.classList.remove('pisze'); forma.hidden = true; wymierz();
+        pisz.focus({ preventScroll: true });
+      };
+      if (forma) {
+        const tekst = $('textarea', forma), naStronie = $('input', forma);
+        pisz.addEventListener('click', () => {
+          pisze = true; el.classList.add('pisze'); forma.hidden = false;
+          tekst.value = L[i].podpis; naStronie.checked = L[i].podpisNaStronie;
+          wymierz(); tekst.focus();
+        });
+        $('.lu-anuluj', forma).addEventListener('click', koniecPisania);
+        tekst.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('.lu-zapisz', forma).click(); } });
+        forma.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const f = L[i], a = f.album, t = tekst.value.replace(/\s+/g, ' ').trim().slice(0, 200), s = t && naStronie.checked ? 1 : 0;
+          if (t !== f.podpis || !!s !== f.podpisNaStronie) {
+            a.podpisy = { ...a.podpisy };
+            if (t) a.podpisy[f.klucz] = s ? { t, s } : { t }; else delete a.podpisy[f.klucz];
+            ustawPodpis(f, a.podpisy[f.klucz]);
+            przelicz(a); // strona pod spodem przebuduje się po zamknięciu powiększenia
+            window.ALBUM.zmien({ co: 'podpis', album: a.adres, zdjecie: f.klucz, t, s }, powiedz);
+            opisz();
+          }
+          koniecPisania();
+        });
+      }
       const wczytaj = () => { img.src = adres(L[i]); };
       const pokaz = (zwloka = 0) => {
         const f = L[i], m = naKartce(f), z = m && m.querySelector('img');
@@ -553,9 +662,9 @@
         if (mala.getAttribute('src') !== src) mala.src = src;
         img.alt = `Zdjęcie ${i + 1} z ${L.length}`; licznik.textContent = `${i + 1} z ${L.length}`;
         $$('[data-krok]', el).forEach((b) => b.setAttribute('aria-disabled', String(!L[i + Number(b.dataset.krok)])));
-        wymierz(); clearTimeout(zegar); if (zwloka) zegar = setTimeout(wczytaj, zwloka); else wczytaj();
+        opisz(); wymierz(); clearTimeout(zegar); if (zwloka) zegar = setTimeout(wczytaj, zwloka); else wczytaj();
       };
-      const krok = (o) => { if (L[i + o]) { i += o; pokaz(); if (!bezRuchu.matches) odbitka.animate([{ opacity: .3, transform: `translateX(${o * (lekko() ? 0 : 24)}px)` }, { opacity: 1, transform: 'none' }], { duration: lekko() ? 100 : 180, easing: 'ease-out' }); } };
+      const krok = (o) => { if (!pisze && L[i + o]) { i += o; pokaz(); if (!bezRuchu.matches) odbitka.animate([{ opacity: .3, transform: `translateX(${o * (lekko() ? 0 : 24)}px)` }, { opacity: 1, transform: 'none' }], { duration: lekko() ? 100 : 180, easing: 'ease-out' }); } };
       img.addEventListener('error', () => { if (img.getAttribute('src')) blad.hidden = false; });
       img.addEventListener('load', () => {
         const to = img.src; (img.decode ? img.decode() : Promise.resolve()).catch(() => {}).then(() => { if (img.src === to) img.classList.add('jest'); });
@@ -563,31 +672,59 @@
         for (const o of [1, -1]) if (L[i + o]) { const n = new Image(); n.referrerPolicy = 'no-referrer'; n.src = adres(L[i + o]); }
       });
       $$('[data-krok]', el).forEach((b) => b.addEventListener('click', () => krok(Number(b.dataset.krok))));
-      el.addEventListener('keydown', (e) => { const o = { ArrowLeft: -1, ArrowRight: 1, PageUp: -1, PageDown: 1 }[e.key]; if (o) { e.preventDefault(); krok(o); } });
+      // ten nasłuch stoi przed tym z otworzOkno, więc Escape w trakcie pisania tylko anuluje pisanie
+      el.addEventListener('keydown', (e) => {
+        if (pisze) { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); koniecPisania(); } return; }
+        const o = { ArrowLeft: -1, ArrowRight: 1, PageUp: -1, PageDown: 1 }[e.key];
+        if (o) { e.preventDefault(); if (trwaPokaz) trwaPokaz.krok(o); else krok(o); }
+      });
+      // ---------- pokaz zdjęć ----------
+      const bPokaz = $('.lu-pokaz', el);
+      let laduje = false;
+      if (bPokaz) bPokaz.addEventListener('click', async () => {
+        if (trwaPokaz || laduje || pisze) return;
+        laduje = true;
+        // o pełny ekran trzeba poprosić od razu po dotknięciu; iPhone go nie ma i pokaz działa bez niego
+        const pelny = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (pelny) try { const p = pelny.call(el); if (p) p.catch(() => {}); } catch { /* bez pełnego ekranu */ }
+        try {
+          const m = await import('./pokaz.js?v=40');
+          if (!zamkniete) trwaPokaz = m.pokaz({ el, fotki: L, od: i, adres, ikony: IKONY, zamknij: () => zamknijOkno(), zmiana: (n) => { i = n; } });
+        } catch {
+          if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+          powiedz('Nie udało się wczytać pokazu. Sprawdź internet.');
+        }
+        laduje = false;
+      });
       let x0 = null;
       ekran.addEventListener('touchstart', (e) => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
       ekran.addEventListener('touchend', (e) => { const dx = x0 === null ? 0 : e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) krok(dx < 0 ? 1 : -1); x0 = null; });
       $('.lu-zamknij', el).addEventListener('click', zamknijOkno);
-      ekran.addEventListener('click', (e) => { if (e.target === ekran) zamknijOkno(); }); // dotknięcie tła obok zdjęcia zamyka
+      ekran.addEventListener('click', (e) => { if (e.target === ekran && !pisze) zamknijOkno(); }); // dotknięcie tła obok zdjęcia zamyka
       // zdjęcie wyrasta ze swojego miejsca na kartce i tam wraca; tylko transform i opacity
       const skad = (m) => {
         const r = m.getBoundingClientRect(), d = odbitka.getBoundingClientRect(), s = Math.max(r.width / d.width, r.height / d.height);
         return `translate(${r.left + r.width / 2 - d.left - d.width / 2}px, ${r.top + r.height / 2 - d.top - d.height / 2}px) scale(${s})`;
       };
-      const naRozmiar = () => wymierz();
+      const naRozmiar = () => { el.classList.toggle('ciasno', el.clientHeight < 430); if (el.isConnected) wymierz(); };
       addEventListener('resize', naRozmiar);
+      // klawiatura iPhone'a zmniejsza okno bez zdarzenia „resize”
+      const straznik = window.ResizeObserver && new ResizeObserver(naRozmiar);
+      if (straznik) straznik.observe(ekran);
       film = true; // obrót ekranu przebuduje album dopiero po zamknięciu
       otworzOkno(el, async () => {
-        removeEventListener('resize', naRozmiar); clearTimeout(zegar);
+        removeEventListener('resize', naRozmiar); clearTimeout(zegar); if (straznik) straznik.disconnect();
+        zamkniete = true; const poPokazie = !!trwaPokaz; if (trwaPokaz) trwaPokaz.koniec();
         film = false; przebuduj();
         const g = $(`[data-film="${pierwsze.id}"]`, scena); if (g) g.focus({ preventScroll: true });
-        const m = !bezRuchu.matches && !lekko() && naKartce(L[i]);
+        const m = !poPokazie && !bezRuchu.matches && !lekko() && naKartce(L[i]); // po pokazie ekran dopiero wraca do rozmiaru
         if (m) {
           const opcje = { duration: 220, easing: 'cubic-bezier(.3,.1,.2,1)', fill: 'forwards' };
           for (const x of $$('.lu-tlo, .lu-gora, .lu-dol, .lu-strzalka', el)) x.animate([{ opacity: 0 }], opcje);
           await odbitka.animate([{ transform: 'none' }, { transform: skad(m) }], opcje).finished;
         } else await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: bezRuchu.matches ? 80 : 140, fill: 'forwards' }).finished;
       });
+      document.fonts.load('26px Caveat', 'Zażółć').then(() => { if (el.isConnected) wymierz(); }, () => {});
       const zrodlo = naKartce(pierwsze);
       pokaz(bezRuchu.matches ? 0 : 280); $('.lu-zamknij', el).focus({ preventScroll: true });
       if (bezRuchu.matches || !zrodlo) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
