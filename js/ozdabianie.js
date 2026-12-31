@@ -151,7 +151,7 @@
   let narzedzia = null, sa = false;
   const wczytajNarzedzia = () => narzedzia || (narzedzia = new Promise((ok) => {
     const s = document.createElement('script');
-    s.src = 'js/narzedzia.js?v=41';
+    s.src = 'js/narzedzia.js?v=42';
     s.onload = () => { sa = true; ok(); };
     s.onerror = () => { s.remove(); narzedzia = null; ok(); };
     document.body.append(s);
