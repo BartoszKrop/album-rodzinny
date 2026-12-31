@@ -1097,8 +1097,12 @@
       postep(t) {
         const x = tryb.W * (1 - t * 1.04);
         if (!gotowe) wstecz = t > .5;
-        S.karta.katy(wstecz ? katyTelefon(x, t, PASKI, opada(t)) : katyTelefon(x, t));
-        if (!gotowe) { gotowe = true; S.karta.pokaz(true); wstaw(S.prawa, oznacz(b.strony[0], '')); }
+        // „dalej”: na koniec za pion. WebKit (Safari) potrafi zgubić perspektywę z #scena i wtedy kartka nie schodziła z ekranu:
+        // zostawała przy grzbiecie jako wąski prostokąt i po chwili znikała.
+        const zaPion = 7 * Math.pow(miedzy(0, t * 2 - 1, 1), 2);
+        S.karta.katy(wstecz ? katyTelefon(x, t, PASKI, opada(t)) : katyTelefon(x, t).map((k) => k + zaPion));
+        S.karta.pokaz(wstecz || t < 1);
+        if (!gotowe) { gotowe = true; wstaw(S.prawa, oznacz(b.strony[0], '')); }
         S.cP.style.opacity = .5 * (1 - t);
       }, koniec() {}
     };
