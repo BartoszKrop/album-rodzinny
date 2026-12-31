@@ -895,7 +895,7 @@
      a drobna różnica kątów między nimi daje wygięcie papieru. */
   const PASKI = 9;
   function giecie(el, u) {
-    const N = PASKI, w = u.W / N, paski = []; let rodzic = el;
+    const N = PASKI, w = u.W / N, paski = []; let rodzic = el, zegar;
     for (let i = 0; i < N; i++) {
       const p = wezel(`<div class="pas"><div class="przod"><div class="tu"></div><div class="mrok"></div></div><div class="tyl"><div class="tu"></div><div class="mrok"></div></div></div>`);
       // zakładka na sąsiedni pasek: przy węższej w skali 125–150% było widać jasne pionowe kreski
@@ -905,10 +905,14 @@
       pt.style.cssText = `left:${-i * w}px`; tt.style.cssText = `left:${-(N - 1 - i) * w + zak}px`; // tył jest odbity, więc zakładkę ma z drugiej strony
       rodzic.append(p); rodzic = p; paski.push({ p, pt, pm, tt, tm });
     }
-    const kopia = (s) => { if (!s) return []; const k = s.el.cloneNode(true); k.querySelectorAll('img').forEach((o) => { o.decoding = 'sync'; }); k.querySelectorAll('.mini:not(.gotowa)').forEach((m) => m.classList.remove('wdrodze')); return [k]; };
+    // Każdy pasek dostaje tylko to, co na nim widać: 18 kopii całej strony zacinało sam początek ruchu.
+    const poza = (e, x) => { const l = parseFloat(e.style.left), sz = parseFloat(e.style.width), wy = parseFloat(e.style.height); return Math.abs(l + sz / 2 - x - w / 2) > w / 2 + Math.hypot(sz, wy) / 2 + 30; }; // przekątna, bo rzecz bywa obrócona; bez wymiarów wychodzi NaN i rzecz zostaje
+    const kopia = (s, x) => { if (!s) return []; const k = s.el.cloneNode(false); for (const e of s.el.children) if (!e.matches('.foto, .naklejka, .kolka') || !poza(e, x)) k.append(e.cloneNode(true)); k.querySelectorAll('img').forEach((o) => { o.decoding = 'sync'; }); k.querySelectorAll('.mini:not(.gotowa)').forEach((m) => m.classList.remove('wdrodze')); return [k]; };
     return {
-      wloz(przod, tyl) { for (const q of paski) { q.pt.replaceChildren(...kopia(przod)); q.tt.replaceChildren(...kopia(tyl)); } },
-      pokaz(tak) { el.classList.toggle('widac', tak); if (!tak) el.style.opacity = ''; },
+      wloz(przod, tyl) { paski.forEach((q, i) => { q.pt.replaceChildren(...kopia(przod, i * w)); q.tt.replaceChildren(...kopia(tyl, (N - 1 - i) * w)); }); },
+      pokaz(tak) { clearTimeout(zegar); el.classList.toggle('widac', tak); if (!tak) el.style.opacity = ''; },
+      // leży jeszcze chwilę na prawdziwej stronie, aż ta się pod nią narysuje: inaczej zdjęcia i naklejki doskakiwały po ruchu
+      zejdz() { clearTimeout(zegar); zegar = setTimeout(() => this.pokaz(false), 120); },
       katy(a) { // kąt każdego paska względem stołu, w stopniach
         // jeden odcień dla całej kartki: osobny na każdym pasku było widać jako jasne i ciemne pionowe pasy
         const m = Math.sin(a[N >> 1] * Math.PI / 180);
@@ -957,7 +961,7 @@
     S.ksiega.style.setProperty('--kP', warstw(1 - gdzie)); S.ksiega.style.setProperty('--kL', warstw(gdzie));
     const zam = w.rodzaj === 'okladka', stol = tryb.tryb === 'stol';
     for (const c of [S.cL, S.cP]) c.style.opacity = 0;
-    S.karta.pokaz(false); S.perg.pokaz(false); S.lico.style.transform = '';
+    S.karta.zejdz(); S.perg.pokaz(false); S.lico.style.transform = '';
     S.ksiega.classList.toggle('otwarta', !zam);
     S.ksiega.style.transform = kamera(zam ? 0 : 1);
     pasek.style.opacity = '';
@@ -974,6 +978,7 @@
 
   // Otwieranie okładki: obrót okładki i zbliżenie to jeden ciągły ruch, bez podmiany obrazu.
   function otwieranie(b) {
+    S.karta.pokaz(false);
     const stol = tryb.tryb === 'stol';
     if (lekki()) {
       wstaw(S.prawa, stol ? oznacz(b.strony[1], 'p') : oznacz(b.strony[0], ''));
@@ -1023,19 +1028,23 @@
         S.karta.katy(katy(t));
         const g = miedzy(0, (t - .07) / .93, 1); S.perg.katy(katy(g)); S.perg.krycie(.85 * miedzy(0, t / .1, 1) * miedzy(0, (1 - t) / .2, 1));
         if (!gotowe) { gotowe = true; S.karta.pokaz(true); S.perg.pokaz(true); wstaw(S.lewa, oznacz(a.strony[0], 'l')); wstaw(S.prawa, oznacz(b.strony[1], 'p')); }
-        S.cP.style.opacity = .55 * (1 - t) * (1 - t); S.cL.style.opacity = t > .5 ? .6 * Math.sin(t * Math.PI) : 0;
+        S.cP.style.opacity = .55 * (1 - t) * (1 - t); S.cL.style.opacity = t > .5 ? -.6 * Math.sin(2 * t * Math.PI) : 0; // narasta od zera, bo skok w połowie drogi wyglądał jak mrugnięcie
       }, koniec() {}
     };
   }
   // Telefon: wolny brzeg kartki trzyma się palca, grzbiet jest przy lewej krawędzi ekranu.
-  function katyTelefon(x, t) {
-    const P = 1700, W = tryb.W, c = W / 2, w = W / PASKI, zg = 30 * Math.sin(Math.PI * Math.min(1, t)); let a = 0, b = 125, k;
+  // P: odległość oka. Pergamin jest półprzezroczysty, więc przeglądarka rysuje go płasko, bez perspektywy, i tak trzeba go liczyć.
+  function katyTelefon(x, t, P = 1700) {
+    const W = tryb.W, c = W / 2, w = W / PASKI, zg = 30 * Math.sin(Math.PI * Math.min(1, t)); let a = 0, b = 125, k;
     for (let i = 0; i < 18; i++) {
       const m = (a + b) / 2; let X = 0, Z = 0; k = katyKartki(m, zg, 180);
       for (const s of k) { X += w * Math.cos(s * Math.PI / 180); Z += w * Math.sin(s * Math.PI / 180); }
       if (c + (X - c) * P / (P - Z) > x) a = m; else b = m;
     }
-    return k;
+    // W perspektywie brzeg jest przy krawędzi ekranu także przy uniesieniu o kilkanaście stopni i to je znajduje szukanie.
+    // Bez wygładzenia kartka na starcie podskakiwała, a przy cofaniu na końcu nagle opadała.
+    const e = Math.min(1, t / .12), ile = e * (2 - e);
+    return k.map((s) => s * ile);
   }
   function przejscieTelefon(a, b) {
     if (a.rodzaj === 'okladka') return otwieranie(b);
@@ -1049,10 +1058,9 @@
       postep(t) {
         const x = tryb.W * (1 - t * 1.04);
         S.karta.katy(katyTelefon(x, t));
-        const g = Math.max(0, (t - .09) / .91); S.perg.katy(katyTelefon(tryb.W * (1 - g * 1.04), g)); S.perg.krycie(.8 * miedzy(0, t / .15, 1) * miedzy(0, (1 - t) / .3, 1));
+        const g = Math.max(0, (t - .09) / .91); S.perg.katy(katyTelefon(tryb.W * (1 - g * 1.04), g, 1e9)); S.perg.krycie(.8 * miedzy(0, t / .15, 1) * miedzy(0, (1 - t) / .3, 1));
         if (!gotowe) { gotowe = true; S.karta.pokaz(true); S.perg.pokaz(true); wstaw(S.prawa, oznacz(b.strony[0], '')); }
         S.cP.style.opacity = .5 * (1 - t);
-        S.karta.krycie(1 - miedzy(0, (t - .9) / .1, 1));
       }, koniec() {}
     };
   }
