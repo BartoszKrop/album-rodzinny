@@ -89,8 +89,7 @@ img { display: block; }
 .lekki .lico { backface-visibility: visible; -webkit-backface-visibility: visible; }
 .lekki .lico .tu { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 /* lecąca kartka ma być widoczna: cienki brzeg, cień i lekkie przyciemnienie (jednolite, więc tanie) */
-.lekki.w-ruchu .lico { box-shadow: 0 0 0 1px rgba(90,70,50,.5), 0 8px 18px rgba(40,30,20,.35); }
-.lekki.w-ruchu .lico::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; background: rgba(52,48,62,.09); }
+.lekki .lico .cien { display: block; background: rgba(52,48,62,.09); box-shadow: 0 0 0 1px rgba(90,70,50,.5), 0 8px 18px rgba(40,30,20,.35); will-change: opacity; }
 /* zginana kartka z pasków */
 .gnij { position: absolute; left: 50%; top: 0; width: 50%; height: 100%; transform-style: preserve-3d; transform: translateZ(2px); visibility: hidden; pointer-events: none; }
 .gnij.perg { transform: translateZ(1px); }
@@ -247,6 +246,10 @@ img { display: block; }
 .ustawienia li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid rgba(40,108,34,.22); }
 .ustawienia li > span { flex: 1 1 160px; }
 .ustawienia .odlacz { min-height: 44px; padding: 0 4px; color: var(--turkus); text-decoration: underline; }
+.ustawienia .spokojne { margin-bottom: 12px; }
+.ustawienia .spokojne label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.ustawienia .spokojne input { flex: none; width: 26px; height: 26px; margin: 0; accent-color: var(--butelka); }
+.ustawienia .spokojne p { padding-left: 38px; font-size: 17px; }
 .ustawienia summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--turkus); }
 .ustawienia details p { margin-bottom: 8px; }
 .odczyt { position: absolute; left: 0; top: 0; width: 200px; height: 200px; opacity: .01; pointer-events: none; z-index: -1; }

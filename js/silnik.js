@@ -283,11 +283,14 @@
     function ocen(klatki) {
       if (document.body.classList.contains('lekki') || klatki.length < 8 || document.hidden) return;
       const s = klatki.slice().sort((x, y) => x - y);
-      if (s[s.length >> 1] > 25 || s[Math.floor(s.length * .8)] > 45) lekko();
+      if (s[s.length >> 1] > 25 || s[Math.floor(s.length * .8)] > 45) { zaWolno = true; setTimeout(() => { if (!ruch && !gest) zmienRuch(); }, 250); }
     }
-    function lekko() {
-      document.body.classList.add('lekki');
-      try { localStorage.setItem('album-lekki', '1'); } catch { /* tryb prywatny */ }
+    // Zmiana dopiero między ruchami: w trakcie następnego przewracania (czekało w kolejce) kartka by zniknęła.
+    let zaWolno = false;
+    function zmienRuch() { if (zaWolno) lekko(); }
+    function lekko(tak = true) { // nie = automatycznie: pełny ruch, dopóki urządzenie nadąża
+      zaWolno = false; document.body.classList.toggle('lekki', tak);
+      try { if (tak) localStorage.setItem('album-lekki', '1'); else localStorage.removeItem('album-lekki'); } catch { /* tryb prywatny */ }
     }
     try { if (localStorage.getItem('album-lekki') === '1') lekko(); } catch { /* tryb prywatny */ }
     function zakoncz(ob, n, opcje) {
@@ -311,6 +314,7 @@
         scena.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'linear' });
         return;
       }
+      zmienRuch();
       const wPrzod = n > akt, a = widoki[Math.min(n, akt)], b = widoki[Math.max(n, akt)];
       const ob = { n, t: wPrzod ? 0 : 1, tr: K.przejscie(a, b, widoki) };
       [...a.strony, ...b.strony].forEach((x) => doczytaj(x.el)); // także te, które dopiero wejdą na lecącą kartkę
@@ -355,6 +359,7 @@
         const n = akt + (gest.wPrzod ? 1 : -1);
         gest.n = n >= 0 && n < widoki.length ? n : null;
         if (gest.n !== null && !bezRuchu.matches) {
+          zmienRuch();
           const a = widoki[Math.min(n, akt)], b = widoki[Math.max(n, akt)];
           ruch = { n, t: gest.wPrzod ? 0 : 1, tr: K.przejscie(a, b, widoki) };
           [...a.strony, ...b.strony].forEach((x) => doczytaj(x.el));
@@ -830,7 +835,7 @@
 
     // po ozdabianiu strony: przelicz i zostań tam, gdzie się było
     const zmienionyAlbum = (obok) => { if (obok) kotwica = { ...kotwica, film: obok }; rozmiar = ''; przebuduj(); };
-    window.__album = { widok: () => widoki[akt], zmienionyAlbum, powiedz, idz, edycja: (tak) => { edycja = tak; }, stan: () => ({ akt, ile: widoki.length, widok: widoki[akt].rodzaj, ruch: !!ruch }) };
+    window.__album = { widok: () => widoki[akt], zmienionyAlbum, powiedz, idz, lekko, edycja: (tak) => { edycja = tak; }, stan: () => ({ akt, ile: widoki.length, widok: widoki[akt].rodzaj, ruch: !!ruch }) };
   }
 
 

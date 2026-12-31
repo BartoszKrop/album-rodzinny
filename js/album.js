@@ -888,8 +888,21 @@
       <div class="kartka"><div class="lico"><div class="tu"></div><div class="cien"></div></div><div class="odwrot"><div class="tu"></div><div class="cien"></div></div></div><div class="gnij perg"></div><div class="gnij"></div></div>`;
     const q = (s) => scena.querySelector(s);
     Object.assign(S, { ksiega: q('.ksiega'), lewa: q('.slot.l .tu'), prawa: q('.slot.p .tu'), cL: q('.slot.l .cien'), cP: q('.slot.p .cien'), slotP: q('.slot.p'), kartka: q('.ksiega .kartka'), lico: q('.ksiega .lico .tu'), odwrot: q('.ksiega .odwrot .tu'), cLico: q('.ksiega .lico .cien'), cOdw: q('.ksiega .odwrot .cien') });
-    S.arki = []; S.karta = giecie(q('.gnij:not(.perg)'), u); S.perg = giecie(q('.gnij.perg'), u);
+    S.arki = []; S.plaskie = []; S.karta = giecie(q('.gnij:not(.perg)'), u); S.perg = u.tryb === 'stol' ? giecie(q('.gnij.perg'), u) : null; // na telefonie bez pergaminu
     return [spisy(u), ...D.albumy.map((a) => stronyAlbumu(a, u))];
+  }
+  const doArka = (e, nr) => { // kartka pośrednia przy kartkowaniu: bez ozdób, a zdjęcia tylko te, które już są w pamięci
+    if (e.matches('.naklejka, .kolka, .rysunek')) return null;
+    const k = e.cloneNode(true), kopie = k.querySelectorAll('img');
+    e.querySelectorAll('img').forEach((o, i) => { if (o.naturalWidth) return; const m = kopie[i].closest('.mini'); if (m) m.classList.remove('gotowa'); kopie[i].remove(); });
+    if (e.matches('.foto')) k.classList.add(`odc${nr % 3}`);
+    k.querySelectorAll('[data-naglowek]').forEach((n) => n.removeAttribute('data-naglowek')); // fokus po skoku szuka nagłówka strony
+    return k;
+  };
+  function uproszczona(s, poza) { // poza: czy rzecz w ogóle nie trafia na ten kawałek strony
+    const k = s.el.cloneNode(false); k.classList.add('szybka');
+    [...s.el.children].forEach((e, nr) => { const d = poza && e.matches('.foto') && poza(e) ? null : doArka(e, nr); if (d) k.append(d); });
+    return k;
   }
   /* Zginana kartka: pionowe paski połączone jak łańcuszek. Każdy pokazuje swój kawałek strony,
      a drobna różnica kątów między nimi daje wygięcie papieru. */
@@ -907,15 +920,7 @@
     }
     // Każdy pasek dostaje tylko to, co na nim widać: 18 kopii całej strony zacinało sam początek ruchu.
     const poza = (e, x) => { const l = parseFloat(e.style.left), sz = parseFloat(e.style.width), wy = parseFloat(e.style.height); return Math.abs(l + sz / 2 - x - w / 2) > w / 2 + Math.hypot(sz, wy) / 2 + 30; }; // przekątna, bo rzecz bywa obrócona; bez wymiarów wychodzi NaN i rzecz zostaje
-    const doArka = (e, nr) => { // kartka pośrednia przy kartkowaniu: bez ozdób, a zdjęcia tylko te, które już są w pamięci
-      if (e.matches('.naklejka, .kolka, .rysunek')) return null;
-      const k = e.cloneNode(true), kopie = k.querySelectorAll('img');
-      e.querySelectorAll('img').forEach((o, i) => { if (o.naturalWidth) return; const m = kopie[i].closest('.mini'); if (m) m.classList.remove('gotowa'); kopie[i].remove(); });
-      if (e.matches('.foto')) k.classList.add(`odc${nr % 3}`);
-      k.querySelectorAll('[data-naglowek]').forEach((n) => n.removeAttribute('data-naglowek')); // fokus po skoku szuka nagłówka strony
-      return k;
-    };
-    const szybka = (s, x) => { if (!s) return []; const k = s.el.cloneNode(false); k.classList.add('szybka'); [...s.el.children].forEach((e, nr) => { const d = e.matches('.foto') && poza(e, x) ? null : doArka(e, nr); if (d) k.append(d); }); return [k]; };
+    const szybka = (s, x) => (s ? [uproszczona(s, (e) => poza(e, x))] : []);
     const kopia = (s, x) => { if (!s) return []; const k = s.el.cloneNode(false); for (const e of s.el.children) if (!e.matches('.foto, .naklejka, .kolka') || !poza(e, x)) k.append(e.cloneNode(true)); k.querySelectorAll('img').forEach((o) => { o.decoding = 'sync'; }); k.querySelectorAll('.mini:not(.gotowa)').forEach((m) => m.classList.remove('wdrodze')); return [k]; };
     return {
       przod(s, wLocie) { paski.forEach((q, i) => q.pt.replaceChildren(...(wLocie ? szybka : kopia)(s, i * w))); },
@@ -958,14 +963,35 @@
 
   const lekki = () => document.body.classList.contains('lekki');
   // Płaska kartka: zwęża się do grzbietu, a na rozkładówce rozszerza się po drugiej stronie (ujemna skala i druga, zwrotna, na treści).
-  function plasko(przod, tyl, kartka = S.kartka, lico = S.lico) {
+  // przod i tyl to funkcje: treść drugiej strony składa się dopiero, gdy ma być widać.
+  // skala: na rozkładówce cosinus kąta, jak w pełnym ruchu; wtedy brzeg kartki idzie równo z palcem, a nie wyskakuje do przodu.
+  function plasko(przod, tyl, kartka, lico, cien, skala = tyl ? (t) => Math.cos(Math.PI * t) : (t) => 1 - t) {
     let strona_ = null;
     return (t) => {
       const druga = !!tyl && t >= .5;
-      if (druga !== strona_) { strona_ = druga; wstaw(lico, ...[druga ? tyl : przod].filter(Boolean)); lico.style.transform = druga ? 'scaleX(-1)' : ''; }
+      if (druga !== strona_) { strona_ = druga; wstaw(lico, ...(druga ? tyl : przod)()); lico.style.transform = druga ? 'scaleX(-1)' : ''; }
       // skewY unosi wolny brzeg, dzięki temu widać, że to kartka, a nie zasłona
-      kartka.style.transform = `scaleX(${tyl ? 1 - 2 * t : 1 - t}) skewY(${-6 * Math.sin(Math.PI * t)}deg)`;
+      kartka.style.transform = `scaleX(${skala(t).toFixed(4)}) skewY(${-6 * Math.sin(Math.PI * t)}deg)`;
+      cien.style.opacity = miedzy(0, Math.min(t, tyl ? 1 - t : 1) / .15, 1); // narasta i gaśnie, zamiast wskakiwać
     };
+  }
+
+  /* Kartka trybu lekkiego. Niesie kopie stron, a po wylądowaniu leży jeszcze chwilę na prawdziwej, jak ta wyginana:
+     przenoszenie samej strony z kartki na miejsce mrugało zdjęciami. */
+  const kopiaStrony = (s) => { const k = s.el.cloneNode(true); k.querySelectorAll('img').forEach((o) => { o.decoding = 'sync'; }); k.querySelectorAll('.wdrodze').forEach((m) => m.classList.remove('wdrodze')); k.querySelectorAll('[data-naglowek]').forEach((n) => n.removeAttribute('data-naglowek')); return k; };
+  function plaskaKartka(przod, tyl) {
+    const el = wezel('<div class="kartka ark"><div class="lico"><div class="tu"></div><div class="cien"></div></div></div>'), [tu, cien] = el.firstChild.children;
+    const raz = (f) => { let x; return () => (x = x || [f()]); }, ruszaj = plasko(raz(przod), tyl && raz(tyl), el, tu, cien);
+    S.ksiega.append(el); S.plaskie.push(el);
+    return { el, ruszaj };
+  }
+  function zejdzPlaskie() {
+    const te = S.plaskie; for (const el of te) if (!el.classList.contains('widac')) el.remove();
+    setTimeout(() => te.forEach((el) => el.remove()), 120);
+  }
+  function jednaPlaska(przod, tyl) {
+    const k = plaskaKartka(() => kopiaStrony(przod), tyl && (() => kopiaStrony(tyl)));
+    return { postep(t) { k.ruszaj(t); k.el.classList.add('widac'); }, koniec: zejdzPlaskie };
   }
 
   function ustaw(w, widoki) {
@@ -973,7 +999,7 @@
     S.ksiega.style.setProperty('--kP', warstw(1 - gdzie)); S.ksiega.style.setProperty('--kL', warstw(gdzie));
     const zam = w.rodzaj === 'okladka', stol = tryb.tryb === 'stol';
     for (const c of [S.cL, S.cP]) c.style.opacity = 0;
-    S.karta.zejdz(); S.perg.pokaz(false); S.lico.style.transform = '';
+    S.karta.zejdz(); if (S.perg) S.perg.pokaz(false); S.lico.style.transform = '';
     S.ksiega.classList.toggle('otwarta', !zam);
     S.ksiega.style.transform = kamera(zam ? 0 : 1);
     pasek.style.opacity = '';
@@ -995,7 +1021,8 @@
     if (lekki()) {
       wstaw(S.prawa, stol ? oznacz(b.strony[1], 'p') : oznacz(b.strony[0], ''));
       wstaw(S.lewa); S.ksiega.classList.remove('otwarta'); S.kartka.classList.add('widac'); S.kartka.style.opacity = 1;
-      const kartka = plasko(wezOkladke(), stol ? oznacz(b.strony[0], 'l') : null);
+      const wnetrze = [wezel('<div class="wnetrze"></div>'), ...(stol ? [oznacz(b.strony[0], 'l')] : [])]; // bez wnętrza okładki lewa połowa książki pojawiała się dopiero na końcu
+      const kartka = plasko(() => [wezOkladke()], stol ? () => wnetrze : null, S.kartka, S.lico, S.cLico, stol ? (t) => 1 - 2 * t : undefined);
       let nawigacja = null;
       return {
         postep(t) {
@@ -1029,8 +1056,8 @@
     if (a.rodzaj === 'okladka') return otwieranie(b);
     if (lekki()) {
       wstaw(S.lewa, oznacz(a.strony[0], 'l')); wstaw(S.prawa, oznacz(b.strony[1], 'p'));
-      S.kartka.classList.add('widac'); S.kartka.style.opacity = 1;
-      return { postep: plasko(oznacz(a.strony[1], 'p'), oznacz(b.strony[0], 'l')), koniec() {} };
+      oznacz(a.strony[1], 'p'); oznacz(b.strony[0], 'l');
+      return jednaPlaska(a.strony[1], b.strony[0]);
     }
     S.karta.wloz(oznacz(a.strony[1], 'p') && a.strony[1], oznacz(b.strony[0], 'l') && b.strony[0]);
     const katy = (t) => katyKartki(180 * t, 34 * Math.sin(2 * Math.PI * t), 180);
@@ -1045,9 +1072,8 @@
     };
   }
   // Telefon: wolny brzeg kartki trzyma się palca, grzbiet jest przy lewej krawędzi ekranu.
-  // P: odległość oka. Pergamin jest półprzezroczysty, więc przeglądarka rysuje go płasko, bez perspektywy, i tak trzeba go liczyć.
-  function katyTelefon(x, t, P = 1700, N = PASKI) {
-    const W = tryb.W, c = W / 2, w = W / N, zg = 30 * Math.sin(Math.PI * Math.min(1, t)); let a = 0, b = 125, k;
+  function katyTelefon(x, t, N = PASKI) {
+    const P = 1700, W = tryb.W, c = W / 2, w = W / N, zg = 30 * Math.sin(Math.PI * Math.min(1, t)); let a = 0, b = 125, k;
     for (let i = 0; i < 18; i++) {
       const m = (a + b) / 2; let X = 0, Z = 0; k = katyKartki(m, zg, 180, N);
       for (const s of k) { X += w * Math.cos(s * Math.PI / 180); Z += w * Math.sin(s * Math.PI / 180); }
@@ -1061,8 +1087,8 @@
   function przejscieTelefon(a, b) {
     if (a.rodzaj === 'okladka') return otwieranie(b);
     if (lekki()) {
-      wstaw(S.prawa, oznacz(b.strony[0], '')); S.kartka.classList.add('widac'); S.kartka.style.opacity = 1;
-      return { postep: plasko(oznacz(a.strony[0], ''), null), koniec() {} };
+      wstaw(S.prawa, oznacz(b.strony[0], '')); oznacz(a.strony[0], '');
+      return jednaPlaska(a.strony[0], null);
     }
     S.karta.wloz(oznacz(a.strony[0], '') && a.strony[0], null);
     let gotowe = false;
@@ -1070,8 +1096,7 @@
       postep(t) {
         const x = tryb.W * (1 - t * 1.04);
         S.karta.katy(katyTelefon(x, t));
-        const g = Math.max(0, (t - .09) / .91); S.perg.katy(katyTelefon(tryb.W * (1 - g * 1.04), g, 1e9)); S.perg.krycie(.8 * miedzy(0, t / .15, 1) * miedzy(0, (1 - t) / .3, 1));
-        if (!gotowe) { gotowe = true; S.karta.pokaz(true); S.perg.pokaz(true); wstaw(S.prawa, oznacz(b.strony[0], '')); }
+        if (!gotowe) { gotowe = true; S.karta.pokaz(true); wstaw(S.prawa, oznacz(b.strony[0], '')); }
         S.cP.style.opacity = .5 * (1 - t);
       }, koniec() {}
     };
@@ -1095,7 +1120,7 @@
       return naj;
     });
   }
-  function schowajArki() { for (const a of S.arki) a.pokaz(false); }
+  function schowajArki() { for (const a of S.arki) a.pokaz(false); for (const el of S.plaskie) el.remove(); S.plaskie = []; }
   function kartkowanie(a, b, widoki) {
     const stol = tryb.tryb === 'stol', dal = b.nr - a.nr, jak = lekki() ? 'lekko' : 'pelne', ILE = lekki() || dal < 6 ? 3 : stol || dal < 12 ? 4 : 5;
     const m = [a, ...widokiPoDrodze(a, b, ILE - 1, widoki), b], przody = [], tyly = [];
@@ -1112,23 +1137,19 @@
     };
     const przod = (j) => oznacz(przody[j], stol ? 'p' : '') && przody[j], tyl = (j) => oznacz(tyly[j], 'l') && tyly[j];
     const podSpodem = () => { if (stol) wstaw(S.lewa, oznacz(a.strony[0], 'l')); wstaw(S.prawa, oznacz(b.strony[stol ? 1 : 0], stol ? 'p' : '')); };
-    if (lekki()) { // płaskie kartki, pośrednie z samego papieru
-      const czysta = (w, st) => wezel(`<div class="strona${st}${klasaPap(w.album && w.album.papier)}"></div>`);
-      const arki = przody.map((_, j) => {
-        const el = wezel('<div class="kartka ark"><div class="lico"><div class="tu"></div></div></div>'); S.ksiega.append(el);
-        return { el, ruszaj: plasko(j ? czysta(m[j], stol ? ' prawa' : '') : przod(j).el, !stol ? null : j < ILE - 1 ? czysta(m[j + 1], ' lewa') : tyl(j).el, el, el.querySelector('.tu')) };
-      });
+    if (lekki()) { // płaskie kartki; treść każdej powstaje dopiero, gdy ma być widać
+      const arki = przody.map((_, j) => plaskaKartka(() => (j ? uproszczona : kopiaStrony)(przod(j)), !stol ? null : () => (j < ILE - 1 ? uproszczona : kopiaStrony)(tyl(j))));
       let gotowe = false;
       return { ...wspolne,
         postep(t) {
           T(t).forEach((x, j, w) => {
-            const { el, ruszaj } = arki[j]; ruszaj(x);
-            el.style.zIndex = x < .5 ? 10 + ILE - j : 10 + j;
-            el.classList.toggle('widac', x <= 0 ? !j || w[j - 1] > 0 : x >= 1 ? stol && (j === ILE - 1 || w[j + 1] < 1) : true);
+            const { el, ruszaj } = arki[j], widac = x <= 0 ? !j || w[j - 1] > 0 : x >= 1 ? stol && (j === ILE - 1 || w[j + 1] < 1) : true;
+            if (widac) { ruszaj(x); el.style.zIndex = !stol || x < .5 ? 10 + ILE - j : 10 + j; }
+            el.classList.toggle('widac', widac);
           });
           if (!gotowe) { gotowe = true; podSpodem(); }
         },
-        koniec() { for (const x of arki) x.el.remove(); }
+        koniec: zejdzPlaskie
       };
     }
     while (S.arki.length < ILE) { 
@@ -1149,11 +1170,11 @@
           const widac = x <= 0 ? nad > 0 : x >= 1 ? stol && pod < 1 : true;
           if (widac) {
             s.k.wysoko(1 + (!stol || x < .5 ? ILE - j : j)); // z prawej na wierzchu leży wcześniejsza, z lewej późniejsza
-            s.k.katy(stol ? katyKartki(180 * x, 30 * Math.sin(2 * Math.PI * x), 180, PASKI_ARKA) : katyTelefon(tryb.W * (1 - x * 1.04), x, 1700, PASKI_ARKA), .3 * (1 - nad) * (1 - nad), .3 * pod * pod);
+            s.k.katy(stol ? katyKartki(180 * x, 30 * Math.sin(2 * Math.PI * x), 180, PASKI_ARKA) : katyTelefon(tryb.W * (1 - x * 1.04), x, PASKI_ARKA), .3 * (1 - nad) * (1 - nad), .3 * pod * pod);
           }
           if (widac !== s.widac) { s.widac = widac; s.k.pokaz(widac); if (!widac) s.k.wloz(null, null); } // zakryta już nie wróci, a jej kopie stron spowalniałyby lądowanie
         });
-        if (!gotowe) { gotowe = true; S.karta.pokaz(false); S.perg.pokaz(false); podSpodem(); }
+        if (!gotowe) { gotowe = true; S.karta.pokaz(false); if (S.perg) S.perg.pokaz(false); podSpodem(); }
         const o = w[ILE - 1]; S.cP.style.opacity = stol ? .55 * (1 - o) * (1 - o) : .5 * (1 - o); S.cL.style.opacity = w[0] > .5 ? -.6 * Math.sin(2 * w[0] * Math.PI) : 0;
       },
       koniec() { // ta, która wylądowała, leży jeszcze chwilę jak zwykła kartka; potem sprzątamy kopie stron

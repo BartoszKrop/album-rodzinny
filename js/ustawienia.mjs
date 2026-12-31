@@ -228,5 +228,9 @@ export function ustawienia(otwarty, zapiszTutaj) {
 
   $('.zamknij').addEventListener('click', zamknij);
   $('.tlo').addEventListener('click', zamknij);
+  // działa od razu, tylko na tym urządzeniu; album mógł też sam to włączyć, gdy gubił klatki
+  const spokojne = el('input', { type: 'checkbox', id: 'spokojne', checked: document.body.classList.contains('lekki'), onchange: () => window.__album.lekko(spokojne.checked) });
+  spokojne.setAttribute('role', 'switch'); spokojne.setAttribute('aria-describedby', 'spokojne-opis');
+  tresc.before(el('div', { className: 'spokojne' }, el('label', {}, spokojne, el('span', { textContent: 'Spokojne przewracanie' })), el('p', { id: 'spokojne-opis', textContent: 'Prostszy ruch kartek, płynniejszy na starszym komputerze.' })));
   window.Silnik.otworzOkno(okno, poZamknieciu); rysuj(); $('.zamknij').focus();
 }
