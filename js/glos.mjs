@@ -1,7 +1,7 @@
 /* Nagrania głosu przy zdjęciach. Plik glosy/<id>.json jest zaszyfrowany własnym losowym kluczem, który stoi
    w danych albumu (a.glosy), dzięki temu nagranie działa też w linku do jednego albumu.
    Plik pobieramy dopiero po dotknięciu „Posłuchaj” i trzymamy w pamięci do zamknięcia karty. */
-import { Blad, token, b64, zB64, b64u, zB64u, losoweId, zamknij, otworz, czytajPlik, wyslijPlik, usunPlik, powtarzaj } from './zapis.mjs?v=45';
+import { Blad, token, b64, zB64, b64u, zB64u, losoweId, zamknij, otworz, czytajPlik, wyslijPlik, usunPlik, powtarzaj } from './zapis.mjs?v=46';
 
 const S = window.Silnik, LIMIT = 60;
 const sciezka = (id) => `glosy/${id}.json`;
@@ -11,7 +11,7 @@ export const czas = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).p
 async function odszyfrowane(klucz, p) {
   try { return await otworz(klucz, p); } catch (b) {
     // starszy tablet bez crypto.subtle
-    if (!window.Zapas) await new Promise((ok, zle) => { const s = document.createElement('script'); s.src = 'js/krypto.js?v=45'; s.onload = ok; s.onerror = zle; document.body.append(s); });
+    if (!window.Zapas) await new Promise((ok, zle) => { const s = document.createElement('script'); s.src = 'js/krypto.js?v=46'; s.onload = ok; s.onerror = zle; document.body.append(s); });
     return window.Zapas.odszyfruj(klucz, zB64(p.iv), zB64(p.dane));
   }
 }
