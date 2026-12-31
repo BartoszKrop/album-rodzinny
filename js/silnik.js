@@ -691,7 +691,7 @@
         const pelny = el.requestFullscreen || el.webkitRequestFullscreen;
         if (pelny) try { const p = pelny.call(el); if (p) p.catch(() => {}); } catch { /* bez pełnego ekranu */ }
         try {
-          const m = await import('./pokaz.js?v=40');
+          const m = await import('./pokaz.js?v=41');
           if (!zamkniete) trwaPokaz = m.pokaz({ el, fotki: L, od: i, adres, ikony: IKONY, zamknij: () => zamknijOkno(), zmiana: (n) => { i = n; } });
         } catch {
           if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -743,7 +743,7 @@
     const komputer = matchMedia('(hover: hover) and (pointer: fine)');
     document.addEventListener('album-widok', () => { drukuj.hidden = !(komputer.matches && widoki[akt] && widoki[akt].rodzaj === 'spis'); });
     drukuj.addEventListener('click', async () => {
-      try { (await import('./druk.mjs?v=40')).druk(); } catch { powiedz('Nie udało się wczytać drukowania. Sprawdź internet.'); } });
+      try { (await import('./druk.mjs?v=41')).druk(); } catch { powiedz('Nie udało się wczytać drukowania. Sprawdź internet.'); } });
 
     let zegarRozmiaru;
     addEventListener('resize', () => { clearTimeout(zegarRozmiaru); zegarRozmiaru = setTimeout(przebuduj, 90); });
