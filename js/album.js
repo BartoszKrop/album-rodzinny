@@ -1072,7 +1072,7 @@
     };
   }
   // Telefon: wolny brzeg kartki trzyma się palca, grzbiet jest przy lewej krawędzi ekranu.
-  function katyTelefon(x, t, N = PASKI) {
+  function katyTelefon(x, t, N = PASKI, ile = ((e) => e * (2 - e))(Math.min(1, t / .12))) {
     const P = 1700, W = tryb.W, c = W / 2, w = W / N, zg = 30 * Math.sin(Math.PI * Math.min(1, t)); let a = 0, b = 125, k;
     for (let i = 0; i < 18; i++) {
       const m = (a + b) / 2; let X = 0, Z = 0; k = katyKartki(m, zg, 180, N);
@@ -1081,7 +1081,6 @@
     }
     // W perspektywie brzeg jest przy krawędzi ekranu także przy uniesieniu o kilkanaście stopni i to je znajduje szukanie.
     // Bez wygładzenia kartka na starcie podskakiwała, a przy cofaniu na końcu nagle opadała.
-    const e = Math.min(1, t / .12), ile = e * (2 - e);
     return k.map((s) => s * ile);
   }
   function przejscieTelefon(a, b) {
@@ -1091,11 +1090,14 @@
       return jednaPlaska(a.strony[0], null);
     }
     S.karta.wloz(oznacz(a.strony[0], '') && a.strony[0], null);
-    let gotowe = false;
+    let gotowe = false, wstecz = false;
+    // Przy cofaniu kartka opada na oczach, więc kładzie się dłużej: na ostatnich 12% drogi klapała trzy razy szybciej, niż jechała.
+    const opada = (t) => 1 - Math.pow(1 - Math.min(1, t / .4), 3);
     return {
       postep(t) {
         const x = tryb.W * (1 - t * 1.04);
-        S.karta.katy(katyTelefon(x, t));
+        if (!gotowe) wstecz = t > .5;
+        S.karta.katy(wstecz ? katyTelefon(x, t, PASKI, opada(t)) : katyTelefon(x, t));
         if (!gotowe) { gotowe = true; S.karta.pokaz(true); wstaw(S.prawa, oznacz(b.strony[0], '')); }
         S.cP.style.opacity = .5 * (1 - t);
       }, koniec() {}

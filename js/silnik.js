@@ -274,7 +274,10 @@
         const p = Math.min(1, przeszlo / czas);
         ob.t = od + (doT - od) * krzywa(p);
         ob.tr.postep(ob.t);
-        if (p < 1) requestAnimationFrame(krok); else { poWszystkim(); (ob.tr.ocen || ocen)(klatki); }
+        if (p < 1) { requestAnimationFrame(krok); return; }
+        // Porządki po ruchu (podmiana strony, doczytywanie) są najcięższe z całości. Dopiero w następnej klatce, gdy kartka już leży na ekranie.
+        const koniec = () => { if (!ob.zyje) return; poWszystkim(); (ob.tr.ocen || ocen)(klatki); };
+        if (ob.kolejka) koniec(); else requestAnimationFrame(koniec);
       };
       ob.dokoncz = () => { if (!ob.zyje) return; ob.zyje = false; ob.tr.postep(doT); poWszystkim(); };
       requestAnimationFrame(krok);
