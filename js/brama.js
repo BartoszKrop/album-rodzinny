@@ -19,8 +19,11 @@
     czytaj() { try { return JSON.parse(localStorage.getItem(PAMIEC)); } catch { return null; } },
     pisz(v) { try { if (v) localStorage.setItem(PAMIEC, JSON.stringify(v)); else localStorage.removeItem(PAMIEC); } catch { /* tryb prywatny */ } }
   };
-  const paczka = fetch('dane.json', { cache: 'no-cache' }).then((o) => { if (!o.ok) throw new Error('brak danych'); return o.json(); });
-  paczka.catch(() => {});
+  // Link do jednego albumu (#album=id.klucz): czytamy tylko jego plik, a reszty albumu nawet nie pobieramy.
+  const Z_LINKU = location.hash.startsWith('#album=');
+  const paczka = Z_LINKU ? null : fetch('dane.json', { cache: 'no-cache' }).then((o) => { if (!o.ok) throw new Error('brak danych'); return o.json(); });
+  if (paczka) paczka.catch(() => {});
+  addEventListener('hashchange', () => { if (Z_LINKU || location.hash.startsWith('#album=')) location.reload(); });
 
   async function wyprowadz(haslo, p) {
     const m = await crypto.subtle.importKey('raw', new TextEncoder().encode(haslo.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
@@ -57,13 +60,14 @@
   let modulZapisu = null;
   const zapis = () => (modulZapisu = modulZapisu || import('./zapis.mjs?v=41'));
   const maKlucz = () => { try { return !!localStorage.getItem('album-token'); } catch { return false; } };
-  window.ALBUM = {
+  window.ALBUM = Z_LINKU ? { link: true, mozeZmieniac: () => false, async zmien() {} } : {
     mozeZmieniac: maKlucz,
-    async zmien(op, powiedz) { (await zapis()).dodaj(otwarty, zapiszNowsze, op, powiedz); }
+    async zmien(op, powiedz) { await (await zapis()).dodaj(otwarty, zapiszNowsze, op, powiedz); },
+    async wyslij(a) { (await import('./wyslij.mjs?v=41')).wyslij(otwarty, zapiszNowsze, a); }
   };
   addEventListener('online', () => { if (otwarty && maKlucz()) window.ALBUM.zmien(null, () => {}); });
   async function odswiez() { (await import('./ustawienia.mjs?v=41')).ustawienia(otwarty, zapiszNowsze); }
-  document.addEventListener('click', (e) => {
+  if (!Z_LINKU) document.addEventListener('click', (e) => {
     const napis = e.target.closest('.etykieta');
     if (!napis || (!otwarty && !napis.closest('#brama'))) return;
     e.stopPropagation(); clearTimeout(zegar);
@@ -76,9 +80,9 @@
   }, true);
 
   async function otworz(dane0, surowy, p) {
-    let dane = await nowsze(surowy, p, dane0);
+    let dane = Z_LINKU ? dane0 : await nowsze(surowy, p, dane0);
     otwarty = { surowy, p, dane: JSON.parse(JSON.stringify(dane)) };
-    if (maKlucz()) { // wyślij to, co ostatnio nie poszło
+    if (!Z_LINKU && maKlucz()) { // wyślij to, co ostatnio nie poszło
       try { dane = await (await zapis()).nalozKolejke(surowy, dane); window.ALBUM.zmien(null, () => {}); } catch { /* bez zmian z kolejki */ }
     }
     window.DANE = dane;
@@ -87,7 +91,7 @@
     await skrypt('js/silnik.js?v=41');
     await skrypt('js/album.js?v=41');
     await skrypt('js/lupka.js?v=41');
-    await skrypt('js/ozdabianie.js?v=41');
+    if (!Z_LINKU) await skrypt('js/ozdabianie.js?v=41');
     await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
     const b = $('brama'), scena = $('scena'), karta = formularz.getBoundingClientRect();
     const bezRuchu = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -136,7 +140,42 @@
   }
   const wejdz = (w, p) => otworz(w.dane, w.surowy, p).catch((b) => { if (window.__album) { if ($('brama')) $('brama').remove(); if (window.__album.stan().akt === 0) window.__album.idz(1); } else bezPola(b); });
 
-  (async () => {
+  // ---------- wejście z linku ----------
+  const NIE_DZIALA = 'Ten link już nie działa.';
+  async function zLinku() {
+    formularz.querySelectorAll('label, #haslo').forEach((e) => { e.hidden = true; });
+    guzik.type = 'button'; guzik.textContent = 'Spróbuj ponownie';
+    const m = location.hash.match(/^#album=([\w-]{16,40})\.([\w-]{43})$/);
+    const powiedz = (tekst, ponow) => { komunikat.textContent = tekst; guzik.hidden = !ponow; formularz.classList.remove('czeka'); };
+    if (!m) return powiedz(NIE_DZIALA);
+    const klucz = bajty(`${m[2].replace(/-/g, '+').replace(/_/g, '/')}=`);
+    let proby = 0, czeka, trwa = false;
+    const sprobuj = async () => {
+      if (trwa) return;
+      trwa = true; clearTimeout(czeka); guzik.disabled = true;
+      let p = null, brak = false;
+      try { const o = await fetch(`wyslane/${m[1]}.json?t=${Date.now()}`, { cache: 'no-store' }); if (o.ok) p = await o.json(); else brak = o.status === 404; } catch { /* brak sieci */ }
+      trwa = false; guzik.disabled = false;
+      if (!p) {
+        // świeży link pojawia się na stronie po około minucie, więc kilka razy próbujemy sami
+        if (brak && proby++ < 5) czeka = setTimeout(sprobuj, 20000);
+        return powiedz(brak ? `${NIE_DZIALA} Jeśli dopiero powstał, spróbuj za chwilę.` : 'Nie udało się wczytać albumu. Sprawdź internet.', true);
+      }
+      let dane = null;
+      try { dane = await odszyfruj(klucz, p); } catch {
+        try { if (!window.Zapas) await skrypt('js/krypto.js?v=41'); dane = window.Zapas.odszyfruj(klucz, bajty(p.iv), bajty(p.dane)); } catch { /* zły klucz */ }
+      }
+      if (!dane || !dane.albumy || !dane.albumy.length) return powiedz(NIE_DZIALA);
+      formularz.classList.add('czeka'); komunikat.textContent = '';
+      document.body.classList.add('jeden-album');
+      if (dane.albumy[0].bezGoogle) document.body.classList.add('bez-google');
+      wejdz({ surowy: klucz, dane }, p);
+    };
+    guzik.addEventListener('click', sprobuj);
+    sprobuj();
+  }
+
+  if (Z_LINKU) zLinku(); else (async () => {
     let z = null;
     try { z = JSON.parse(sessionStorage.getItem(RAZ)); sessionStorage.removeItem(RAZ); } catch { /* brak */ }
     z = z || pamiec.czytaj();

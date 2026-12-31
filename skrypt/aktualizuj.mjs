@@ -155,7 +155,10 @@ async function main() {
   // Ta sama sól przy tym samym haśle: zapamiętane urządzenia rodziny nie muszą go wpisywać ponownie.
   let sol;
   try {
-    const stare = JSON.parse(await readFile(PLIK, 'utf8')); const d = await odszyfruj(stare, haslo); sol = Buffer.from(stare.sol, 'base64');
+    const stare = JSON.parse(await readFile(PLIK, 'utf8'));
+    let d;
+    try { d = await odszyfruj(stare, haslo); sol = Buffer.from(stare.sol, 'base64'); }
+    catch { d = await odszyfruj(stare, ' '); } // właśnie włączane hasło: dopiski i wysłane linki nie mogą przepaść
     // to, co rodzina dopisała w albumie (strony, podpisy, usunięte zdjęcia), przechodzi do nowo złożonych albumów
     for (const a of albumy) { const s = d.albumy.find((x) => (a.lista && x.lista === a.lista) || (a.zdjecia && x.zdjecia === a.zdjecia)); if (s) przeniesPola(s, a); }
     if (d.znaczki) dane.znaczki = d.znaczki;

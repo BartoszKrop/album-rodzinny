@@ -3,7 +3,7 @@
    przeglądarki na jego urządzeniu i jest wysyłany wyłącznie do api.github.com. Bez klucza nic nie da się zmienić
    na stronie; „Odśwież” działa wtedy tylko na tym urządzeniu. */
 import { porownaj, czytajDate, przeniesPola } from './zloz.mjs?v=41';
-import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj } from './zapis.mjs?v=41';
+import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj, usunPlik } from './zapis.mjs?v=41';
 import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=41';
 
 // ---------- rozpoznawanie linku i łączenie z istniejącym albumem ----------
@@ -197,7 +197,13 @@ export function ustawienia(otwarty, zapiszTutaj) {
         if (!jest) continue;
         const b = guzik(napis, async () => {
           if (b.textContent === napis) { b.textContent = 'Na pewno?'; setTimeout(() => { b.textContent = napis; }, 4000); return; }
-          if (await zrob('Odłączam…', dlaWszystkich((d) => odlacz(d, a, co)))) rysuj();
+          // gdy album znika cały, kasujemy też jego wysłany plik i nagrania
+          let zbedne = [];
+          if (await zrob('Odłączam…', dlaWszystkich((d) => {
+            const x = d.albumy.find((y) => y.nazwa === a.nazwa && y.lista === a.lista && y.zdjecia === a.zdjecia), ile = d.albumy.length, wynik = odlacz(d, a, co);
+            zbedne = d.albumy.length < ile ? [...(x.link ? [`wyslane/${x.link.id}.json`] : []), ...Object.values(x.glosy || {}).map((g) => `glosy/${g.id}.json`)] : [];
+            return wynik;
+          }))) { rysuj(); for (const plik of zbedne) await usunPlik(plik).catch(() => {}); }
         }, 'odlacz');
         wiersz.append(b);
       }

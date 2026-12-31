@@ -17,6 +17,7 @@
   const $$ = (s, k = document) => [...k.querySelectorAll(s)];
   const wezel = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
   const miedzy = (a, x, b) => Math.max(a, Math.min(b, x));
+  const TYLKO = !!(window.ALBUM && window.ALBUM.link); // wejście z linku do jednego albumu: bez spisu, zakładki i zmian
 
   // ---------- dane ----------
   // Tytuły pochodzą z YouTube, a strony powstają z HTML, więc znaki specjalne zamieniamy raz, na wejściu.
@@ -160,6 +161,7 @@
       widoki = [{ nr: 0, rodzaj: 'okladka', strony: [] }];
       let nrStrony = 0;
       for (const r of K.rozdzialy(uklad)) {
+        if (TYLKO && r.rodzaj === 'spis') continue;
         const s = r.strony.slice();
         while (s.length % uklad.naWidok) s.push(K.pusta(r, uklad));
         for (let i = 0; i < s.length; i += uklad.naWidok) {
@@ -184,7 +186,7 @@
     function zapamietaj(w) {
       clearTimeout(zegarZakladki);
       const f = w.rodzaj === 'album' && FILMY.get((w.filmy || [])[0]);
-      if (!f || !w.album.adres) return;
+      if (!f || !w.album.adres || TYLKO) return;
       zegarZakladki = setTimeout(() => {
         try { localStorage.setItem(ZAKLADKA, JSON.stringify({ a: skrot(w.album.adres), k: f.foto ? f.klucz : `f:${f.yt}` })); } catch { /* tryb prywatny */ }
         pokazZakladke();
@@ -221,8 +223,9 @@
       if (K.poZmianie) K.poZmianie(w, widoki);
       zapamietaj(w);
       document.dispatchEvent(new CustomEvent('album-widok'));
-      w.strony.forEach((s) => doczytaj(s.el));
-      const nast = widoki[akt + 1]; if (nast) setTimeout(() => nast.strony.forEach((s) => doczytaj(s.el)), akt ? 700 : 0);
+      wyslijAlbum.hidden = !(mozeZmieniac() && w.rodzaj === 'album' && !w.czesc && w.album.adres);
+      w.strony.forEach((s) => { doczytaj(s.el); oznaczGlosy(s.el); });
+      const nast = widoki[akt + 1]; if (nast) setTimeout(() => nast.strony.forEach((s) => { doczytaj(s.el); oznaczGlosy(s.el); }), akt ? 700 : 0);
       if (cicho) return;
       const nazwa = w.rodzaj === 'okladka' ? 'Okładka albumu' : w.rodzaj === 'spis' ? 'Spis treści' : `${w.album.surowaNazwa} ${w.album.dataSlownie}, ${ileW(w.album)}`;
       glos.textContent = w.rodzaj === 'okladka' ? nazwa : `${nazwa}. Strona ${w.strony[0].nr} z ${widoki.ileStron}`;
@@ -230,6 +233,19 @@
         const b = $(`[data-film="${film}"]`, scena);
         if (b) { b.focus({ preventScroll: true }); b.classList.add('znaleziony'); setTimeout(() => b.classList.remove('znaleziony'), 2600); }
       } else if (fokus) { const n = $('[data-naglowek]', scena); if (n) n.focus({ preventScroll: true }); }
+    }
+
+    // „Wyślij” przy pierwszej stronie albumu, tylko na urządzeniu z kluczem (bo tworzy plik)
+    const wyslijAlbum = wezel('<button type="button" class="guzik w-srodku wyslij-album" data-akcja="wyslij" hidden><svg class="ik" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3L10.500 13.500M21 3l-6.500 18-4-7.500-7.500-4z"/></svg><span>Wyślij</span></button>');
+    if ($('#pasek .z-szukaj')) $('#pasek .z-szukaj').before(wyslijAlbum);
+    // mały znaczek na zdjęciu, przy którym jest nagranie
+    function oznaczGlosy(el) {
+      for (const b of $$('.foto[data-film]', el)) {
+        const f = FILMY.get(b.dataset.film), jest = !!(f && f.foto && nagranie(f)), znak = $('.ma-glos', b);
+        if (jest === !!znak) continue;
+        if (jest) ($('.odbitka', b) || b).append(wezel('<i class="ma-glos" title="Jest nagranie"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6"/></svg></i>'));
+        else znak.remove();
+      }
     }
 
     // ---------- ruch ----------
@@ -365,7 +381,8 @@
       if (akcja === 'poprzednia') idz(cel() - 1);
       if (akcja === 'otworz') idz(1, { fokus: true });
       if (akcja === 'spis') idz(szukajWidoku({ rodzaj: 'spis' }));
-      if (akcja === 'szukaj') szukaj();
+      if (akcja === 'szukaj' && !TYLKO) szukaj();
+      if (akcja === 'wyslij' && !ruch && mozeZmieniac() && widoki[akt].album) window.ALBUM.wyslij(widoki[akt].album).catch(() => powiedz('Nie udało się wczytać wysyłania. Sprawdź internet.'));
       if (akcja === 'zakladka' && !ruch) { const z = czytajZakladke(); if (z) idz(szukajWidoku({ rodzaj: 'album', album: z.a.id, film: z.f && z.f.id }), { fokus: true }); }
       if (akcja.startsWith('rok-') && !ruch) { // wybór roku w spisie
         K.filtrujRok(akcja.slice(4)); zbuduj(); akt = szukajWidoku({ rodzaj: 'spis' }); K.ustaw(widoki[akt], widoki); poZmianie({ cicho: true });
@@ -583,6 +600,13 @@
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: bezRuchu.matches ? 120 : 260 });
     }
 
+    // ---------- nagrania głosu (kod w glos.mjs dopiero po dotknięciu) ----------
+    const nagranie = (f) => { const g = (f.album.glosy || {})[f.klucz]; return g && g.id && g.k ? g : null; };
+    const czasGlosu = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60) || 0).padStart(2, '0')}`;
+    let modulGlosu = null;
+    const zGlosem = (robota) => (modulGlosu = modulGlosu || import('./glos.mjs?v=41')).then(robota).catch(() => { modulGlosu = null; powiedz('Nie udało się wczytać nagrań. Sprawdź internet.'); });
+    const CISZA = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
+
     // ---------- zdjęcie w powiększeniu ----------
     function powieksz(pierwsze) {
       if (okna.length || ruch) return;
@@ -593,7 +617,8 @@
           <button type="button" class="guzik lu-strzalka" data-krok="-1" aria-label="Poprzednie zdjęcie">${IKONY.lewo}</button><button type="button" class="guzik lu-strzalka" data-krok="1" aria-label="Następne zdjęcie">${IKONY.prawo}</button></div>
         ${mozeZmieniac() ? `<form class="lu-forma" hidden><label for="lu-pole">Kto, gdzie, kiedy</label><textarea id="lu-pole" maxlength="200" rows="2" enterkeyhint="done"></textarea>
           <div class="lu-rzad"><label class="lu-na"><input type="checkbox"><span>Pokaż też na stronie albumu</span></label><span class="lu-przyciski"><button type="button" class="guzik lu-anuluj">Anuluj</button><button type="submit" class="guzik lu-zapisz">Zapisz</button></span></div></form>` : ''}
-        <div class="lu-dol">${L.length > 1 ? `<button type="button" class="guzik lu-pokaz">${IKONY.graj}<span>Pokaz</span></button>` : ''}${mozeZmieniac() ? '<button type="button" class="guzik lu-pisz"></button>' : ''}<a href="${pierwsze.album.zdjecia}" target="_blank" rel="noopener noreferrer">Otwórz w Zdjęciach Google</a>${mozeZmieniac() ? '<button type="button" class="lu-usun">Usuń zdjęcie</button>' : ''}</div></div>`);
+        <div class="lu-glos" hidden></div>
+        <div class="lu-dol">${L.length > 1 ? `<button type="button" class="guzik lu-pokaz">${IKONY.graj}<span>Pokaz</span></button>` : ''}${mozeZmieniac() ? '<button type="button" class="guzik lu-pisz"></button><button type="button" class="guzik lu-nagraj"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/></svg><span></span></button>' : ''}<a href="${pierwsze.album.zdjecia}" target="_blank" rel="noopener noreferrer">Otwórz w Zdjęciach Google</a>${mozeZmieniac() ? '<button type="button" class="lu-usun">Usuń zdjęcie</button>' : ''}</div></div>`);
       const ekran = $('.lu-ekran', el), odbitka = $('.lu-odbitka', el), mala = $('.lu-mala', el), img = $('.lu-duza', el), blad = $('.lu-blad', el), licznik = $('.lu-gora p', el);
       const lekko = () => document.body.classList.contains('lekki');
       kotwica = { ...kotwica, film: pierwsze.id }; // po obrocie i zamknięciu wraca strona z tym zdjęciem
@@ -619,8 +644,29 @@
         odbitka.style.setProperty('--pod', `${pod}px`);
         odbitka.style.width = `${szer + 20}px`; odbitka.style.height = `${h + 20 + pod}px`;
       };
+      // ---------- nagranie ----------
+      const pudlo = $('.lu-glos', el), audio = new Audio(), nagrajB = $('.lu-nagraj', el);
+      const ucisz = () => { if (modulGlosu && audio.dataset.id) modulGlosu.then((m) => m.stop(audio), () => {}); else audio.pause(); };
+      const opiszGlos = () => {
+        const g = nagranie(L[i]);
+        ucisz();
+        pudlo.hidden = !g;
+        pudlo.innerHTML = !g ? '' : `<div class="lu-glos-karta"><button type="button" class="guzik lu-sluchaj">${IKONY.graj}${IKONY.pauza}<span>Posłuchaj ${czasGlosu(g.s)}</span></button><div class="lu-postep" aria-hidden="true"><i></i></div>${mozeZmieniac() ? '<button type="button" class="lu-glos-usun">Usuń nagranie</button>' : ''}</div><p class="lu-glos-stan" role="status"></p>`;
+        if (nagrajB) $('span', nagrajB).textContent = g ? 'Nagraj od nowa' : 'Nagraj głos';
+      };
+      const poGlosie = () => { if (el.isConnected) { opiszGlos(); wymierz(); } oznaczGlosy(scena); };
+      pudlo.addEventListener('click', (e) => {
+        const f = L[i], g = nagranie(f);
+        if (e.target.closest('.lu-glos-usun')) { ucisz(); zGlosem((m) => m.usun(f, poGlosie)); return; }
+        if (!g || !e.target.closest('.lu-sluchaj')) return;
+        // iPhone pozwala grać tylko po dotknięciu, więc odtwarzacz budzimy od razu, zanim nagranie się pobierze
+        if (!audio.dataset.id) { audio.src = CISZA; const p = audio.play(); if (p) p.catch(() => {}); }
+        zGlosem((m) => { if (el.isConnected && L[i] === f) return m.graj(pudlo, audio, g); });
+      });
+      if (nagrajB) nagrajB.addEventListener('click', () => { const f = L[i]; ucisz(); zGlosem((m) => { if (el.isConnected && L[i] === f) m.nagraj(f, poGlosie); }); });
       const opisz = () => {
         const f = L[i];
+        opiszGlos();
         napis.hidden = !f.podpis;
         $('.lu-tekst', napis).textContent = f.podpis; $('.lu-tekst', napis).scrollTop = 0;
         $('.lu-skad', napis).innerHTML = `${f.album.nazwa}, ${f.album.dataSlownie}`;
@@ -686,7 +732,7 @@
       let laduje = false;
       if (bPokaz) bPokaz.addEventListener('click', async () => {
         if (trwaPokaz || laduje || pisze) return;
-        laduje = true;
+        laduje = true; ucisz();
         // o pełny ekran trzeba poprosić od razu po dotknięciu; iPhone go nie ma i pokaz działa bez niego
         const pelny = el.requestFullscreen || el.webkitRequestFullscreen;
         if (pelny) try { const p = pelny.call(el); if (p) p.catch(() => {}); } catch { /* bez pełnego ekranu */ }
@@ -717,7 +763,7 @@
       film = true; // obrót ekranu przebuduje album dopiero po zamknięciu
       otworzOkno(el, async () => {
         removeEventListener('resize', naRozmiar); clearTimeout(zegar); if (straznik) straznik.disconnect();
-        zamkniete = true; const poPokazie = !!trwaPokaz; if (trwaPokaz) trwaPokaz.koniec();
+        ucisz(); zamkniete = true; const poPokazie = !!trwaPokaz; if (trwaPokaz) trwaPokaz.koniec();
         film = false; przebuduj();
         const g = $(`[data-film="${pierwsze.id}"]`, scena); if (g) g.focus({ preventScroll: true });
         const m = !poPokazie && !bezRuchu.matches && !lekko() && naKartce(L[i]); // po pokazie ekran dopiero wraca do rozmiaru

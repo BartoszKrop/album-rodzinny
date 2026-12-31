@@ -21,8 +21,33 @@ export function zlozAlbum({ nazwa, filmy, lista, zdjecia = null, fotki }) {
 }
 
 // To, co rodzina dopisała do albumu. Musi przetrwać każde składanie albumu od nowa.
-export const POLA = ['strony', 'papier', 'podpisy', 'glosy', 'ukryte', 'skasowane', 'dlugi'];
+export const POLA = ['strony', 'papier', 'podpisy', 'glosy', 'ukryte', 'skasowane', 'dlugi', 'link'];
 export function przeniesPola(z, na) { for (const k of POLA) if (z[k] !== undefined) na[k] = z[k]; return na; }
+
+// ---------- kopia jednego albumu dla linku „Wyślij” (przeglądarka i skrypt muszą budować ją tak samo) ----------
+/* Zawiera tylko ten album. Usunięte zdjęcia zostają jako puste miejsca bez adresu, bo z liczby i kolejności
+   wszystkich zdjęć wynika podział na strony. Odnośnik do albumu w Google pokazałby usunięte, więc wtedy go nie ma. */
+export function kopiaAlbumu(dane, a) {
+  const schowane = new Set([...(a.ukryte || []), ...(a.skasowane || [])]), puste = new Map();
+  const fotki = (a.zdjecia ? a.fotki || [] : []).filter((z) => /^[\w-]+$/.test(z[0])).map((z, i) => {
+    const k = z[3] || z[0];
+    if (!schowane.has(k)) return z.slice(0, 4);
+    puste.set(k, `-${i}`);
+    return ['_', 1, 1, `-${i}`];
+  });
+  const widac = new Set([...fotki.map((z) => z[3] || z[0]), ...a.filmy.map((f) => `f:${f.yt}`)]);
+  for (const k of puste.values()) widac.delete(k);
+  const nowy = (k) => (widac.has(k) ? k : puste.get(k) || '-');
+  const tylkoWidoczne = (o) => { const w = Object.fromEntries(Object.entries(o || {}).filter(([k]) => widac.has(k))); return Object.keys(w).length ? w : undefined; };
+  const kopia = { nazwa: a.nazwa, rok: a.rok, miesiac: a.miesiac, rokDo: a.rokDo, papier: a.papier, zdjecia: null, filmy: a.filmy.map(({ yt, tytul, czas, m }) => ({ yt, tytul, czas, m })) };
+  if (a.zdjecia) Object.assign(kopia, { zdjecia: puste.size ? 'https://photos.google.com/' : a.zdjecia, bezGoogle: puste.size ? 1 : undefined, fotki, ukryte: puste.size ? [...puste.values()] : undefined });
+  if (a.strony) kopia.strony = a.strony.map((s) => ({ ...s, z: (s.z || []).map(nowy), kot: s.kot && nowy(s.kot), el: s.el && s.el.map((e) => ({ ...e, k: nowy(e.k) })) }));
+  Object.assign(kopia, { podpisy: tylkoWidoczne(a.podpisy), glosy: tylkoWidoczne(a.glosy) });
+  const uzyte = new Set((a.strony || []).flatMap((s) => (s.n || []).map((e) => e.n)));
+  const znaczki = (dane.znaczki || []).filter((z) => uzyte.has(`moj:${z.id}`));
+  // przez JSON, żeby puste pola znikły i porównanie ze starą kopią było dokładne
+  return JSON.parse(JSON.stringify({ tytul: dane.tytul, albumy: [kopia], znaczki: znaczki.length ? znaczki : undefined }));
+}
 
 // ---------- łączenie albumów ze Zdjęć Google z playlistami po nazwie ----------
 const klucz = (t) => t.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(?:19|20)\d{2}\b/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();

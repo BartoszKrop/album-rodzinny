@@ -1,0 +1,69 @@
+/* „Wyślij” jeden album i nagrania głosu. */
+
+/* ---------- przycisk przy pierwszej stronie albumu ---------- */
+#pasek .wyslij-album[hidden] { display: none; }
+/* rozkładówka: osobno w rogu, żeby „Dalej” nie uciekało spod kursora */
+[data-tryb="stol"][data-poziomo="nie"] #pasek .wyslij-album { position: absolute; right: max(10px, env(safe-area-inset-right, 0px)); top: 6px; min-height: 48px; border-radius: 9px; }
+/* telefon pionowo: piąta zakładka w środku paska */
+[data-tryb="telefon"] #pasek .wyslij-album { --k: #cfe3ea; }
+@media (max-width: 420px) { [data-tryb="telefon"] #pasek .w-srodku { font-size: 15px; padding-left: 0; padding-right: 0; } }
+/* telefon na boku: pośrodku prawej krawędzi */
+[data-poziomo="tak"] #pasek .wyslij-album { left: calc(100% - var(--bok) + var(--ob)); top: 50%; margin-top: -40px; height: 80px; border-radius: 0 9px 9px 0; background: #cfe3ea; }
+
+/* wejście z linku: jest tylko jeden album, więc bez spisu i szukania */
+.jeden-album #pasek .z-spis, .jeden-album #pasek .z-szukaj { display: none; }
+/* w albumie są usunięte zdjęcia, więc nie prowadzimy do całości w Google */
+.bez-google .bilet, .bez-google .lu-dol a { display: none !important; }
+
+/* ---------- okno „Wyślij” ---------- */
+.okno.wyslij .karta-szukaj { overflow-y: auto; font-size: 19px; line-height: 1.3; gap: 10px; }
+.okno.wyslij .karta-szukaj > * { flex: none; }
+.okno.wyslij h2 { min-width: 0; overflow-wrap: anywhere; }
+.wy-link, .wy-caly div { display: flex; flex-direction: column; gap: 8px; }
+.wy-stan:empty, .wy-link:empty, .wy-wylacz:empty { display: none; }
+.wy-adres { width: 100%; min-height: 44px; padding: 4px 8px; font: 400 15px/1.3 monospace; color: var(--atrament); background: #fff; border: 1px solid rgba(10,101,123,.4); border-radius: 6px; }
+.okno.wyslij .guzik.drugi, .okno.nagrywanie .guzik.drugi { background: #eee9da; color: var(--atrament); }
+.okno.wyslij .guzik.czerwony, .okno.nagrywanie .guzik.czerwony { background: #a11d14; color: #fff; }
+.wy-caly { border-top: 1px solid rgba(40,108,34,.22); }
+.wy-caly summary { min-height: 44px; padding-top: 10px; cursor: pointer; color: var(--turkus); }
+.wy-caly p { margin: 0 0 8px; }
+.wy-wylacz { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.wy-wylacz p { flex: 1 1 100%; margin: 0; }
+.wy-tekstowy { min-height: 44px; padding: 0 8px; font-size: 17px; text-decoration: underline; color: #a11d14; }
+/* na telefonie okno wysuwa się od dołu, pod kciuk */
+@media (max-width: 600px) {
+  .okno.wyslij { align-items: end; }
+  .okno.wyslij .karta-szukaj { width: 100vw; max-height: 92vh; max-height: 92dvh; border-radius: 16px 16px 0 0; padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ---------- nagrywanie ---------- */
+.okno.nagrywanie { z-index: 55; }
+.okno.nagrywanie .karta-szukaj { overflow-y: auto; gap: 12px; font-size: 19px; line-height: 1.3; }
+.okno.nagrywanie .karta-szukaj > * { flex: none; }
+.na-czas { margin: 0; text-align: center; font-size: 34px; }
+.na-glosnosc { height: 14px; border-radius: 7px; background: #e6e1d2; overflow: hidden; }
+.na-glosnosc i { display: block; height: 100%; background: var(--zielen); transform: scaleX(0); transform-origin: 0 50%; }
+.na-audio { width: 100%; }
+.na-audio[hidden], .na-czas[hidden], .na-glosnosc[hidden] { display: none; }
+.na-guziki { display: flex; flex-direction: column; gap: 8px; }
+.na-guziki button:disabled { opacity: .5; }
+
+/* ---------- słuchanie pod zdjęciem ---------- */
+.lu-glos { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 12px 4px; }
+.lu-glos[hidden], .lupa.pisze .lu-glos, .lupa.pokazuje > .lu-glos { display: none; }
+.lu-glos-karta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; max-width: 100%; padding: 4px 10px; background: #fbf9f2; color: var(--atrament); border-radius: 28px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.lupa .lu-glos .guzik.lu-sluchaj { background: var(--butelka); color: #fff; border-radius: 24px; box-shadow: none; }
+.lu-sluchaj .ik + .ik, .lu-sluchaj.gra .ik { display: none; }
+.lu-sluchaj.gra .ik + .ik { display: inline; }
+.lu-postep { width: 140px; height: 8px; border-radius: 4px; background: #ddd8c8; overflow: hidden; }
+.lu-postep i { display: block; height: 100%; background: var(--turkus); transform: scaleX(0); transform-origin: 0 50%; }
+.lu-glos-usun { min-height: 44px; padding: 0 8px; font-size: 16px; text-decoration: underline; color: var(--atrament); }
+.lu-glos-stan { margin: 0; font-size: 17px; text-align: center; }
+.lu-glos-stan:empty { display: none; }
+
+/* znaczek na zdjęciu w albumie */
+.ma-glos { position: absolute; z-index: 3; left: 6px; top: 6px; display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(251,249,242,.92); color: var(--butelka); box-shadow: 0 1px 3px rgba(0,0,0,.4); pointer-events: none; }
+.ma-glos svg { width: 17px; height: 17px; }
+
+/* w powiększeniu dymek na górze, żeby nie zasłaniał odtwarzacza tuż po nagraniu */
+.lupa ~ .dymek { bottom: auto; top: max(72px, env(safe-area-inset-top, 0px)); }
