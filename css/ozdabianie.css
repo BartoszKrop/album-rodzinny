@@ -1,0 +1,110 @@
+/* Ozdabianie w otwartym albumie (js/ozdabianie.js). */
+
+/* napisy w kilku linijkach: widać je tak u wszystkich */
+.dopisek { white-space: pre; }
+.dopisek.lamany { white-space: pre-wrap; }
+
+/* ---------- tryb ozdabiania ---------- */
+.ozdabia #pasek { visibility: hidden; }
+.ozdabia .lupka, .ozdabia .do-druku { display: none !important; }
+.ozdabia .slot { cursor: default !important; }
+.ozdabia .foto:hover .odbitka { transform: rotate(var(--o, 0deg)); }
+.ozdabia .foto .odbitka { transition: none; }
+.ozdabia .strona [data-r], .oz-lot [data-r] { pointer-events: auto; cursor: grab; touch-action: none; -webkit-touch-callout: none; }
+.ozdabia .strona .bilet { cursor: default; }
+.ozdabia .strona .dopisek.oz-pisze { cursor: text; -webkit-user-select: text; user-select: text; outline: none; text-align: center; width: max-content; min-width: 6px; min-height: 1.1em; z-index: 6; caret-color: #1c5fc4; }
+.ozdabia .dopisek.oz-pisze.lamany { min-width: 40px; }
+
+.oz-warstwa { position: fixed; top: 0; left: 0; width: 0; height: 0; z-index: 20; }
+.oz-warstwa [hidden] { display: none !important; }
+.oz-lot { position: fixed; transform-origin: 0 0; pointer-events: none; z-index: 1; }
+.oz-lot [data-r] { cursor: grabbing; }
+
+/* ramka z uchwytami */
+.oz-ramka { position: fixed; z-index: 2; pointer-events: none; outline: 2px dashed #1c5fc4; }
+.oz-ramka .uchwyt { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; background: #fff; border: 2px solid #1c5fc4; border-radius: 3px; pointer-events: auto; touch-action: none; }
+.oz-ramka .uchwyt::after { content: ''; position: absolute; top: -8px; right: -8px; bottom: -8px; left: -8px; }
+.uchwyt-obrot { position: absolute; left: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; display: grid; place-items: center; border-radius: 50%; background: #1c5fc4; color: #fff; pointer-events: auto; touch-action: none; cursor: grab; box-shadow: 0 2px 5px rgba(0,0,0,.35); }
+.uchwyt-obrot .ik { width: 20px; height: 20px; }
+.uchwyt-obrot::after { content: ''; position: absolute; top: -7px; right: -7px; bottom: -7px; left: -7px; }
+
+/* paski i listy: jasne papierowe karteczki */
+.oz-pasek, .oz-maly, .oz-lista, .oz-panel { background: #fbf9f2; box-shadow: 0 1px 3px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.3); border-radius: 10px; }
+.oz-guzik { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 46px; min-height: 46px; padding: 0 11px; border-radius: 7px; font: 400 20px/1.05 var(--druk); color: var(--atrament); white-space: nowrap; }
+.oz-guzik .ik { width: 22px; height: 22px; }
+.oz-guzik[aria-pressed="true"] { background: #dfe8a4; }
+.oz-guzik[aria-disabled="true"] { opacity: .35; }
+.oz-czerwony { color: #a11d14; }
+@media (hover: hover) { .oz-guzik:not([aria-disabled="true"]):hover { background: #ebe5d2; } .oz-guzik[aria-pressed="true"]:hover { background: #d5e08e; } }
+
+.oz-pasek { position: fixed; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 4px; padding: 4px 6px; max-width: calc(100vw - 8px); }
+.oz-prawa { display: contents; }
+.oz-grupa { display: flex; align-items: center; gap: 2px; }
+.oz-hist { order: 1; } .oz-narz { order: 2; } .oz-koniec { order: 3; }
+.oz-narz, .oz-koniec { border-left: 1px solid #d8d1bd; padding-left: 6px; }
+.oz-guzik.oz-zapisz { background: var(--butelka); color: #fff; padding: 0 20px; margin-left: 4px; }
+.oz-guzik.oz-zapisz:hover { background: #2b7530; }
+.oz-guzik.oz-przywroc { font-size: 14px; white-space: normal; max-width: 92px; min-width: 0; padding: 0 4px; margin-left: 6px; color: #6b665a; text-decoration: underline; }
+/* węższe okno: ikona nad napisem */
+@media (max-width: 1180px) { .oz-pasek:not(.bokiem) .oz-guzik:not(.oz-zapisz):not(.oz-przywroc) { flex-direction: column; gap: 2px; font-size: 16px; padding: 0 8px; min-height: 54px; } }
+@media (max-width: 640px) { .oz-pasek:not(.bokiem) { flex-wrap: wrap; justify-content: center; width: max-content; } }
+
+/* niski ekran (np. laptop ze skalą 150%): narzędzia po bokach książki, jak zakładki */
+.oz-pasek.bokiem { top: 0; right: 0; bottom: 0; left: 0; transform: none; max-width: none; background: none; box-shadow: none; pointer-events: none; padding: 0; display: block; }
+.bokiem .oz-narz, .bokiem .oz-prawa { position: fixed; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 3px; width: 58px; max-height: 100%; padding: 3px 2px; border: 0; background: #fbf9f2; box-shadow: 0 1px 3px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.3); pointer-events: auto; }
+.bokiem .oz-narz { left: 0; border-radius: 0 10px 10px 0; }
+.bokiem .oz-prawa { right: 0; border-radius: 10px 0 0 10px; }
+.bokiem .oz-grupa { border: 0; padding: 0; flex-direction: column; }
+.bokiem .oz-guzik { flex-direction: column; gap: 2px; width: 54px; min-width: 0; min-height: 54px; padding: 0 1px; margin: 0; font-size: 15px; white-space: normal; text-align: center; }
+.bokiem .oz-przywroc { font-size: 12px; min-height: 58px; }
+
+.oz-maly { position: fixed; z-index: 4; display: flex; align-items: center; gap: 2px; padding: 3px 4px; max-width: calc(100vw - 8px); }
+.oz-maly .oz-guzik { min-height: 44px; min-width: 44px; font-size: 18px; padding: 0 9px; }
+.oz-maly i { font-style: normal; }
+.oz-barwa { display: inline-block; width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 0 3px 2px rgba(0,0,0,.25); flex: none; }
+.oz-lista { position: fixed; z-index: 7; display: flex; flex-direction: column; padding: 4px; min-width: 150px; max-height: calc(100vh - 8px); overflow-y: auto; }
+.oz-lista button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 7px; font: 400 20px/1 var(--druk); text-align: left; white-space: nowrap; }
+.oz-lista button.czcionka { font-size: 25px; }
+.oz-lista .cz-pisak, .oz-maly .cz-pisak { font-family: var(--pismo); }
+.oz-lista .cz-druk { font-family: var(--druk); }
+.oz-lista .cz-caveat { font-family: 'Caveat', var(--pismo); }
+.oz-lista .cz-dancing { font-family: 'Dancing Script', var(--pismo); }
+.oz-lista .cz-amatic { font-family: 'Amatic SC', var(--druk); }
+.oz-lista .cz-patrick { font-family: 'Patrick Hand', var(--druk); }
+.oz-lista [aria-checked="true"] { background: #dfe8a4; }
+.oz-lista button:hover { background: #ebe5d2; }
+
+/* znaczki */
+.oz-panel { position: fixed; z-index: 6; overflow-y: auto; overscroll-behavior: contain; padding: 8px 12px 12px; font: 400 19px/1.25 var(--druk); }
+.oz-panel h3 { margin: 6px 0 4px; font: 400 18px/1.2 var(--druk); color: #6b665a; }
+.oz-siatka { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.oz-znaczek, .oz-dodaj { width: 60px; height: 60px; display: grid; place-items: center; background: #fff; border-radius: 9px; box-shadow: 0 0 0 1px #e2dccb; touch-action: none; }
+.oz-znaczek:hover { box-shadow: 0 0 0 2px var(--turkus); }
+.oz-dodaj { width: auto; padding: 0 12px; font: 400 17px/1.1 var(--druk); color: var(--atrament); border: 2px dashed var(--butelka); box-shadow: none; }
+.oz-panel .naklejka, .oz-duch .naklejka { position: static; transform: none; }
+.oz-panel .kreski, .oz-duch .kreski { position: static; display: block; }
+.oz-panel .kolka-w svg { stroke-width: 3; opacity: 1; }
+.oz-moj { position: relative; }
+.oz-x { position: absolute; top: -5px; right: -5px; width: 24px; height: 24px; border-radius: 50%; background: #a11d14; color: #fff; font: 700 15px/1 sans-serif; }
+.oz-ksztalty { display: flex; flex-wrap: wrap; gap: 8px; }
+.oz-ksztalty button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; background: #f0ebdc; border-radius: 8px; font: 400 17px/1 var(--druk); }
+.oz-ksztalty img { width: 92px; height: 92px; object-fit: contain; }
+.oz-panel > p { margin: 4px 0 10px; }
+.oz-duch { position: fixed; top: 0; left: 0; z-index: 8; pointer-events: none; }
+.oz-duch .naklejka { display: block; margin: -22px 0 0 -22px; }
+
+/* pytanie przed wyjściem */
+.oz-pytanie { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10; display: grid; place-items: center; background: rgba(26,28,24,.6); }
+.oz-pytanie h2 { font: 400 28px/1.2 var(--druk); }
+.oz-pytanie p { margin: 8px 0 0; }
+.oz-pytanie .przyciski { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.oz-pytanie .guzik { flex: 1 1 auto; background: #eee9da; color: var(--atrament); }
+.oz-pytanie .guzik.oz-zielony { background: var(--butelka); color: #fff; }
+.oz-pytanie .guzik.oz-czerwony { color: #a11d14; }
+
+/* jednorazowa karteczka z podpowiedzią: szeroka i niska, żeby mało zasłaniała */
+.oz-kartka { position: fixed; z-index: 30; display: flex; align-items: center; gap: 10px; width: 440px; max-width: calc(100vw - 16px); padding: 10px 12px 8px 16px; background: repeating-linear-gradient(#fffbe8 0, #fffbe8 25px, #cfdcea 26px); box-shadow: 0 2px 4px rgba(0,0,0,.3), 0 10px 24px rgba(0,0,0,.25); transform: rotate(-.8deg); font: 400 18px/26px var(--druk); }
+.oz-kartka::before { content: ''; position: absolute; top: -9px; left: 50%; width: 80px; height: 18px; margin-left: -40px; background: rgba(240,216,130,.75); transform: rotate(2deg); }
+.oz-kartka button { flex: none; min-height: 44px; padding: 0 14px; background: var(--butelka); color: #fff; border-radius: 5px; }
+@media (max-height: 539px) { .oz-kartka { width: 330px; font-size: 16px; line-height: 26px; } }
+.w-ruchu .oz-kartka { visibility: hidden; }

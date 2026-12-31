@@ -136,6 +136,7 @@
     const scena = $('#scena'), strefa = $('#strefa'), glos = $('#glos');
     let uklad, widoki = [], akt = 0, ruch = null, gest = null, tlumKlik = false;
     let kotwica = { rodzaj: 'okladka' };
+    let edycja = false; // trwa ozdabianie: kartki stoją, album się nie przebudowuje
 
     function zbuduj() {
       uklad = K.uklad();
@@ -164,7 +165,7 @@
     let rozmiar = '';
     const zmierz = () => `${document.documentElement.clientWidth}x${document.documentElement.clientHeight}`;
     function przebuduj() {
-      if (film) return; // pełny ekran filmu nie zmienia albumu pod spodem
+      if (film || edycja) return; // pełny ekran filmu nie zmienia albumu pod spodem
       if (zmierz() === rozmiar) return; // np. klawiatura telefonu: strona ma nadal ten sam rozmiar
       if (ruch || gest) { zegarRozmiaru = setTimeout(przebuduj, 120); return; }
       rozmiar = zmierz();
@@ -233,6 +234,7 @@
       if (dalej !== undefined && dalej.n !== n) idz(dalej.n, dalej.opcje);
     }
     function idz(n, opcje = {}) {
+      if (edycja) return;
       n = miedzy(0, n, widoki.length - 1);
       if (window.Lupka) window.Lupka.zeruj();
       if (opcje.fokus === undefined) opcje.fokus = scena.contains(document.activeElement);
@@ -255,7 +257,7 @@
     // ---------- gest palcem ----------
     const zwolnij = (p) => 1 - Math.pow(1 - p, 3);
     strefa.addEventListener('pointerdown', (e) => {
-      if (okna.length || !e.isPrimary || e.button || e.target.closest('select')) return;
+      if (edycja || okna.length || !e.isPrimary || e.button || e.target.closest('select')) return;
       if (ruch && ruch.dokoncz) ruch.dokoncz();
       gest = { x: e.clientX, y: e.clientY, id: e.pointerId, czas: e.timeStamp, dx: 0, v: 0, ost: e.clientX, ostT: e.timeStamp };
       tlumKlik = false;
@@ -339,6 +341,7 @@
     }
     document.addEventListener('click', (e) => {
       if (tlumKlik) { tlumKlik = false; e.preventDefault(); return; }
+      if (edycja) { if (strefa.contains(e.target)) e.preventDefault(); return; }
       const c = e.target.closest('[data-nic], [data-film], [data-idz], [data-akcja]');
       if (!c || !$('#album').contains(c) || c.hasAttribute('data-nic')) return;
       // puste miejsce na stronie: na komputerze z kluczem dwa kliknięcia otwierają ozdabianie
@@ -371,7 +374,7 @@
     strefa.addEventListener('pointerdown', (e) => {
       puscTrzymanie();
       const c = e.target.closest('[data-film]'), f = c && FILMY.get(c.dataset.film);
-      if (!e.isPrimary || e.button || !mozeZmieniac() || ruch) return;
+      if (edycja || !e.isPrimary || e.button || !mozeZmieniac() || ruch) return;
       let co = null;
       if (f && f.foto) co = () => zapytajUsun(f);
       else if (!c && !e.target.closest('a, button, select') && window.Ozdabianie && window.Ozdabianie.mozna()) {
@@ -429,7 +432,7 @@
     }
 
     function klawisz(k) {
-      if (okna.length) return false;
+      if (okna.length || edycja) return false;
       if (k === 'ArrowRight' || k === 'PageDown') wykonaj('nastepna');
       else if (k === 'ArrowLeft' || k === 'PageUp') wykonaj('poprzednia');
       else if (k === 'Home') wykonaj('spis');
@@ -613,7 +616,7 @@
 
     // po ozdabianiu strony: przelicz i zostań tam, gdzie się było
     const zmienionyAlbum = (obok) => { if (obok) kotwica = { ...kotwica, film: obok }; rozmiar = ''; przebuduj(); };
-    window.__album = { widok: () => widoki[akt], zmienionyAlbum, powiedz, idz, stan: () => ({ akt, ile: widoki.length, widok: widoki[akt].rodzaj, ruch: !!ruch }) };
+    window.__album = { widok: () => widoki[akt], zmienionyAlbum, powiedz, idz, edycja: (tak) => { edycja = tak; }, stan: () => ({ akt, ile: widoki.length, widok: widoki[akt].rodzaj, ruch: !!ruch }) };
   }
 
 
