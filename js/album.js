@@ -777,7 +777,7 @@
     // filmy: z czego liczyć stronę (przy ręcznej stronie z filmami także nagłówek i kopertę jak na automatycznej)
     const dodaj = (co, uklad, filmy) => {
       const nr = strony.length; let gotowa = null;
-      strony.push({ filmy: co.map((f) => f.id), get el() { if (!gotowa) { const sz = uklad(nr); gotowa = zloz(a, filmy || (sz.reczne ? [] : co), sz, u, nr, u.tryb === 'stol' ? ((nr + (u.od || 0)) % 2 ? 'p' : 'l') : '').el; } return gotowa; } });
+      strony.push({ filmy: co.map((f) => f.id), get zlozona() { return !!gotowa; }, get el() { if (!gotowa) { const sz = uklad(nr); gotowa = zloz(a, filmy || (sz.reczne ? [] : co), sz, u, nr, u.tryb === 'stol' ? ((nr + (u.od || 0)) % 2 ? 'p' : 'l') : '').el; } return gotowa; } });
     };
     const zTytulem = (ile) => (nr) => { const zb = (nr ? DALSZE : PIERWSZE)[ile]; return zb[(start + nr) % zb.length]; };
     let od = 0; // ile zdjęć poszło na stronę z nazwą albumu
@@ -888,14 +888,14 @@
       <div class="kartka"><div class="lico"><div class="tu"></div><div class="cien"></div></div><div class="odwrot"><div class="tu"></div><div class="cien"></div></div></div><div class="gnij perg"></div><div class="gnij"></div></div>`;
     const q = (s) => scena.querySelector(s);
     Object.assign(S, { ksiega: q('.ksiega'), lewa: q('.slot.l .tu'), prawa: q('.slot.p .tu'), cL: q('.slot.l .cien'), cP: q('.slot.p .cien'), slotP: q('.slot.p'), kartka: q('.ksiega .kartka'), lico: q('.ksiega .lico .tu'), odwrot: q('.ksiega .odwrot .tu'), cLico: q('.ksiega .lico .cien'), cOdw: q('.ksiega .odwrot .cien') });
-    S.karta = giecie(q('.gnij:not(.perg)'), u); S.perg = giecie(q('.gnij.perg'), u);
+    S.arki = []; S.karta = giecie(q('.gnij:not(.perg)'), u); S.perg = giecie(q('.gnij.perg'), u);
     return [spisy(u), ...D.albumy.map((a) => stronyAlbumu(a, u))];
   }
   /* Zginana kartka: pionowe paski połączone jak łańcuszek. Każdy pokazuje swój kawałek strony,
      a drobna różnica kątów między nimi daje wygięcie papieru. */
   const PASKI = 9;
-  function giecie(el, u) {
-    const N = PASKI, w = u.W / N, paski = []; let rodzic = el, zegar;
+  function giecie(el, u, N = PASKI) {
+    const w = u.W / N, paski = []; let rodzic = el, zegar;
     for (let i = 0; i < N; i++) {
       const p = wezel(`<div class="pas"><div class="przod"><div class="tu"></div><div class="mrok"></div></div><div class="tyl"><div class="tu"></div><div class="mrok"></div></div></div>`);
       // zakładka na sąsiedni pasek: przy węższej w skali 125–150% było widać jasne pionowe kreski
@@ -907,26 +907,38 @@
     }
     // Każdy pasek dostaje tylko to, co na nim widać: 18 kopii całej strony zacinało sam początek ruchu.
     const poza = (e, x) => { const l = parseFloat(e.style.left), sz = parseFloat(e.style.width), wy = parseFloat(e.style.height); return Math.abs(l + sz / 2 - x - w / 2) > w / 2 + Math.hypot(sz, wy) / 2 + 30; }; // przekątna, bo rzecz bywa obrócona; bez wymiarów wychodzi NaN i rzecz zostaje
+    const doArka = (e, nr) => { // kartka pośrednia przy kartkowaniu: bez ozdób, a zdjęcia tylko te, które już są w pamięci
+      if (e.matches('.naklejka, .kolka, .rysunek')) return null;
+      const k = e.cloneNode(true), kopie = k.querySelectorAll('img');
+      e.querySelectorAll('img').forEach((o, i) => { if (o.naturalWidth) return; const m = kopie[i].closest('.mini'); if (m) m.classList.remove('gotowa'); kopie[i].remove(); });
+      if (e.matches('.foto')) k.classList.add(`odc${nr % 3}`);
+      k.querySelectorAll('[data-naglowek]').forEach((n) => n.removeAttribute('data-naglowek')); // fokus po skoku szuka nagłówka strony
+      return k;
+    };
+    const szybka = (s, x) => { if (!s) return []; const k = s.el.cloneNode(false); k.classList.add('szybka'); [...s.el.children].forEach((e, nr) => { const d = e.matches('.foto') && poza(e, x) ? null : doArka(e, nr); if (d) k.append(d); }); return [k]; };
     const kopia = (s, x) => { if (!s) return []; const k = s.el.cloneNode(false); for (const e of s.el.children) if (!e.matches('.foto, .naklejka, .kolka') || !poza(e, x)) k.append(e.cloneNode(true)); k.querySelectorAll('img').forEach((o) => { o.decoding = 'sync'; }); k.querySelectorAll('.mini:not(.gotowa)').forEach((m) => m.classList.remove('wdrodze')); return [k]; };
     return {
-      wloz(przod, tyl) { paski.forEach((q, i) => { q.pt.replaceChildren(...kopia(przod, i * w)); q.tt.replaceChildren(...kopia(tyl, (N - 1 - i) * w)); }); },
+      przod(s, wLocie) { paski.forEach((q, i) => q.pt.replaceChildren(...(wLocie ? szybka : kopia)(s, i * w))); },
+      tyl(s, wLocie) { paski.forEach((q, i) => q.tt.replaceChildren(...(wLocie ? szybka : kopia)(s, (N - 1 - i) * w))); },
+      wloz(przod, tyl) { this.przod(przod); this.tyl(tyl); },
+      wysoko(z) { el.parentNode.style.zIndex = z; },
       pokaz(tak) { clearTimeout(zegar); el.classList.toggle('widac', tak); if (!tak) el.style.opacity = ''; },
       // leży jeszcze chwilę na prawdziwej stronie, aż ta się pod nią narysuje: inaczej zdjęcia i naklejki doskakiwały po ruchu
       zejdz() { clearTimeout(zegar); zegar = setTimeout(() => this.pokaz(false), 120); },
-      katy(a) { // kąt każdego paska względem stołu, w stopniach
+      katy(a, cienP = 0, cienT = 0) { // kąt każdego paska względem stołu, w stopniach; cień innej kartki na przodzie i na odwrocie
         // jeden odcień dla całej kartki: osobny na każdym pasku było widać jako jasne i ciemne pionowe pasy
         const m = Math.sin(a[N >> 1] * Math.PI / 180);
         for (let i = 0; i < N; i++) {
           const q = paski[i];
           q.p.style.transform = `rotateY(${-(a[i] - (i ? a[i - 1] : 0))}deg)`;
-          q.pm.style.opacity = m * .14; q.tm.style.opacity = m * .11;
+          q.pm.style.opacity = m * .14 + cienP; q.tm.style.opacity = m * .11 + cienT;
         }
       },
       krycie(o) { el.style.opacity = o; }
     };
   }
   // wygięcie: najpierw prowadzi wolny brzeg, przy opadaniu zostaje z tyłu, bo hamuje go powietrze
-  const katyKartki = (baza, wygiecie, max) => Array.from({ length: PASKI }, (_, i) => miedzy(0, baza + (i / (PASKI - 1) * 2 - 1) * wygiecie, max));
+  const katyKartki = (baza, wygiecie, max, N = PASKI) => Array.from({ length: N }, (_, i) => miedzy(0, baza + (i / (N - 1) * 2 - 1) * wygiecie, max));
 
   const oznacz = (s, st) => { s.el.classList.toggle('lewa', st === 'l'); s.el.classList.toggle('prawa', st === 'p'); s.el.dataset.akcja = st === 'l' ? 'poprzednia' : 'nastepna'; return s.el; };
 
@@ -946,13 +958,13 @@
 
   const lekki = () => document.body.classList.contains('lekki');
   // Płaska kartka: zwęża się do grzbietu, a na rozkładówce rozszerza się po drugiej stronie (ujemna skala i druga, zwrotna, na treści).
-  function plasko(przod, tyl) {
+  function plasko(przod, tyl, kartka = S.kartka, lico = S.lico) {
     let strona_ = null;
     return (t) => {
       const druga = !!tyl && t >= .5;
-      if (druga !== strona_) { strona_ = druga; wstaw(S.lico, ...[druga ? tyl : przod].filter(Boolean)); S.lico.style.transform = druga ? 'scaleX(-1)' : ''; }
+      if (druga !== strona_) { strona_ = druga; wstaw(lico, ...[druga ? tyl : przod].filter(Boolean)); lico.style.transform = druga ? 'scaleX(-1)' : ''; }
       // skewY unosi wolny brzeg, dzięki temu widać, że to kartka, a nie zasłona
-      S.kartka.style.transform = `scaleX(${tyl ? 1 - 2 * t : 1 - t}) skewY(${-6 * Math.sin(Math.PI * t)}deg)`;
+      kartka.style.transform = `scaleX(${tyl ? 1 - 2 * t : 1 - t}) skewY(${-6 * Math.sin(Math.PI * t)}deg)`;
     };
   }
 
@@ -1034,10 +1046,10 @@
   }
   // Telefon: wolny brzeg kartki trzyma się palca, grzbiet jest przy lewej krawędzi ekranu.
   // P: odległość oka. Pergamin jest półprzezroczysty, więc przeglądarka rysuje go płasko, bez perspektywy, i tak trzeba go liczyć.
-  function katyTelefon(x, t, P = 1700) {
-    const W = tryb.W, c = W / 2, w = W / PASKI, zg = 30 * Math.sin(Math.PI * Math.min(1, t)); let a = 0, b = 125, k;
+  function katyTelefon(x, t, P = 1700, N = PASKI) {
+    const W = tryb.W, c = W / 2, w = W / N, zg = 30 * Math.sin(Math.PI * Math.min(1, t)); let a = 0, b = 125, k;
     for (let i = 0; i < 18; i++) {
-      const m = (a + b) / 2; let X = 0, Z = 0; k = katyKartki(m, zg, 180);
+      const m = (a + b) / 2; let X = 0, Z = 0; k = katyKartki(m, zg, 180, N);
       for (const s of k) { X += w * Math.cos(s * Math.PI / 180); Z += w * Math.sin(s * Math.PI / 180); }
       if (c + (X - c) * P / (P - Z) > x) a = m; else b = m;
     }
@@ -1065,6 +1077,92 @@
     };
   }
 
+  /* Skok o wiele stron (ze spisu do dalekiego albumu i z powrotem): zamiast jednej kartki przelatuje kilka, jedna
+     za drugą. Pośrednie to prawdziwe strony z drogi, ale uproszczone i bez pobierania czegokolwiek. Arek j leży
+     między widokami m[j] i m[j + 1]; każdy ma mniej pasków niż zwykła kartka, więc razem kosztują tyle co ona z pergaminem. */
+  const PASKI_ARKA = 5, zaCiezkie = { lekko: false, pelne: false };
+  function widokiPoDrodze(a, b, ile, widoki) {
+    const wczytane = (w) => { // strona składa się dopiero przy pierwszym użyciu, więc do nieskładanych nawet nie zaglądamy
+      let n = 0, jest = 0;
+      for (const s of w.strony) { if (s.zlozona === false) return 0; for (const m of s.el.querySelectorAll('.mini')) { n++; const o = m.querySelector('img'); if (o && o.naturalWidth) jest++; } }
+      return n ? .5 + jest / n / 2 : .5;
+    };
+    const od = a.nr + 1, n = b.nr - od;
+    return Array.from({ length: ile }, (_, i) => { // droga podzielona na równe odcinki, z każdego strona, która ma najwięcej gotowych zdjęć
+      const p = od + Math.floor(n * i / ile), k = od + Math.floor(n * (i + 1) / ile);
+      let naj = widoki[p], ocena = wczytane(naj);
+      for (let j = p + 1; j < k && ocena < 1; j++) { const o = wczytane(widoki[j]); if (o > ocena) { naj = widoki[j]; ocena = o; } }
+      return naj;
+    });
+  }
+  function schowajArki() { for (const a of S.arki) a.pokaz(false); }
+  function kartkowanie(a, b, widoki) {
+    const stol = tryb.tryb === 'stol', dal = b.nr - a.nr, jak = lekki() ? 'lekko' : 'pelne', ILE = lekki() || dal < 6 ? 3 : stol || dal < 12 ? 4 : 5;
+    const m = [a, ...widokiPoDrodze(a, b, ILE - 1, widoki), b], przody = [], tyly = [];
+    for (let j = 0; j < ILE; j++) {
+      przody.push(stol ? m[j].strony[1] : m[j].strony[0]);
+      tyly.push(stol ? m[j + 1].strony[0] : null);
+    }
+    const czas = lekki() ? 760 : 700 + 70 * ILE, lot = 450 / czas, co = (1 - lot) / (ILE - 1); // jeden arek leci niecałe pół sekundy, naraz w powietrzu są dwa, trzy
+    const T = (t) => przody.map((_, j) => { const p = t >= 1 ? 1 : miedzy(0, (t - j * co) / lot, 1); return (1 - Math.cos(Math.PI * p)) / 2; });
+    const wspolne = {
+      czas, lagodz: (p) => p,
+      // za ciężkie dla tego urządzenia: następne skoki już zwykłą, jedną kartką
+      ocen(klatki) { const s = klatki.slice().sort((x, y) => x - y); if (s.length > 5 && !document.hidden && (s[s.length >> 1] > 25 || s[Math.floor(s.length * .8)] > 45)) zaCiezkie[jak] = true; }
+    };
+    const przod = (j) => oznacz(przody[j], stol ? 'p' : '') && przody[j], tyl = (j) => oznacz(tyly[j], 'l') && tyly[j];
+    const podSpodem = () => { if (stol) wstaw(S.lewa, oznacz(a.strony[0], 'l')); wstaw(S.prawa, oznacz(b.strony[stol ? 1 : 0], stol ? 'p' : '')); };
+    if (lekki()) { // płaskie kartki, pośrednie z samego papieru
+      const czysta = (w, st) => wezel(`<div class="strona${st}${klasaPap(w.album && w.album.papier)}"></div>`);
+      const arki = przody.map((_, j) => {
+        const el = wezel('<div class="kartka ark"><div class="lico"><div class="tu"></div></div></div>'); S.ksiega.append(el);
+        return { el, ruszaj: plasko(j ? czysta(m[j], stol ? ' prawa' : '') : przod(j).el, !stol ? null : j < ILE - 1 ? czysta(m[j + 1], ' lewa') : tyl(j).el, el, el.querySelector('.tu')) };
+      });
+      let gotowe = false;
+      return { ...wspolne,
+        postep(t) {
+          T(t).forEach((x, j, w) => {
+            const { el, ruszaj } = arki[j]; ruszaj(x);
+            el.style.zIndex = x < .5 ? 10 + ILE - j : 10 + j;
+            el.classList.toggle('widac', x <= 0 ? !j || w[j - 1] > 0 : x >= 1 ? stol && (j === ILE - 1 || w[j + 1] < 1) : true);
+          });
+          if (!gotowe) { gotowe = true; podSpodem(); }
+        },
+        koniec() { for (const x of arki) x.el.remove(); }
+      };
+    }
+    while (S.arki.length < ILE) { 
+      const el = wezel('<div class="ksiega arek"><div class="gnij"></div></div>'); scena.append(el);
+      S.arki.push(giecie(el.firstChild, tryb, PASKI_ARKA));
+    }
+    clearTimeout(S.sprzatanie);
+    const arki = S.arki.slice(0, ILE).map((k) => ({ k, x: -1, widac: false, przod: false, tyl: false }));
+    let gotowe = false;
+    return { ...wspolne,
+      postep(t) {
+        const w = T(t);
+        w.forEach((x, j) => {
+          const s = arki[j], nad = j ? w[j - 1] : 1, pod = j < ILE - 1 ? w[j + 1] : 0; // nad: arek, który odsłania ten z prawej; pod: ten, który go przykryje z lewej
+          // treść dopiero, gdy zaraz będzie widać: koszt rozkłada się na cały ruch, a zdjęcia na ostatniej kartce zdążą dojść
+          if (!s.przod && nad > 0 && x < .75) { s.przod = true; s.k.przod(przod(j), j > 0); }
+          if (!s.tyl && stol && pod < 1 && x > .25) { s.tyl = true; s.k.tyl(tyl(j), j < ILE - 1); }
+          const widac = x <= 0 ? nad > 0 : x >= 1 ? stol && pod < 1 : true;
+          if (widac) {
+            s.k.wysoko(1 + (!stol || x < .5 ? ILE - j : j)); // z prawej na wierzchu leży wcześniejsza, z lewej późniejsza
+            s.k.katy(stol ? katyKartki(180 * x, 30 * Math.sin(2 * Math.PI * x), 180, PASKI_ARKA) : katyTelefon(tryb.W * (1 - x * 1.04), x, 1700, PASKI_ARKA), .3 * (1 - nad) * (1 - nad), .3 * pod * pod);
+          }
+          if (widac !== s.widac) { s.widac = widac; s.k.pokaz(widac); if (!widac) s.k.wloz(null, null); } // zakryta już nie wróci, a jej kopie stron spowalniałyby lądowanie
+        });
+        if (!gotowe) { gotowe = true; S.karta.pokaz(false); S.perg.pokaz(false); podSpodem(); }
+        const o = w[ILE - 1]; S.cP.style.opacity = stol ? .55 * (1 - o) * (1 - o) : .5 * (1 - o); S.cL.style.opacity = w[0] > .5 ? -.6 * Math.sin(2 * w[0] * Math.PI) : 0;
+      },
+      koniec() { // ta, która wylądowała, leży jeszcze chwilę jak zwykła kartka; potem sprzątamy kopie stron
+        for (const s of arki) if (s.widac) s.k.zejdz();
+        clearTimeout(S.sprzatanie); const te = S.arki; S.sprzatanie = setTimeout(() => { for (const k of te) k.wloz(null, null); }, 300);
+      }
+    };
+  }
+
   pasek.innerHTML = `
     <button type="button" class="guzik glowny" data-akcja="otworz">Otwórz album</button>
     <button type="button" class="guzik w-srodku z-poprzednia" data-akcja="poprzednia">${IKONY.lewo}<span>Wstecz</span></button>
@@ -1080,7 +1178,11 @@
     filtrujRok(x) { rok = x; },
     uklad, rozdzialy: podzial, ustaw,
     pusta,
-    przejscie: (a, b) => (tryb.tryb === 'stol' ? przejscieStol(a, b) : przejscieTelefon(a, b)),
+    przejscie(a, b, widoki) {
+      schowajArki();
+      if (!zaCiezkie[lekki() ? 'lekko' : 'pelne'] && a.rodzaj !== 'okladka' && b.nr - a.nr > 2) return kartkowanie(a, b, widoki);
+      return tryb.tryb === 'stol' ? przejscieStol(a, b) : przejscieTelefon(a, b);
+    },
     /* Kartka idzie za ręką. Rozkładówka: chwycone miejsce wędruje po łuku na drugą stronę grzbietu,
        więc ruch od brzegu do brzegu przewraca całą kartkę. Jedna strona: brzeg trzyma się palca. */
     tZPalca(droga, x0, wPrzod, a) {

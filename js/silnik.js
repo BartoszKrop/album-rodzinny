@@ -6,7 +6,8 @@
    rozdzialy(uklad)   -> [{ rodzaj: 'spis' | 'album', album?, strony: [{ el, filmy: [] }] }]
    pusta(rozdzial)    -> { el, filmy: [] }  strona wyrównująca do pełnej rozkładówki
    ustaw(widok)       -> pokazuje widok w spoczynku
-   przejscie(a, b)    -> { postep(t), koniec() }  a zawsze leży przed b; t = 0 to a, t = 1 to b
+   przejscie(a, b, widoki) -> { postep(t), koniec() }  a zawsze leży przed b; t = 0 to a, t = 1 to b
+                         przy kartkowaniu przez wiele stron także własne { czas, lagodz, ocen(klatki) }
    tZPalca(droga, x0, wPrzod, a) -> t dla chwytu w x0 i przesunięcia o tyle pikseli
    czas(a, b), lagodz -> długość i krzywa ruchu
    filtruj(co)        -> co pokazuje spis: wszystko, filmy albo zdjecia */
@@ -261,18 +262,19 @@
     }
 
     // ---------- ruch ----------
-    function biegnij(ob, doT, czas, krzywa, poWszystkim) {
-      const od = ob.t; let t0 = null;
+    // odKiedy: chwila, w której kartka była w ob.t; po puszczeniu palca pierwsza klatka już jedzie dalej, zamiast stać
+    function biegnij(ob, doT, czas, krzywa, poWszystkim, odKiedy) {
+      const od = ob.t; let t0 = odKiedy === undefined ? null : odKiedy;
       ob.tempo = 1; ob.zyje = true;
       let przeszlo = 0; const klatki = [];
       const krok = (teraz) => {
         if (!ob.zyje) return;
         if (t0 === null) t0 = teraz; else klatki.push(teraz - t0);
-        przeszlo += Math.min(teraz - t0, 34) * ob.tempo; /* po zacięciu ruch idzie dalej od tego samego miejsca, bez przeskoku */ t0 = teraz;
+        przeszlo += miedzy(0, teraz - t0, 34) * ob.tempo; /* po zacięciu ruch idzie dalej od tego samego miejsca, bez przeskoku */ t0 = teraz;
         const p = Math.min(1, przeszlo / czas);
         ob.t = od + (doT - od) * krzywa(p);
         ob.tr.postep(ob.t);
-        if (p < 1) requestAnimationFrame(krok); else { poWszystkim(); ocen(klatki); }
+        if (p < 1) requestAnimationFrame(krok); else { poWszystkim(); (ob.tr.ocen || ocen)(klatki); }
       };
       ob.dokoncz = () => { if (!ob.zyje) return; ob.zyje = false; ob.tr.postep(doT); poWszystkim(); };
       requestAnimationFrame(krok);
@@ -314,16 +316,31 @@
       [...a.strony, ...b.strony].forEach((x) => doczytaj(x.el)); // także te, które dopiero wejdą na lecącą kartkę
       ruch = ob; document.body.classList.add('w-ruchu');
       ob.tr.postep(ob.t); scena.inert = true;
-      biegnij(ob, wPrzod ? 1 : 0, K.czas(a, b) * (document.body.classList.contains('lekki') ? .6 : 1), K.lagodz, () => zakoncz(ob, n, opcje));
+      biegnij(ob, wPrzod ? 1 : 0, ob.tr.czas || K.czas(a, b) * (document.body.classList.contains('lekki') ? .6 : 1), ob.tr.lagodz || K.lagodz, () => zakoncz(ob, n, opcje));
     }
     const cel = () => (ruch ? (ruch.kolejka ? ruch.kolejka.n : ruch.n) : akt);
 
     // ---------- gest palcem ----------
     const zwolnij = (p) => 1 - Math.pow(1 - p, 3);
+    // Prędkość palca w chwili puszczenia (px/ms) z ostatniej 0,1 s. Kto przytrzymał kartkę w miejscu, ma zero.
+    function predkosc(g, teraz) {
+      const s = g.slad.filter((x) => teraz - x.t <= 100), p = s[0], o = s[s.length - 1];
+      return s.length < 2 ? 0 : (o.x - p.x) / Math.max(1, Math.max(o.t, teraz - 16) - p.t);
+    }
+    /* Kartka po puszczeniu: rusza dokładnie z prędkością palca (v, w jednostkach t na ms) i staje łagodnie.
+       Szybsze pstryknięcie skraca drogę w czasie, puszczona bez rozpędu sama się rozpędza i hamuje.
+       Przy powrocie v może być skierowane w drugą stronę: kartka najpierw wytraca rozpęd, potem zawraca. */
+    function polec(ob, doT, v, spokojnie, poWszystkim, odKiedy) {
+      const d = doT - ob.t, ile = Math.abs(d); let ku = d < 0 ? -v : v, czas = miedzy(280, spokojnie * ile * .85, 700);
+      if (ku > 0) { czas = Math.max(160, Math.min(czas, 2.5 * ile / ku)); ku = Math.min(ku, 3 * ile / czas); } // powyżej 3 przeleciałaby za cel
+      else ku = Math.max(ku, -.8 / czas); // najwyżej około 0,1 drogi dalej
+      const m = ile ? ku * czas / ile : 0;
+      biegnij(ob, doT, czas, (p) => p * (m * (1 - p) * (1 - p) + p * (3 - 2 * p)), poWszystkim, odKiedy);
+    }
     strefa.addEventListener('pointerdown', (e) => {
       if (edycja || okna.length || !e.isPrimary || e.button || e.target.closest('select')) return;
-      if (ruch && ruch.dokoncz) ruch.dokoncz();
-      gest = { x: e.clientX, y: e.clientY, id: e.pointerId, czas: e.timeStamp, dx: 0, v: 0, ost: e.clientX, ostT: e.timeStamp };
+      for (let i = 0; i < 9 && ruch && ruch.dokoncz; i++) ruch.dokoncz(); // razem z tym, co czekało w kolejce
+      gest = { x: e.clientX, y: e.clientY, id: e.pointerId, czas: e.timeStamp, dx: 0, slad: [] };
       tlumKlik = false;
     });
     strefa.addEventListener('pointermove', (e) => {
@@ -333,6 +350,7 @@
         if (Math.abs(dx) < 9 && Math.abs(dy) < 9) return;
         if (Math.abs(dy) > Math.abs(dx) * (akt === 0 ? 2 : 1)) { gest = null; return; } // na okładce wybaczamy ruch po skosie
         gest.trwa = true; gest.wPrzod = dx < 0; tlumKlik = true; gest.x = e.clientX;
+        gest.slad.push({ x: e.clientX, t: e.timeStamp });
         try { strefa.setPointerCapture(e.pointerId); } catch { /* wskaźnik mógł już zniknąć */ }
         const n = akt + (gest.wPrzod ? 1 : -1);
         gest.n = n >= 0 && n < widoki.length ? n : null;
@@ -345,14 +363,13 @@
         }
         return;
       }
-      const dt = e.timeStamp - gest.ostT;
-      if (dt > 0) { gest.v = .6 * gest.v + .4 * (e.clientX - gest.ost) / dt; gest.ost = e.clientX; gest.ostT = e.timeStamp; }
+      gest.slad.push({ x: e.clientX, t: e.timeStamp }); if (gest.slad.length > 40) gest.slad.splice(0, 20);
       gest.dx = dx;
       const droga = Math.max(0, gest.wPrzod ? -dx : dx);
       gest.u = droga / uklad.W;
       if (ruch) {
         ruch.t = K.tZPalca(droga, gest.x, gest.wPrzod, gest.a); gest.u = gest.wPrzod ? ruch.t : 1 - ruch.t;
-        const ob = ruch; if (!ob.czeka) { ob.czeka = true; requestAnimationFrame(() => { ob.czeka = false; if (ruch === ob && !ob.zyje) ob.tr.postep(ob.t); }); } // najwyżej raz na klatkę
+        const ob = ruch; if (!ob.czeka) { ob.czeka = true; requestAnimationFrame((teraz) => { ob.czeka = false; ob.narysowana = teraz; if (ruch === ob && !ob.zyje) ob.tr.postep(ob.t); }); } // najwyżej raz na klatkę
       }
       else if (gest.n === null && !bezRuchu.matches) scena.style.transform = `translateX(${dx * .12}px)`;
     });
@@ -366,14 +383,16 @@
         if (z) scena.animate([{ transform: z }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
         return;
       }
-      const v = g.wPrzod ? -g.v : g.v;
+      const v = predkosc(g, e.timeStamp) * (g.wPrzod ? -1 : 1); // dodatnia: w stronę, w którą ruszyła kartka
       // Zamkniętą okładkę otwiera każde przesunięcie w lewo, także krótkie i powolne albo przerwane przez przeglądarkę.
       const zOkladki = akt === 0 && g.wPrzod && g.dx < -24;
       const dalej = zOkladki || (!przerwany && (v > .35 || (g.u > (uklad.tryb === 'stol' ? .4 : .28) && v > -.2)));
       if (!ruch) { if (dalej) idz(g.n); return; }
       const ob = ruch, doT = dalej === g.wPrzod ? 1 : 0;
-      const zostalo = Math.abs(doT - ob.t);
-      biegnij(ob, doT, miedzy(170, K.czas(g.a, g.b) * zostalo * .85, 700), zwolnij, () => zakoncz(ob, dalej ? g.n : akt, dalej ? {} : { cicho: true }));
+      const naKoniec = () => zakoncz(ob, dalej ? g.n : akt, dalej ? {} : { cicho: true }), czas = K.czas(g.a, g.b);
+      if (g.a.rodzaj === 'okladka') { biegnij(ob, doT, miedzy(170, czas * Math.abs(doT - ob.t) * .85, 700), zwolnij, naKoniec); return; }
+      const droga = Math.max(0, g.wPrzod ? -g.dx : g.dx), t = (o) => K.tZPalca(Math.max(0, droga + o), g.x, g.wPrzod, g.a);
+      polec(ob, doT, v * (t(1) - t(-1)) / 2, czas, naKoniec, ob.czeka ? undefined : ob.narysowana); // piksele palca na obrót kartki; ostatnie położenie palca może jeszcze czekać na narysowanie
     }
     strefa.addEventListener('pointerup', (e) => koniecGestu(e));
     strefa.addEventListener('pointercancel', (e) => koniecGestu(e, true));

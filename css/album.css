@@ -104,6 +104,15 @@ img { display: block; }
 /* szerszy od paska (i tak przycięty), bo przy ułamkowej szerokości zostawała na styku jasna kreska bez cienia */
 .mrok { position: absolute; top: 0; right: -2px; bottom: 0; left: -2px; background: #34303e; opacity: 0; will-change: opacity; }
 .perg .mrok { display: none; }
+/* Każdy arek przy skoku o wiele stron leży w osobnej, pustej „księdze” nad prawdziwą, a o kolejności decyduje z-index:
+   kilka wygiętych kartek w jednej przestrzeni 3D przeglądarka cięła nawzajem i w WebKicie zostawała pionowa szpara. */
+.arek { pointer-events: none; }
+/* kartki pośrednie przy skoku o wiele stron migają przez ułamek sekundy: rozmyte cienie zdjęć tylko by kosztowały */
+.strona.szybka .odbitka:not(.wycieta) { box-shadow: 0 0 0 1px rgba(40,34,50,.16); }
+/* niewczytane zdjęcie wygląda w locie jak wyblakła fotografia, a szary prostokąt jak usterka */
+.szybka .mini::after { background: linear-gradient(#c3d3dc 52%, #b3bc9c 60%); transition: none; }
+.szybka .odc1 .mini::after { background: linear-gradient(#dfd3bd 45%, #b59f82 58%); }
+.szybka .odc2 .mini::after { background: linear-gradient(#b7cbd3 38%, #8fa9b5 46%, #d8cbad 66%); }
 @media (hover: hover) { [data-tryb="stol"]:not([data-widok="okladka"]) .slot { cursor: grab; } .trzyma, .trzyma * { cursor: grabbing !important; } }
 .perg .przod, .perg .tyl { background: #eeeff0 url(../grafika/pergamin.webp); }
 
