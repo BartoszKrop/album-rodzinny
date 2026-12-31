@@ -112,7 +112,8 @@ img { display: block; }
 .szybka .mini::after { background: linear-gradient(#c3d3dc 52%, #b3bc9c 60%); transition: none; }
 .szybka .odc1 .mini::after { background: linear-gradient(#dfd3bd 45%, #b59f82 58%); }
 .szybka .odc2 .mini::after { background: linear-gradient(#b7cbd3 38%, #8fa9b5 46%, #d8cbad 66%); }
-@media (hover: hover) { [data-tryb="stol"]:not([data-widok="okladka"]) .slot { cursor: grab; } .trzyma, .trzyma * { cursor: grabbing !important; } }
+@media (hover: hover) { [data-tryb="stol"]:not([data-widok="okladka"]) .slot { cursor: grab; } .trzyma #strefa::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 20; cursor: grabbing; } }
+/* łapka przez szybę nad albumem: reguła „.trzyma *” przeliczała styl całej strony i kartka stawała na chwilę akurat po puszczeniu */
 .perg .przod, .perg .tyl { background: #eeeff0 url(../grafika/pergamin.webp); }
 
 /* ---------- strona ---------- */
