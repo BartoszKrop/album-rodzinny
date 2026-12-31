@@ -1,0 +1,51 @@
+/* Wygląd dodatków na stronach albumu: kadr, sposoby wklejenia, papier, rysunki i podpisy na zdjęciach.
+   Wszystko działa tylko tam, gdzie dane o to proszą, więc stare strony wyglądają jak dotąd. */
+
+/* kadr: ten sam punkt dla object-position i przybliżenia, więc brzeg nigdy nie zostaje pusty */
+.foto .odbitka[style*="--kz"] .mini img { object-position: var(--kx) var(--ky); transform-origin: var(--kx) var(--ky); transform: scale(var(--kz)); }
+
+/* ---------- sposób wklejenia ---------- */
+.foto .odbitka.bez { padding: 0; background: none; }
+.wycieta.bez > svg:not(.kreski) path:nth-child(3) { display: none; }
+.wycieta.bez > svg:not(.kreski) path:nth-child(2) { stroke-width: 1; }
+.tasma { position: absolute; z-index: 3; display: block; pointer-events: none; background: rgba(238,218,150,.66); box-shadow: 0 1px 1px rgba(70,55,20,.18); border-left: 2px dotted rgba(255,255,255,.75); border-right: 2px dotted rgba(255,255,255,.75); }
+.rozek { position: absolute; z-index: 3; display: block; pointer-events: none; }
+.rozek svg { display: block; width: 100%; height: 100%; }
+
+/* ---------- podpis na zdjęciu ---------- */
+.pod-zdj { position: absolute; z-index: 2; left: 4%; right: 4%; bottom: 7px; display: flex; justify-content: center; align-items: flex-end; pointer-events: none; font-family: var(--pismo); line-height: 1.15; text-align: center; color: #263a33; -webkit-text-stroke: .3px currentColor; }
+.pod-zdj b { max-width: 100%; padding: 1px 8px 3px; font-weight: 400; background: rgba(255,255,255,.9); border-radius: 3px; }
+/* przycinanie osobno od marginesu, inaczej trzecia linijka wystawałaby spod spodu */
+.pod-zdj b span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
+.pod-zdj.na-filmie { right: 58px; }
+.pod-zdj.pod-wycietym { left: 10%; right: 10%; bottom: -8px; }
+.pod-zdj.w-ramce { bottom: 0; align-items: center; }
+.pod-zdj.w-ramce b { background: none; padding: 0 4px 2px; }
+
+/* ---------- rysunki i napisy w kilku linijkach ---------- */
+.rysunek { position: absolute; z-index: 2; display: block; pointer-events: none; transform: rotate(var(--o, 0deg)); }
+.rysunek svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dopisek.wiele { white-space: pre; text-align: center; }
+.dopisek.wiele.lamany { white-space: pre-wrap; }
+
+/* ---------- papier: same tła z CSS, nic do pobierania ---------- */
+.strona.pap-bialy, .dr-kartka.pap-bialy { background: #fefefd; }
+.strona.pap-kremowy, .dr-kartka.pap-kremowy { background: #f6eed3; }
+.strona.pap-szary, .dr-kartka.pap-szary { background: #d0b38d; }
+.strona.pap-linie, .dr-kartka.pap-linie { background: repeating-linear-gradient(transparent 0 30px, rgba(70,120,190,.3) 30px 31px, transparent 31px 32px) #fcfcfa; }
+.strona.pap-kratka, .dr-kartka.pap-kratka { background: repeating-linear-gradient(transparent 0 23px, rgba(70,130,190,.24) 23px 24px), repeating-linear-gradient(90deg, transparent 0 23px, rgba(70,130,190,.24) 23px 24px) #fcfcfa; }
+.strona.pap-czarny, .dr-kartka.pap-czarny { background: #2a272a; }
+/* w podglądzie druku papier leży na całej kartce, razem ze spadem */
+.dr-tresc .strona[class*="pap-"] { background: none; }
+
+/* atrament dobrany do papieru */
+.strona.pap-szary { --turkus: #064657; --zielen: #174a12; --czerwien: #a3213c; }
+.pap-szary .foto .podpis { color: #123f18; }
+.strona.pap-czarny { --turkus: #8fd8e8; --zielen: #a8dd93; --czerwien: #ff8da0; color: #f3efe6; }
+.pap-czarny .foto .podpis { color: #c4ecb0; }
+.pap-czarny .kreski .zielona { stroke: #86d3a5; }
+.pap-czarny .kreski .czerwona { stroke: #ff8095; }
+.pap-czarny .kreski .niebieska { stroke: #86b6ff; }
+.pap-czarny .dopisek[style*="--jasny"] { color: var(--jasny) !important; } /* kolor napisu siedzi w style */
+.pap-czarny .rysunek path[style*="--jasny"] { stroke: var(--jasny); }
+.pap-czarny .foto .odbitka .pod-zdj { color: #263a33; }
