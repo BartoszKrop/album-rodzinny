@@ -94,16 +94,16 @@
   const mini = (f) => doczytane.has(f.id)
     ? `<span class="mini gotowa" data-mini="${f.id}"><img src="${adresMini(f)}" alt="" draggable="false"${f.foto ? ' referrerpolicy="no-referrer"' : ''}></span>`
     : `<span class="mini" data-mini="${f.id}"></span>`;
-  function doczytaj(korzen) {
-    $$('.mini:not(.gotowa):not(.wdrodze)', korzen).forEach(async (m) => {
+  function doczytaj(korzen, wZapasie) {
+    return Promise.all($$('.mini:not(.gotowa):not(.wdrodze)', korzen).map(async (m) => {
       const f = FILMY.get(m.dataset.mini);
       m.classList.add('wdrodze');
-      const o = new Image(); o.alt = ''; o.draggable = false; if (f.foto) o.referrerPolicy = 'no-referrer'; o.src = adresMini(f);
+      const o = new Image(); o.alt = ''; o.draggable = false; if (f.foto) o.referrerPolicy = 'no-referrer'; if (wZapasie) o.fetchPriority = 'low'; o.src = adresMini(f);
       try { await o.decode(); } catch { m.classList.remove('wdrodze'); return; } // zostaje pusta odbitka, następne otwarcie strony spróbuje znowu
       m.append(o);
       void m.offsetWidth;
       m.classList.add('gotowa'); doczytane.add(f.id);
-    });
+    }));
   }
 
   // ---------- okna dialogowe ----------
@@ -225,7 +225,7 @@
       document.dispatchEvent(new CustomEvent('album-widok'));
       wyslijAlbum.hidden = !(mozeZmieniac() && w.rodzaj === 'album' && !w.czesc && w.album.adres);
       w.strony.forEach((s) => { doczytaj(s.el); oznaczGlosy(s.el); });
-      const nast = widoki[akt + 1]; if (nast) setTimeout(() => nast.strony.forEach((s) => { doczytaj(s.el); oznaczGlosy(s.el); }), akt ? 700 : 0);
+      naZapas(akt);
       if (cicho) return;
       const nazwa = w.rodzaj === 'okladka' ? 'Okładka albumu' : w.rodzaj === 'spis' ? 'Spis treści' : `${w.album.surowaNazwa} ${w.album.dataSlownie}, ${ileW(w.album)}`;
       glos.textContent = w.rodzaj === 'okladka' ? nazwa : `${nazwa}. Strona ${w.strony[0].nr} z ${widoki.ileStron}`;
@@ -233,6 +233,19 @@
         const b = $(`[data-film="${film}"]`, scena);
         if (b) { b.focus({ preventScroll: true }); b.classList.add('znaleziony'); setTimeout(() => b.classList.remove('znaleziony'), 2600); }
       } else if (fokus) { const n = $('[data-naglowek]', scena); if (n) n.focus({ preventScroll: true }); }
+    }
+
+    // Zdjęcia z sąsiednich stron czekają gotowe, zanim ktoś przewróci kartkę: najpierw to, co widać,
+    // potem następna strona, poprzednia i dwie dalsze. Kolejne przewrócenie przerywa starą kolejkę.
+    let kolejkaZapasu = 0;
+    async function naZapas(i) {
+      const moja = ++kolejkaZapasu, najdluzej = (p) => Promise.race([p, new Promise((r) => setTimeout(r, 2500))]);
+      const widok = (w, wZapasie) => Promise.all(w.strony.map((s) => { oznaczGlosy(s.el); return doczytaj(s.el, wZapasie); }));
+      await najdluzej(widok(widoki[i]));
+      for (const d of [1, -1, 2, 3]) {
+        if (moja !== kolejkaZapasu) return;
+        const w = widoki[i + d]; if (w) await najdluzej(widok(w, true));
+      }
     }
 
     // „Wyślij” przy pierwszej stronie albumu, tylko na urządzeniu z kluczem (bo tworzy plik)
@@ -299,7 +312,7 @@
       }
       const wPrzod = n > akt, a = widoki[Math.min(n, akt)], b = widoki[Math.max(n, akt)];
       const ob = { n, t: wPrzod ? 0 : 1, tr: K.przejscie(a, b, widoki) };
-      doczytaj(scena); // zdjęcia także na lecącej kartce, żeby nie przewracały się puste ramki
+      [...a.strony, ...b.strony].forEach((x) => doczytaj(x.el)); // także te, które dopiero wejdą na lecącą kartkę
       ruch = ob; document.body.classList.add('w-ruchu');
       ob.tr.postep(ob.t); scena.inert = true;
       biegnij(ob, wPrzod ? 1 : 0, K.czas(a, b) * (document.body.classList.contains('lekki') ? .6 : 1), K.lagodz, () => zakoncz(ob, n, opcje));
@@ -327,7 +340,7 @@
         if (gest.n !== null && !bezRuchu.matches) {
           const a = widoki[Math.min(n, akt)], b = widoki[Math.max(n, akt)];
           ruch = { n, t: gest.wPrzod ? 0 : 1, tr: K.przejscie(a, b, widoki) };
-          doczytaj(scena);
+          [...a.strony, ...b.strony].forEach((x) => doczytaj(x.el));
           gest.a = a; gest.b = b; document.body.classList.add('trzyma');
           ruch.tr.postep(ruch.t); document.body.classList.add('w-ruchu');
         }
