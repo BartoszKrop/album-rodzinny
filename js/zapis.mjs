@@ -108,17 +108,25 @@ export async function nalozKolejke(surowy, dane) {
   return dane;
 }
 
-let lancuch = Promise.resolve(); // zapisy idą po kolei, nigdy dwa naraz
+let lancuch = Promise.resolve(), dopisywanie = Promise.resolve(); // wysyłanie idzie po kolei, nigdy dwa naraz
+/* Do kolejki trafia od razu, nie dopiero po wysłaniu poprzedniej zmiany: karta zamknięta w trakcie wysyłania
+   nie może zgubić drugiej z dwóch zapisywanych stron. */
 export function dodaj(otwarty, zapiszTutaj, op, powiedz) {
+  const wKolejce = (f) => (dopisywanie = dopisywanie.catch(() => {}).then(f));
+  const zapisana = op ? wKolejce(async () => { await piszKolejke(otwarty.surowy, [...await czytajKolejke(otwarty.surowy), op]); zastosuj(otwarty.dane, op); }) : Promise.resolve();
   lancuch = lancuch.then(async () => {
-    if (op) { await piszKolejke(otwarty.surowy, [...await czytajKolejke(otwarty.surowy), op]); zastosuj(otwarty.dane, op); }
-    const ops = await czytajKolejke(otwarty.surowy);
+    await zapisana;
+    const ops = await wKolejce(() => czytajKolejke(otwarty.surowy));
     if (!ops.length || !token()) return;
     try {
       const w = await zmienDlaWszystkich(otwarty.surowy, async (d) => { ops.forEach((o) => zastosuj(d, o)); return 'Zapisane.'; });
-      await piszKolejke(otwarty.surowy, []);
-      otwarty.dane = w.dane;
-      try { await zapiszTutaj(w.dane); } catch { /* zmiana pokaże się po chwili ze strony */ }
+      await wKolejce(async () => {
+        const reszta = (await czytajKolejke(otwarty.surowy)).slice(ops.length); // dopisane w czasie wysyłania
+        await piszKolejke(otwarty.surowy, reszta);
+        reszta.forEach((o) => zastosuj(w.dane, o));
+        otwarty.dane = w.dane;
+      });
+      try { await zapiszTutaj(otwarty.dane); } catch { /* zmiana pokaże się po chwili ze strony */ }
     } catch (b) {
       powiedz(`Nie zapisano dla wszystkich. ${b instanceof Blad ? b.message : ''} Zmiana czeka na tym urządzeniu i spróbuję ponownie.`);
     }
