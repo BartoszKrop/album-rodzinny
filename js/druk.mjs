@@ -68,9 +68,12 @@ async function podglad(albumy, [, , mmW, mmH], qr) {
     const czesc = czesci[nr], obrazy = [], male = new Set();
     // drukarnie fotoksiążek liczą strony ósemkami, więc na końcu dokładamy puste
     const ile = Math.max(NAJMNIEJ, Math.ceil(czesc.length / WIELOKROTNOSC) * WIELOKROTNOSC), skala = mmW * mmNaPx / W;
+    let pap = ''; // papier strony idzie na całą kartkę razem ze spadem; puste kartki na końcu mają ten sam co ostatnia
     for (let i = 0; i < ile; i++) {
       const k = wezel(`<div class="dr-kartka" style="width:${mmW + 2 * SPAD}mm;height:${mmH + 2 * SPAD - .2}mm"><div class="dr-tresc" style="left:${SPAD}mm;top:${SPAD}mm;width:${W}px;height:${H}px;transform:scale(${skala})"></div></div>`);
       kartki.append(k);
+      if (czesc[i]) pap = [...czesc[i].el.classList].find((x) => x.startsWith('pap-')) || '';
+      if (pap) k.classList.add(pap);
       if (!czesc[i]) continue;
       const s = czesc[i].el.cloneNode(true);
       $('.dr-tresc', k).append(s);
@@ -81,10 +84,12 @@ async function podglad(albumy, [, , mmW, mmH], qr) {
         const o = new Image(); o.alt = ''; o.referrerPolicy = 'no-referrer'; m.replaceChildren(o);
         // ile milimetrów zajmie zdjęcie na papierze i ile to pikseli przy druku
         const pole = m.closest('.wykroj') || m, szer = pole.offsetWidth * mmW / W, wys = pole.offsetHeight * mmW / W;
+        // przybliżony kadr pokazuje tylko wycinek zdjęcia, więc potrzebuje tyle razy więcej pikseli
+        const odb = m.closest('.odbitka'), zoom = (odb && parseFloat(odb.style.getPropertyValue('--kz'))) || 1;
         if (f.foto) {
-          const zdj = f.w / f.h, naPapierze = Math.max(szer, wys * zdj), px = Math.ceil(naPapierze / 25.4 * DPI / 100) * 100;
+          const zdj = f.w / f.h, naPapierze = Math.max(szer, wys * zdj) * zoom, px = Math.ceil(naPapierze / 25.4 * DPI / 100) * 100;
           if (f.w > 10 && f.w / (naPapierze / 25.4) < 150) male.add(f.id);
-          o.src = `${f.baza}=w${Math.min(px, 3000)}`;
+          o.src = `${f.baza}=w${Math.min(px, zoom > 1 ? 4000 : 3000)}`;
         } else {
           o.referrerPolicy = '';
           o.src = `https://i.ytimg.com/vi/${encodeURIComponent(f.yt)}/maxresdefault.jpg`;

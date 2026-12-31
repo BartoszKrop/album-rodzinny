@@ -84,6 +84,37 @@
     const [x0, x1, y0, y1] = [0, 0, 1, 1].map((o, i) => Math[i % 2 ? 'max' : 'min'](...pkt.map((p) => p[o])));
     return pkt.map(([x, y]) => [(x - x0) / (x1 - x0) * w, (y - y0) / (y1 - y0) * h]);
   }
+  /* Kształty do wyboru ręcznie (poza losowaniem, stąd osobno od KSZTALTY): 5 nożyczki, 6 serce. */
+  const NOZYCZKI = 5, SERCE = 6;
+  const lamana = (p) => `M${p.map((a) => `${f1(a[0])} ${f1(a[1])}`).join('L')}Z`;
+  function rowneOdstepy(p, ile) { // tyle punktów równo po obwodzie, dla kresek dookoła
+    const dl = p.map((a, i) => Math.hypot(p[(i + 1) % p.length][0] - a[0], p[(i + 1) % p.length][1] - a[1])), calosc = dl.reduce((x, y) => x + y, 0), w = [];
+    for (let i = 0, j = 0, przed = 0; i < ile; i++) {
+      const s = calosc * i / ile; while (przed + dl[j] < s && j < p.length - 1) przed += dl[j++];
+      const u = dl[j] ? (s - przed) / dl[j] : 0, a = p[j], b = p[(j + 1) % p.length]; w.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
+    }
+    return w;
+  }
+  function nozyczkami(r, w, h) { // proste, trochę krzywe cięcia: po dwa na bok, rogi też nie całkiem w rogu
+    const x = () => w * r(0, .03), y = () => h * r(0, .03);
+    return [[x(), y()], [w * r(.35, .65), y() * .7], [w - x(), y()], [w - x() * .7, h * r(.35, .65)], [w - x(), h - y()], [w * r(.35, .65), h - y() * .7], [x(), h - y()], [x() * .7, h * r(.35, .65)]];
+  }
+  const SERDUSZKO = [[.5, .98], [.1, .7, 0, .5, 0, .3], [0, -.03, .4, -.07, .5, .22], [.6, -.07, 1, -.03, 1, .3], [1, .5, .9, .7, .5, .98]];
+  function serce(w, h, gesto) {
+    const p = []; let a = SERDUSZKO[0];
+    for (const [x1, y1, x2, y2, x, y] of SERDUSZKO.slice(1)) {
+      for (let i = 0; i < gesto; i++) { const t = i / gesto, u = 1 - t; p.push([w * (u * u * u * a[0] + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x), h * (u * u * u * a[1] + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y)]); }
+      a = [x, y];
+    }
+    return p;
+  }
+  const znanyKsztalt = (s) => s === NOZYCZKI || s === SERCE || (s >= 0 && !!KSZTALTY[s]);
+  // pkt: pierścień dla kresek i przycisku, sc: ścieżka wykroju
+  function wykroj(r, w, h, s) {
+    if (s === NOZYCZKI) { const p = nozyczkami(r, w, h); return { pkt: rowneOdstepy(p, PUNKTY), sc: lamana(p) }; }
+    if (s === SERCE) return { pkt: rowneOdstepy(serce(w, h, 24), PUNKTY), sc: lamana(serce(w, h, 24)) };
+    const pkt = wytnij(r, w, h, s); return { pkt, sc: zamknieta(pkt) };
+  }
   const srod = (a, b) => `${f1((a[0] + b[0]) / 2)} ${f1((a[1] + b[1]) / 2)}`;
   const zamknieta = (p) => `M${srod(p[p.length - 1], p[0])}${p.map((a, i) => `Q${f1(a[0])} ${f1(a[1])} ${srod(a, p[(i + 1) % p.length])}`).join('')}Z`;
   const otwarta = (p) => `M${f1(p[0][0])} ${f1(p[0][1])}${p.slice(1, -1).map((a, i) => `Q${f1(a[0])} ${f1(a[1])} ${i === p.length - 3 ? `${f1(p[i + 2][0])} ${f1(p[i + 2][1])}` : srod(a, p[i + 2])}`).join('')}`;
@@ -126,7 +157,8 @@
   // rząd prosiaków, rączek albo pociąg na brzeg strony
   function szereg(r, ktory, wys, szer) {
     const n = ['prosiaki', 'pociag', 'raczki'][ktory % 3], [m, w, h] = ARKUSZE[n], sk = wys / h, ile = Math.min(m, Math.floor(szer / (w * sk)), n === 'prosiaki' ? px(r(3.5, 5.4)) : 3) || 1;
-    return { w: w * sk * ile, h: wys, html: winyl(n, Math.floor(r(0, m - ile + .99)), ile) };
+    const od = Math.floor(r(0, m - ile + .99));
+    return { w: w * sk * ile, h: wys, nazwa: `rzad:${n}:${od}:${ile}`, html: winyl(n, od, ile) };
   }
   function nazwaNaklejki(a, nr) {
     const t = a.surowaNazwa.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), temat = TEMATY.find(([wz]) => wz.test(t)), inne = ['slonce', 0, 'mis', 1, 'kwiatek', 2, 'zaglowka', 3, 4];
@@ -146,8 +178,10 @@
   const wymiar = (n) => { const z = mojZnaczek(n); if (z) { const m = Math.max(z.w, z.h) || 1; return [1.4 * z.w / m, 1.4 * z.h / m]; } return WYMIARY[n] || [1, 1]; };
   // kreski cienkopisem: [rodzaj, klasa koloru]
   const KRESKI = { obwodka: ['owal', 'czerwona'], 'obwodka-zielona': ['owal', 'zielona'], 'obwodka-niebieska': ['owal', 'niebieska'], 'zakreslacz-owal': ['owal', 'zakreslacz'], zakreslacz: ['smuga', 'zakreslacz'], fala: ['fala', 'zielona'], 'fala-czerwona': ['fala', 'czerwona'], zygzak: ['zygzak', 'czerwona'], kreska: ['prosta', 'zielona'], galazka: ['galazka', 'zielona'] };
+  const RZAD = /^rzad:(prosiaki|raczki|pociag):(\d):([1-9])$/; // kawałek arkusza, jak na brzegu strony z filmami
   function znak(nazwa, W = 100, H = 100) {
     let m;
+    if ((m = RZAD.exec(nazwa))) return winyl(m[1], Math.min(+m[2], ARKUSZE[m[1]][0] - 1), Math.min(+m[3], ARKUSZE[m[1]][0]));
     if ((m = /^(buzka|raczka)(\d)$/.exec(nazwa))) return winyl(m[1] === 'buzka' ? 'buzki' : 'raczki', +m[2]);
     if (nazwa === 'prosiaki') return winyl('prosiaki', 0, 5);
     if (nazwa === 'pociag') return winyl('pociag', 0);
@@ -168,6 +202,73 @@
     // cień na kartce, bok pianki, wierzch z włochatym brzegiem filcu
     const w = (dx, dy, f) => `<g transform="translate(${dx} ${dy})">${czesci.map(f).join('')}</g>`;
     return `<svg viewBox="-3 -3 110 110">${w(5, 7, ([d]) => `<path d="${d}" fill="#2b2436" fill-opacity=".2"/>`)}${czesci.map(([d, k, b]) => `<path d="${d}" transform="translate(1.800 3.600)" fill="${b}" stroke="${b}" stroke-width="3"/><path d="${d}" fill="${k}" stroke="${k}" stroke-width="3" stroke-dasharray=".5 2.600" stroke-linecap="round"/><path d="${d}" transform="translate(-.6 -.8)" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.200"/>`).join('')}<g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${detale}</g></svg>`;
+  }
+
+  // ---------- papier ----------
+  const PAPIERY = { bialy: 'Biały', kremowy: 'Kremowy', szary: 'Szary papier', linie: 'Linie', kratka: 'Kratka', czarny: 'Czarny' };
+  const klasaPap = (p) => (Object.prototype.hasOwnProperty.call(PAPIERY, p) ? ` pap-${p}` : '');
+  // ciemny kolor pisaka na czarnym papierze zamienia się na jasny odpowiednik; dane zostają bez zmian
+  function jasny(c) {
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c) || /^rgb\((\d+), (\d+), (\d+)\)$/.exec(c); if (!m) return '';
+    const k = m.slice(1).map((v) => parseInt(v, c[0] === '#' ? 16 : 10));
+    if ((.2126 * k[0] + .7152 * k[1] + .0722 * k[2]) / 255 >= .45) return '';
+    return `#${k.map((v) => Math.round(v + (255 - v) * .75).toString(16).padStart(2, '0')).join('')}`;
+  }
+  function papier(el, nazwa) { // podgląd na żywo: el to strona albo coś, w czym ona leży
+    const s = el.matches('.strona') ? el : el.querySelector('.strona') || el;
+    for (const k in PAPIERY) s.classList.remove(`pap-${k}`);
+    if (klasaPap(nazwa)) s.classList.add(`pap-${nazwa}`);
+    for (const d of s.querySelectorAll('.dopisek')) { const j = nazwa === 'czarny' && jasny(d.style.color); if (j) d.style.setProperty('--jasny', j); else d.style.removeProperty('--jasny'); }
+  }
+
+  // ---------- kadr, sposób wklejenia, rysunki, podpis na zdjęciu ----------
+  const liczba = (v, a, b, brak) => (v !== undefined && v !== null && Number.isFinite(+v) ? miedzy(a, +v, b) : brak);
+  // zmienne CSS dla .odbitka (albo czegokolwiek nad zdjęciem): przesuwają i przybliżają kadr bez wczytywania obrazka od nowa
+  const kadr = (e) => ({ '--kx': `${f1(liczba(e.kx, 0, 1, .5) * 100)}%`, '--ky': `${f1(liczba(e.ky, 0, 1, .36) * 100)}%`, '--kz': String(+liczba(e.kz, 1, 4, 1).toFixed(3)) });
+  const stylKadru = (e) => (e.kx === undefined && e.ky === undefined && e.kz === undefined ? '' : Object.entries(kadr(e)).map(([k, v]) => `;${k}:${v}`).join(''));
+  // mocno przybliżone zdjęcie potrzebuje większego obrazka niż miniatura, inaczej byłoby mydło
+  const miniKadr = (f, e) => { const z = liczba(e.kz, 1, 4, 1); return f.foto && z > 1.5 ? `<span class="mini gotowa" data-mini="${f.id}"><img src="${f.baza}=w${Math.min(1920, Math.ceil(z * 2) * 320)}" alt="" draggable="false" referrerpolicy="no-referrer"></span>` : mini(f); };
+
+  const ROZEK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M0 0H20L13.500 6.500L6.500 13.500L0 20Z" fill="#3f342b"/><path d="M20 0L0 20" stroke="#8a7866" stroke-width="1.400" fill="none"/><path d="M2 2H13" stroke="#fff" stroke-opacity=".22" fill="none"/></svg>';
+  const tasma = (x, y, dl, kat) => `<i class="tasma" style="left:${px(x - dl / 2)}px;top:${px(y - dl * .17)}px;width:${px(dl)}px;height:${px(dl * .34)}px;transform:rotate(${kat}deg)"></i>`;
+  /* o: brak (biała ramka jak dotąd), 'bez', 'polaroid', 'tasma', 'rozki'. w, h to cała odbitka, pkt to wycięty kształt. */
+  function wklejenie(o, w, h, pkt) {
+    const wynik = { klasa: '', styl: '', dodatki: '', dol: 4 };
+    if (o === 'bez') { wynik.klasa = ' bez'; wynik.dol = 0; }
+    else if (o === 'polaroid' && !pkt) { const b = px(Math.max(5, Math.min(w, h) * .05)); wynik.dol = px(Math.max(b * 3, Math.min(h * .2, w * .22))); wynik.klasa = ' polaroid'; wynik.styl = `;padding:${b}px ${b}px ${wynik.dol}px`; }
+    else if (o === 'rozki' && !pkt) { const b = px(miedzy(16, Math.min(w, h) * .15, 46)); wynik.klasa = ' rozki'; wynik.dodatki = [0, 1, 2, 3].map((i) => `<i class="rozek" style="width:${b}px;height:${b}px;${i === 1 || i === 2 ? 'right' : 'left'}:-3px;${i > 1 ? 'bottom' : 'top'}:-3px;transform:rotate(${i * 90}deg)">${ROZEK}</i>`).join(''); }
+    else if (o === 'tasma') {
+      const dl = miedzy(34, Math.min(w, h) * .3, 110);
+      // na wyciętym zdjęciu taśma łapie brzeg kształtu najbliższy górnym rogom
+      const rog = (x) => (pkt ? pkt.reduce((a, b) => (Math.hypot(b[0] - x, b[1]) < Math.hypot(a[0] - x, a[1]) ? b : a)) : [x ? w - dl * .16 : dl * .16, dl * .16]);
+      const l = rog(0), p = rog(w); wynik.klasa = ' tasmy'; wynik.dodatki = tasma(l[0], l[1], dl, -42) + tasma(p[0], p[1], dl, 42);
+    }
+    return wynik;
+  }
+
+  // mały podpis przy dolnym brzegu; na maleńkim zdjęciu pomijamy, bo nie dałoby się go przeczytać
+  const maPodpis = (f) => !!(f.podpisNaStronie && f.podpis);
+  function naZdjeciu(f, w, h, ciete, polaroid) {
+    if (!maPodpis(f) || (!polaroid && (w < 110 || h < 80))) return '';
+    const rozm = px(miedzy(14, w * .065, 22));
+    if (polaroid) return `<span class="pod-zdj w-ramce" style="height:${polaroid}px;font-size:${px(miedzy(12, polaroid * .42, 26))}px"><b><span>${bezpieczny(f.podpis)}</span></b></span>`;
+    return `<span class="pod-zdj${ciete ? ' pod-wycietym' : ''}${f.foto ? '' : ' na-filmie'}" style="font-size:${rozm}px"><b><span>${bezpieczny(f.podpis)}</span></b></span>`;
+  }
+  const opisPodpisu = (f) => (maPodpis(f) ? `: ${bezpieczny(f.podpis)}` : '');
+
+  /* Rysunek pisakiem: punkty 0..1000 w prostokącie w × h, grubość to ułamek szerokości strony.
+     Linia idzie krzywymi przez środki odcinków, więc drżąca ręka wygląda gładko. */
+  function rysunek(d, w, h, szerokoscStrony) {
+    const linie = (d && d.l || []).map((l) => {
+      const p = []; for (let i = 0; i + 1 < (l.p || []).length; i += 2) p.push([(Number(l.p[i]) || 0) / 1000 * w, (Number(l.p[i + 1]) || 0) / 1000 * h]);
+      if (!p.length) return '';
+      const xy = (a) => `${f1(a[0])} ${f1(a[1])}`, ost = p[p.length - 1];
+      const sc = p.length === 1 ? `M${xy(p[0])}l.1 0` : `M${xy(p[0])}${p.length > 2 ? `L${srod(p[0], p[1])}${p.slice(1, -1).map((a, i) => `Q${xy(a)} ${srod(a, p[i + 2])}`).join('')}` : ''}L${xy(ost)}`;
+      const c = /^#[0-9a-f]{6}$/i.test(l.c) ? l.c : '#c9364d', j = jasny(c);
+      const g = miedzy(l.z ? .02 : .002, Number(l.g) || .006, .1) * (Number(szerokoscStrony) || 600);
+      return `<path d="${sc}" stroke="${c}" stroke-width="${f1(g)}"${l.z ? ' stroke-opacity=".42"' : ''}${j ? ` style="--jasny:${j}"` : ''}/>`;
+    }).join('');
+    return `<svg width="${px(w)}" height="${px(h)}" viewBox="0 0 ${f1(w)} ${f1(h)}" aria-hidden="true">${linie}</svg>`;
   }
 
   // ---------- układ ----------
@@ -364,21 +465,36 @@
     const w = (o) => naStrone({ x: o.x - x0, y: o.y - y0, w: o.w, h: o.h }), abs = (o) => ({ x: k.x + o.x, y: k.y + o.y, w: o.w, h: o.h });
     const kat = r(.4, 1.5) * (r() < .5 ? -1 : 1);
     const poObrocie = l ? tekst : obrocone(tekst, skos); // ozdoby mają go nie dotykać
-    let odbitka = `<span class="odbitka" style="${w(foto)};--o:${kat.toFixed(2)}deg">${mini(f)}${fot ? '' : `<span class="odtworz">${IKONY.graj}</span>`}</span>`;
+    let odbitka = `<span class="odbitka" style="${w(foto)};--o:${kat.toFixed(2)}deg">${mini(f)}${fot ? '' : `<span class="odtworz">${IKONY.graj}</span>`}${naZdjeciu(f, foto.w, foto.h)}</span>`;
     if (ciete) {
       const sc = zamknieta(pierscien); let gx = foto.w - 30, gy = foto.h - 30; // przycisk zjeżdża z rogu ku środkowi, aż cały leży na zdjęciu
       while (gx > foto.w / 2 && !Array.from({ length: 12 }, (_, i) => i * TAU / 12).every((q) => wSrodku(pierscien, gx + 28 * Math.cos(q), gy + 28 * Math.sin(q)))) { gx -= foto.w * .012; gy -= foto.h * .012; }
-      odbitka = `<span class="odbitka wycieta" style="${w(foto)};--o:${kat.toFixed(2)}deg"><svg aria-hidden="true"><path d="${sc}"/><path d="${sc}"/><path d="${sc}"/></svg><span class="wykroj" style="clip-path:path('${sc}')">${mini(f)}</span>${fot ? '' : `<span class="odtworz" style="left:${px(gx - 21)}px;top:${px(gy - 21)}px">${IKONY.graj}</span>`}</span>`;
+      odbitka = `<span class="odbitka wycieta" style="${w(foto)};--o:${kat.toFixed(2)}deg"><svg aria-hidden="true"><path d="${sc}"/><path d="${sc}"/><path d="${sc}"/></svg><span class="wykroj" style="clip-path:path('${sc}')">${mini(f)}</span>${fot ? '' : `<span class="odtworz" style="left:${px(gx - 21)}px;top:${px(gy - 21)}px">${IKONY.graj}</span>`}${naZdjeciu(f, foto.w, foto.h, true)}</span>`;
     }
     const lista = (o, dx) => o.map((v) => f1(v + dx)).join(' ');
     const opis = fot ? '' : l ? `<svg class="podpis luk" style="left:0;top:0;width:${px(x1 - x0)}px;height:${px(y1 - y0)}px"><text font-size="${l.w}" x="${lista(l.X, foto.x - x0)}" y="${lista(l.Y, foto.y - y0)}" rotate="${lista(l.K, 0)}">${esc(t)}</text></svg>`
       : `<span class="podpis${d.odstep ? ' duzymi' : ''}" style="${w(tekst)};font-size:${d.w}px;--o:${skos.toFixed(2)}deg">${pisz(d, tekst.w - 2, r)}</span>`;
+    // tytuł filmu jako dopisek: to samo miejsce, wielkość i kąt, od tego zaczyna się ręczne układanie
+    const napisy = [];
+    if (l) { // łuk się prostuje: środek na wysokości środkowej litery, więc nie wchodzi na zdjęcie
+      const o = l.pola[l.pola.length >> 1], c = ramkaPol(l.pola);
+      napisy.push({ t: t0, u: t !== t0 ? 1 : 0, x: k.x + foto.x + c.x + c.w / 2, y: k.y + foto.y + o.y + o.h / 2, s: l.w, r: 0 });
+    } else if (!fot) {
+      const od = [...opis.matchAll(/margin-left:(-?\d+)px/g)].map((x) => +x[1]), lewo = Math.min(...od), prawo = Math.max(...d.linie.map((x, i) => od[i] + szerokosc(x, d.w, d.odstep || 0)));
+      const [dx, dy] = obrot((lewo + prawo) / 2 - tekst.w / 2, d.linie.length * d.w * INTER / 2 - tekst.h / 2, skos);
+      let linie = d.linie;
+      if (d.odstep && !linie.some((x) => x.endsWith('…'))) { // zapamiętujemy zwykłe litery, a wielkie włącza „u”
+        const calosc = t0.split(/\s+/).filter(Boolean).join(' '); let i = 0;
+        linie = linie.map((x) => { while (calosc[i] === ' ') i++; return calosc.slice(i, i += x.length); });
+      }
+      napisy.push({ t: linie.join('\n'), u: d.odstep ? 1 : 0, x: k.x + tekst.x + tekst.w / 2 + dx, y: k.y + tekst.y + tekst.h / 2 + dy, s: d.w, r: skos });
+    }
     return {
-      zajete: [abs(foto), abs(poObrocie)], przycisk: abs({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }), foto: abs(foto), pole: abs(obrocone(foto, kat)), ciete, kat, ks: wyciete,
+      napisy, zajete: [abs(foto), abs(poObrocie)], przycisk: abs({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }), foto: abs(foto), pole: abs(obrocone(foto, kat)), ciete, kat, ks: wyciete,
       // to samo dokładniej, dla kresek: litery z osobna i kształt już na stronie, z obrotem
       podpis: fot ? [] : l ? l.pola.map((o) => abs({ x: o.x + foto.x, y: o.y + foto.y, w: o.w, h: o.h })) : [abs(poObrocie)],
       pierscien: ciete && pierscien.map(([x, y]) => { const [a, b] = obrot(x - foto.w / 2, y - foto.h / 2, kat); return [k.x + foto.x + foto.w / 2 + a, k.y + foto.y + foto.h / 2 + b]; }),
-      html: `<button type="button" class="foto" data-film="${f.id}" style="${naStrone(abs({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }))}" aria-label="${fot ? `Powiększ zdjęcie ${f.n + 1} z ${f.album.fotki.length}` : `Odtwórz film ${f.tytul}${f.czas ? `, ${f.czas}` : ''}`}">${odbitka}${opis}</button>`
+      html: `<button type="button" class="foto" data-film="${f.id}" style="${naStrone(abs({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }))}" aria-label="${fot ? `Powiększ zdjęcie ${f.n + 1} z ${f.album.fotki.length}` : `Odtwórz film ${f.tytul}${f.czas ? `, ${f.czas}` : ''}`}${opisPodpisu(f)}">${odbitka}${opis}</button>`
     };
   }
   const KOPERTA = `<svg viewBox="0 0 120 84" preserveAspectRatio="none" aria-hidden="true"><path d="M16 4l80-3 3 40H18z" fill="#fff" stroke="#c9c4ba" stroke-width=".8"/><path d="M21 8l70-2.500 2 28H22z" fill="#8fbccb"/><path d="M22 34l18-15 14 10 16-16 23 21z" fill="#5f9a4c"/><path d="M2 24h116v58H2z" fill="#e9efc2" stroke="#b7c27a" stroke-width="1"/><path d="M2 24l58 27 58-27" fill="#dfe8ad" stroke="#b7c27a" stroke-width="1.200"/></svg>`;
@@ -401,27 +517,114 @@
   // napis po łuku: każda litera trochę niżej (albo wyżej) i obrócona, jak pisana wokół zdjęcia
   const CZCIONKI = ['druk', 'caveat', 'dancing', 'amatic', 'patrick'];
   function napisHtml(e) {
-    const t = e.u ? String(e.t).toLocaleUpperCase('pl') : String(e.t), zn = [...t];
+    const t = e.u ? String(e.t).toLocaleUpperCase('pl') : String(e.t);
+    return t.split('\n').map((linia) => linijka(e, linia)).join('<br>');
+  }
+  function linijka(e, t) {
+    const zn = [...t];
     if (!e.l || zn.length < 4) return bezpieczny(t);
     const kat = Math.min(1.4, zn.length * .06), promien = zn.length * .48 / kat;
     return `<span aria-hidden="true">${zn.map((z, i) => { const k = (i / (zn.length - 1) - .5) * kat; return `<b style="transform:translateY(${((e.l > 0 ? 1 : -1) * promien * (1 - Math.cos(k))).toFixed(2)}em) rotate(${((e.l > 0 ? 1 : -1) * k * 57.3).toFixed(1)}deg)">${z === ' ' ? '&#160;' : bezpieczny(z)}</b>`; }).join('')}</span><span class="ukryte">${bezpieczny(t)}</span>`;
   }
-  function recznie(a, m, P) {
+  const kluczRzeczy = (f) => (f.foto ? f.klucz : `f:${f.yt}`); // tak rzecz nazywa się na ręcznej stronie
+  const rzeczy = (a) => [...a.filmy, ...a.fotki];
+  // moje: klucze, które ta strona ma pokazać (żeby nic nie wyszło dwa razy); bez tego wszystko z el
+  function recznie(a, m, P, moje) {
     const R = ramkaReczna(m, P), poz = (e) => ({ x: R.x + e.x * R.w, y: R.y + e.y * R.h, w: e.w * R.w, h: e.h * R.h });
+    const czarny = (m.pap || a.papier) === 'czarny', byly = new Set(), wszystkie = rzeczy(a);
+    // gdzie leżą napisy: kreski przeniesione z automatycznej strony (mają „kr”) omijają je jak przedtem
+    const napisy = (m.t || []).map((e) => {
+      const rozm = Math.max(16, e.s * R.w), linie = String(e.t).split('\n'), w = Math.max(...linie.map((l) => szerokosc(e.u ? l.toLocaleUpperCase('pl') : l, rozm, e.u ? .06 : 0))), h = linie.length * rozm * 1.1;
+      return obrocone({ x: R.x + e.x * R.w - w / 2, y: R.y + e.y * R.h - h / 2, w, h }, +e.r || 0);
+    });
+    const wolne = (o) => (x, y) => !napisy.some((t) => o.x + x > t.x - 3 && o.x + x < t.x + t.w + 3 && o.y + y > t.y - 2 && o.y + y < t.y + t.h + 2);
     let html = '';
     m.el.forEach((e, i) => {
-      const f = a.fotki.find((x) => x.klucz === e.k); if (!f) return;
-      const o = poz(e), kat = (+e.r || 0).toFixed(1);
-      let srodek = `<span class="odbitka" style="left:0;top:0;width:100%;height:100%;--o:${kat}deg">${mini(f)}</span>`;
-      if (e.s >= 0 && KSZTALTY[e.s]) {
-        const r = los(e.k), ksztalt = wytnij(r, px(o.w), px(o.h), e.s), sc = zamknieta(ksztalt), kreska = dookola(r, ksztalt, 8, 4, 2, () => true);
-        srodek = `<span class="odbitka wycieta" style="left:0;top:0;width:100%;height:100%;--o:${kat}deg"><svg aria-hidden="true"><path d="${sc}"/><path d="${sc}"/><path d="${sc}"/></svg><span class="wykroj" style="clip-path:path('${sc}')">${mini(f)}</span><svg class="kreski" aria-hidden="true">${kreska.map((l) => `<path class="${e.s % 2 ? 'czerwona' : 'zielona'}" d="${otwarta(l)}"/>`).join('')}</svg></span>`;
+      const f = wszystkie.find((x) => kluczRzeczy(x) === e.k); if (!f || byly.has(e.k) || (moje && !moje.has(e.k))) return;
+      byly.add(e.k);
+      const o = poz(e), kat = (+e.r || 0).toFixed(1), W = px(o.w), H = px(o.h), ciete = znanyKsztalt(e.s);
+      const r = los(e.k), ksztalt = ciete && wykroj(r, W, H, e.s), // ten sam los dla kształtu i kresek
+         w = wklejenie(e.o, W, H, ciete && ksztalt.pkt), styl = `left:0;top:0;width:100%;height:100%;--o:${kat}deg${stylKadru(e)}`;
+      const opis = naZdjeciu(f, W, H, ciete, w.klasa === ' polaroid' && w.dol);
+      let srodek;
+      if (ciete) {
+        const { pkt, sc } = ksztalt;
+        const klasa = ['zielona', 'czerwona', 'niebieska'].includes(e.kr) ? e.kr : e.s % 2 ? 'czerwona' : 'zielona';
+        const moze = e.kr ? wolne(o) : () => true;
+        const kreski = (e.zl ? dookola(r, pkt, 9, .5, 2, moze).map((l) => `<path class="zakreslacz" d="${otwarta(l)}"/>`) : [])
+          .concat(dookola(r, pkt, e.zl ? 16 : 8, 4, 2, moze).map((l) => `<path class="${klasa}" d="${otwarta(l)}"/>`)).join('');
+        let graj = '';
+        if (!f.foto) { let gx = W - 30, gy = H - 30; while (gx > W / 2 && !Array.from({ length: 12 }, (_, j) => j * TAU / 12).every((q) => wSrodku(pkt, gx + 28 * Math.cos(q), gy + 28 * Math.sin(q)))) { gx -= W * .012; gy -= H * .012; } graj = `<span class="odtworz" style="left:${px(gx - 21)}px;top:${px(gy - 21)}px">${IKONY.graj}</span>`; }
+        srodek = `<span class="odbitka wycieta${w.klasa}" style="${styl}"><svg aria-hidden="true"><path d="${sc}"/><path d="${sc}"/><path d="${sc}"/></svg><span class="wykroj" style="clip-path:path('${sc}')">${miniKadr(f, e)}</span><svg class="kreski" aria-hidden="true">${kreski}</svg>${graj}${opis}${w.dodatki}</span>`;
+      } else {
+        const graj = f.foto ? '' : `<span class="odtworz"${w.klasa === ' polaroid' ? ` style="bottom:${w.dol + 7}px"` : ''}>${IKONY.graj}</span>`;
+        srodek = `<span class="odbitka${w.klasa}" style="${styl}${w.styl}">${miniKadr(f, e)}${graj}${opis}${w.dodatki}</span>`;
       }
-      html += `<button type="button" class="foto" data-film="${f.id}" data-r="el:${i}" style="${naStrone(o)}" aria-label="Powiększ zdjęcie ${f.n + 1} z ${a.fotki.length}">${srodek}</button>`;
+      const etykieta = f.foto ? `Powiększ zdjęcie ${f.n + 1} z ${a.fotki.length}` : `Odtwórz film ${f.tytul}${f.czas ? `, ${f.czas}` : ''}`;
+      html += `<button type="button" class="foto" data-film="${f.id}" data-r="el:${i}" style="${naStrone(o)}" aria-label="${etykieta}${opisPodpisu(f)}">${srodek}</button>`;
     });
-    (m.n || []).forEach((e, i) => { const o = poz(e); html += `<i class="naklejka nad" data-r="n:${i}" style="${naStrone(o)};--o:${(+e.r || 0).toFixed(1)}deg" aria-hidden="true">${znak(ZNACZKI.includes(e.n) || String(e.n).startsWith('moj:') ? e.n : 'serce', o.w, o.h)}</i>`; });
-    (m.t || []).forEach((e, i) => { const lam = e.w > 0 && !e.l; html += `<span class="dopisek${e.u ? ' wielkie' : ''}${lam ? ' lamany' : ''}${CZCIONKI.includes(e.f) ? ` cz-${e.f}` : ''}" data-r="t:${i}" style="left:${px(R.x + e.x * R.w)}px;${lam ? `width:${px(e.w * R.w)}px;` : ''}top:${px(R.y + e.y * R.h)}px;font-size:${px(Math.max(16, e.s * R.w))}px;color:${/^#[0-9a-f]{6}$/i.test(e.c) ? e.c : '#1f642a'};--o:${(+e.r || 0).toFixed(1)}deg">${napisHtml(e)}</span>`; });
+    (m.n || []).forEach((e, i) => { const o = poz(e); html += `<i class="naklejka nad" data-r="n:${i}" style="${naStrone(o)};--o:${(+e.r || 0).toFixed(1)}deg" aria-hidden="true">${znak(ZNACZKI.includes(e.n) || String(e.n).startsWith('moj:') || RZAD.test(e.n) ? e.n : 'serce', o.w, o.h)}</i>`; });
+    (m.d || []).forEach((e, i) => { const o = poz(e); html += `<i class="rysunek" data-r="d:${i}" style="${naStrone(o)};--o:${(+e.r || 0).toFixed(1)}deg" aria-hidden="true">${rysunek(e, o.w, o.h, R.w)}</i>`; });
+    (m.t || []).forEach((e, i) => { const lam = e.w > 0 && !e.l, c = /^#[0-9a-f]{6}$/i.test(e.c) ? e.c : '#1f642a', j = czarny && jasny(c); html += `<span class="dopisek${e.u ? ' wielkie' : ''}${lam ? ' lamany' : ''}${String(e.t).includes('\n') ? ' wiele' : ''}${CZCIONKI.includes(e.f) ? ` cz-${e.f}` : ''}" data-r="t:${i}" style="left:${px(R.x + e.x * R.w)}px;${lam ? `width:${px(e.w * R.w)}px;` : ''}top:${px(R.y + e.y * R.h)}px;font-size:${px(Math.max(16, e.s * R.w))}px;color:${c};--o:${(+e.r || 0).toFixed(1)}deg${j ? `;--jasny:${j}` : ''}">${napisHtml(e)}</span>`; });
     return html;
+  }
+
+  // ---------- gotowe układy dla ręcznej strony ----------
+  const proporcjaRzeczy = (f) => (f.foto ? proporcja(f) : 4 / 3);
+  // więcej niż siedem rzeczy: rzędy albo kolumny po 2–4
+  function duzePodzialy(n) {
+    const w = [];
+    const dziel = (ile, g) => { if (!ile) { for (const d of 'rc') w.push({ d, g }); return; } for (let i = 2; i <= Math.min(4, ile); i++) if (g.length < 5) dziel(ile - i, [...g, i]); };
+    dziel(n, []);
+    return w;
+  }
+  // obszary wolne od nagłówka (i koperty): pod nim, a przy nagłówku z boku także obok niego
+  function obszary(P, R) {
+    const nag = (P.nag || []).map((o) => ({ x: P.x + o.x * P.w - R.x, y: P.y + o.y * P.h - R.y, w: o.w * P.w, h: o.h * P.h }));
+    if (!nag.length) return [{ x: 0, y: 0, w: R.w, h: R.h }];
+    const t = ramkaPol(nag), dol = miedzy(0, t.y + t.h + 8, R.h * .6), w = [{ x: 0, y: dol, w: R.w, h: R.h - dol }];
+    if (t.w < R.w * .55) { const z_lewej = t.x > R.w - t.x - t.w, sz = z_lewej ? t.x - 8 : R.w - t.x - t.w - 8; if (sz > R.w * .4) w.push({ x: z_lewej ? 0 : R.w - sz, y: 0, w: sz, h: R.h }); }
+    return w;
+  }
+  function kandydaci(model, P, a) {
+    const R = ramkaReczna(model, P), wszystkie = rzeczy(a), asp = [], ktore = [];
+    model.el.forEach((e, i) => { const f = wszystkie.find((x) => kluczRzeczy(x) === e.k); if (f) { ktore.push(i); asp.push(proporcjaRzeczy(f)); } });
+    const n = asp.length, odstep = R.w * .025, wynik = [];
+    if (!n) return { wynik, ktore, R };
+    for (const O of obszary(P, R)) {
+      for (const uk of n <= 7 ? UKLADY.filter((x) => x.ile === n) : duzePodzialy(n)) {
+        const pola = podziel(uk, O.w, O.h, asp, odstep);
+        wynik.push({ o: ocenUklad(pola, O.w, O.h, asp) * (O.w * O.h) / (R.w * R.h), O, pola: pola.map(([x, y, w, h]) => [O.x + x, O.y + y, w, h]) });
+      }
+    }
+    wynik.sort((x, y) => y.o - x.o);
+    return { wynik, ktore, R };
+  }
+  // odmiany, gdy samych podziałów jest za mało (jedno, dwa zdjęcia): mniejsze na środku, na skos, wyżej, niżej
+  const ODMIANY = [[.82, () => 0, () => 0], [.76, (i) => (i % 2 ? 1 : -1), () => 0], [.72, () => 0, () => -.7], [.72, () => 0, () => .7], [.68, (i) => (i % 2 ? -.8 : .8), (i) => (i % 2 ? .4 : -.4)]];
+  const odmiana = (k, [s, dx, dy]) => ({ ...k, pola: k.pola.map(([x, y, w, h], i) => [x + w * (1 - s) / 2 * (1 + dx(i)), y + h * (1 - s) / 2 * (1 + dy(i)), w * s, h * s]) });
+  const podobne = (p, q, R) => p.every((a, i) => Math.abs(a[0] - q[i][0]) < R.w * .05 && Math.abs(a[1] - q[i][1]) < R.h * .05 && Math.abs(a[2] - q[i][2]) < R.w * .07 && Math.abs(a[3] - q[i][3]) < R.h * .07);
+  function naModel(model, k, R, ktore, r, kat) {
+    const w = model.el.map((e) => ({ x: e.x, y: e.y, w: e.w, h: e.h, r: +e.r || 0 })); // czego nie ma w albumie, to stoi w miejscu
+    ktore.forEach((nr, i) => { const [x, y, sz, wys] = k.pola[i]; w[nr] = { x: +(x / R.w).toFixed(4), y: +(y / R.h).toFixed(4), w: +(sz / R.w).toFixed(4), h: +(wys / R.h).toFixed(4), r: +(r(.3, kat) * (i % 2 ? 1 : -1)).toFixed(1) }; });
+    return w;
+  }
+  function uklady(model, P, a) {
+    const { wynik, ktore, R } = kandydaci(model, P, a), wybrane = [];
+    const dodaj = (k) => { if (wybrane.length < 6 && !wybrane.some((w) => podobne(w.pola, k.pola, R))) wybrane.push(k); };
+    for (const k of wynik) { if (wynik[0].o - k.o > .3) break; dodaj(k); }
+    for (const k of wynik) if (wybrane.length < 5 && wynik[0].o - k.o < .6) dodaj(k); // najpierw prawdziwie różne podziały
+    for (const o of ODMIANY) if (wynik.length && wybrane.length < 5) dodaj(odmiana(wynik[0], o));
+    for (const k of wynik) if (wybrane.length < 4) dodaj(k);
+    return wybrane.map((k, i) => naModel(model, k, R, ktore, los(`uklad|${i}`), 1.8));
+  }
+  function wylosujUklad(model, P, a) {
+    const { wynik, ktore, R } = kandydaci(model, P, a);
+    if (!wynik.length) return naModel(model, { pola: [] }, R, ktore, Math.random, 1);
+    const teraz = ktore.map((i) => { const e = model.el[i]; return [e.x * R.w, e.y * R.h, e.w * R.w, e.h * R.h]; });
+    const dobre = wynik.filter((k) => wynik[0].o - k.o < .3).slice(0, 20), pula = dobre.concat(ODMIANY.map((o) => odmiana(wynik[0], o))).filter((k) => !podobne(k.pola, teraz, R));
+    const r = (od, doo) => od + (doo - od) * Math.random(), k = pula[Math.floor(Math.random() * pula.length)] || wynik[0];
+    return naModel(model, k, R, ktore, r, Math.random() < .25 ? 5 : 2.2);
   }
 
   function zloz(a, filmy, sz, u, nr, strona_, skromnie = 0) {
@@ -432,6 +635,8 @@
     // na komputerze nad zdjęciami zostaje pas na przyciski w rogach kartek
     const pas = stol && !fz && !u.druk && matchMedia('(hover: hover) and (pointer: fine)').matches ? Math.max(0, 34 - gora) : 0;
     const P = { x: strona_ === 'l' ? zew : grz, y: gora + pas, w: u.W - grz - zew, h: u.H - gora * (fz ? 2 : stol ? 2 : 1.7) - pas };
+    // ręczne układanie liczy się od całego pola, bez miejsca odłożonego na rząd naklejek
+    const P0 = { ...P, druk: !!u.druk };
     // co trzecia strona dostaje na brzegu rząd naklejek; miejsce odkładamy, zanim rozłożymy zdjęcia
     const los_ = skrot(a.surowaNazwa + a.rok), rzadek = !fz && !skromnie && filmy.length && (los_ + nr) % 3 === 0 && P.h > (stol ? 480 : 610); let pasek_ = null;
     if (rzadek) {
@@ -443,13 +648,13 @@
     const wolne = (o, m = 6) => o.x >= P.x - 2 && o.y >= P.y - 2 && o.x + o.w <= P.x + P.w + 2 && o.y + o.h <= P.y + P.h + 2 && !zajete.some((z) => o.x < z.x + z.w + m && z.x < o.x + o.w + m && o.y < z.y + z.h + m && z.y < o.y + o.h + m);
     // pierwsze wolne miejsce, zaczynając od wskazanego punktu
     const znajdz = (w, h, cx, cy, m) => { let naj = null; for (let y = P.y; y <= P.y + P.h - h; y += 8) for (let x = P.x; x <= P.x + P.w - w; x += 8) { const o = { x, y, w, h }, d = Math.hypot(x + w / 2 - cx, y + h / 2 - cy); if ((!naj || d < naj.d) && wolne(o, m)) naj = { ...o, d }; } return naj; };
-    let html = '', srodek = null;
+    let html = '', srodek = null, naglowek = null, bilet = null;
     const same = !filmy.length && !sz.reczne, kw = same ? Math.min(P.w * .74, P.h * (u.poziomo ? .5 : .72), 380) : a.fotki.length ? 80 : stol ? miedzy(92, u.W * .19, 128) : 104, kh = kw * .7, nazwa = a.surowaNazwa.toUpperCase();
     if (sz.h && (sz.h[2] < 1 || u.poziomo) && !same) { // długa nazwa nie mieści się obok zdjęcia: nagłówek idzie na całą szerokość
       const h = pole(sz.h), d = !u.poziomo && dopasuj(nazwa, h.w - 4, h.h - (a.zdjecia ? kh + 12 : 0) - 66, 46, 27, { odstep: .05, sila: false });
       if (!d) {
-        const e = dopasuj(nazwa, P.w - (a.zdjecia ? kw + 14 : 4), P.h * .2, u.poziomo ? 36 : stol ? 54 : 42, 26, { odstep: .05 }), H = (e.wys + (stol ? 46 : 38)) / P.h, zb = DALSZE[filmy.length];
-        sz = { h: [0, 0, 1, H], f: zb[skrot(nazwa) % zb.length].f.map(([x, y, w, k, ...n]) => [x, H + .015 + y * (.985 - H), w, k * (.985 - H), ...n]) };
+        const e = dopasuj(nazwa, P.w - (a.zdjecia ? kw + 14 : 4), P.h * .2, u.poziomo ? 36 : stol ? 54 : 42, 26, { odstep: .05 }), H = (e.wys + (stol ? 46 : 38)) / P.h, zb = DALSZE[filmy.length] || DALSZE[1];
+        sz = { h: [0, 0, 1, H], f: zb[skrot(nazwa) % zb.length].f.map(([x, y, w, k, ...n]) => [x, H + .015 + y * (.985 - H), w, k * (.985 - H), ...n]), reczne: sz.reczne, fotki: sz.fotki, moje: sz.moje };
       }
     }
     if (fz && !sz.reczne) { // pola zdjęć pod nagłówkiem (jeśli jest)
@@ -477,7 +682,7 @@
       const naj = Math.max(...d.linie.map((l) => szerokosc(l, d.w, .05))), wys = d.wys + nizej + 4, sr = szerokosc(a.data, drugie, .04), ile = opisIle, si = szerokosc(ile, trzecie, 0), dol = szeroki ? sr + 16 + si : Math.max(sr, si), odsun = miedzy(0, naj * .22, Math.max(0, hw - dol - 2));
       const ramka = { x: h.x + (szeroki ? 4 : r(0, Math.max(0, hw - naj) * .6)), y: h.y, w: Math.min(hw, Math.max(naj, odsun + dol) + 4), h: wys };
       if (ramka.x + ramka.w > h.x + h.w) ramka.x = h.x + h.w - ramka.w;
-      zajete.push(ramka); srodek = [ramka.x + ramka.w * .6, ramka.y + ramka.h + 50];
+      zajete.push(ramka); srodek = [ramka.x + ramka.w * .6, ramka.y + ramka.h + 50]; naglowek = ramka;
       html += `<div class="t-album" style="${naStrone(ramka)};--o:${r(-2.4, -.6).toFixed(1)}deg" data-naglowek tabindex="-1"><h2 class="tytul" style="font-size:${d.w}px">${pisz(d, ramka.w - 2, r)}</h2><p class="podtytul${szeroki ? ' obok' : ''}"><span class="rok" style="font-size:${drugie}px;margin-left:${px(odsun)}px">${a.data !== a.rok ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span> <span class="ile" style="font-size:${trzecie}px;margin-left:${px(szeroki ? 14 : odsun * .6)}px">${ile}</span></p></div>`;
       if (a.zdjecia) {
         const szukaj = () => { for (const m of [1, .85, .72]) { const k = same ? znajdz(kw * m, kh * m, P.x + P.w * .5, P.y + P.h * (u.poziomo ? .7 : .58), 4) : szeroki ? znajdz(kw * m, kh * m, P.x + P.w, P.y, 4) : znajdz(kw * m, kh * m, h.x + h.w * .55, ramka.y + ramka.h + kh * .6, 4); if (k) return k; } };
@@ -486,47 +691,71 @@
         let k = szukaj(); zajete.length = bylo; k = k || szukaj();
         if (!k && skromnie < 2) return zloz(a, filmy, sz0, u, nr, strona_, skromnie + 1); // koperta jest ważniejsza niż rząd naklejek, a potem niż wycinanki
         k = k || { x: h.x + h.w - kw, y: h.y + h.h - kh, w: kw, h: kh };
-        zajete.push(obrocone(k, 3)); html += koperta(a, k, same); // koperta leży trochę krzywo
+        if (sz.reczne && filmy.length) { // zdjęcia przełożone tam, gdzie leżała koperta: szukamy jej nowego miejsca
+          const R = ramkaReczna(sz.reczne, P0), ich = sz.reczne.el.map((e) => ({ x: R.x + e.x * R.w, y: R.y + e.y * R.h, w: e.w * R.w, h: e.h * R.h }));
+          const zakryte = ich.reduce((s, o) => s + Math.max(0, Math.min(o.x + o.w, k.x + k.w) - Math.max(o.x, k.x)) * Math.max(0, Math.min(o.y + o.h, k.y + k.h) - Math.max(o.y, k.y)), 0);
+          if (zakryte > k.w * k.h * .3) { const bylo_ = zajete.splice(0, zajete.length, ramka, ...ich); k = znajdz(k.w, k.h, k.x, k.y, 4) || k; zajete.splice(0, zajete.length, ...bylo_); }
+        }
+        bilet = k; zajete.push(obrocone(k, 3)); html += koperta(a, k, same); // koperta leży trochę krzywo
       }
     }
     P.druk = !!u.druk;
+    const Q = fz ? P : P0; // pole, w którego ułamkach zapisana jest kompozycja
+    const wzgl = (o) => ({ x: +((o.x - Q.x) / Q.w).toFixed(4), y: +((o.y - Q.y) / Q.h).toFixed(4), w: +(o.w / Q.w).toFixed(4), h: +(o.h / Q.h).toFixed(4) });
     const gotowa = (tresc, model) => {
-      const s = strona(tresc, sz.reczne ? sz.fotki : filmy);
-      if (fz) Object.assign(s.el, { model, pole: P, albumId: a.id });
+      const s = strona(tresc, sz.reczne ? sz.fotki : filmy, (model && model.pap) || a.papier);
+      // nag: gdzie leży nagłówek i koperta, dla gotowych układów
+      if (model) Object.assign(s.el, { model, pole: Object.assign(Q, naglowek && { nag: [naglowek, ...(bilet ? [bilet] : [])].map(wzgl) }), albumId: a.id });
       return s;
     };
-    if (sz.reczne) return gotowa(html + recznie(a, sz.reczne, P), sz.reczne);
+    if (sz.reczne) {
+      let R = Q;
+      // inne proporcje ekranu niż przy układaniu: kompozycja ze strony z filmami mieści się pod nagłówkiem
+      if (!fz && naglowek && ramkaReczna(sz.reczne, Q) !== Q) { const od = naglowek.y + naglowek.h + 8; R = { ...Q, y: od, h: Q.y + Q.h - od }; }
+      return gotowa(html + recznie(a, sz.reczne, R, sz.moje), sz.reczne);
+    }
     html += zdj.map((z) => z.html).join('');
     // to samo jako liczby: od tego zaczyna się ręczne ozdabianie
-    const wzgl = (o) => ({ x: +((o.x - P.x) / P.w).toFixed(4), y: +((o.y - P.y) / P.h).toFixed(4), w: +(o.w / P.w).toFixed(4), h: +(o.h / P.h).toFixed(4) });
-    const model = fz ? { p: +(P.w / P.h).toFixed(3), el: zdj.map((z, i) => ({ k: filmy[i].klucz, ...wzgl(z.foto), r: +z.kat.toFixed(1), s: z.ks })), n: [], t: [] } : null;
+    const model = fz || filmy.length ? { p: +(Q.w / Q.h).toFixed(3), el: zdj.map((z, i) => ({ k: kluczRzeczy(filmy[i]), ...wzgl(z.foto), r: +z.kat.toFixed(1), s: z.ks })), n: [], t: [] } : null;
+    if (model && filmy.length) model.kot = model.el[0].k;
+    if (!fz && model) {
+      model.g = 'f'; // strona z filmami ma inne marginesy niż strona ze zdjęciami
+      const dopisz = (t, u_, x, y, s, kat) => model.t.push({ t, x: +((x - Q.x) / Q.w).toFixed(4), y: +((y - Q.y) / Q.h).toFixed(4), s: +(s / Q.w).toFixed(5), c: '#1f642a', r: +kat.toFixed(1), u: u_, l: 0 });
+      for (const z of zdj) for (const n of z.napisy) dopisz(n.t, n.u, n.x, n.y, n.s, n.r);
+    }
     // jedna naklejka, potem kreski dookoła wyciętych zdjęć albo rzędy kółek przy zwykłych
     const n0 = fz ? (stol ? 62 : 44) : stol ? u.W * .13 : 62, cel = srodek || [r() < .5 ? P.x : P.x + P.w, r() < .5 ? P.y + P.h * .5 : P.y + P.h];
     const kreski = [], barwa = r() < .6 ? 'zielona' : 'czerwona', omijaj = [...zdj.flatMap((z) => z.podpis), ...zajete.slice(zdj.length * 2)]; let nak = null;
-    if (!fz && (pasek_ ? srodek && !same : sz.h || nr % 2)) for (const [s, m] of [[n0, 18], [n0, 8], [n0 * .78, 8]]) if ((nak = znajdz(s, s, ...cel, m))) { zajete.push(nak); omijaj.push(nak); html += `<i class="naklejka" style="${naStrone(nak)};--o:${r(-12, 12).toFixed(0)}deg" aria-hidden="true">${naklejka(a, nr)}</i>`; break; }
+    if (!fz && (pasek_ ? srodek && !same : sz.h || nr % 2)) for (const [s, m] of [[n0, 18], [n0, 8], [n0 * .78, 8]]) if ((nak = znajdz(s, s, ...cel, m))) { zajete.push(nak); omijaj.push(nak); const obr = r(-12, 12).toFixed(0); if (model) model.n.push({ n: nazwaNaklejki(a, nr), ...wzgl(nak), r: +obr }); html += `<i class="naklejka" style="${naStrone(nak)};--o:${obr}deg" aria-hidden="true">${naklejka(a, nr)}</i>`; break; }
     // na stronach ze zdjęciami mała naklejka w luce albo zahaczona o róg zdjęcia
-    if (fz && r() < .6) {
+    if (fz && zdj.length && r() < .6) {
       const z = zdj[Math.floor(r(0, zdj.length - .01))].foto, s = n0 * .9, brzeg = u.druk ? 28 : 2; // na papierze z dala od cięcia
       nak = znajdz(s, s, z.x + z.w, z.y, 2) || { x: miedzy(brzeg, z.x + (r() < .5 ? -s * .5 : z.w - s * .5), u.W - s - brzeg), y: miedzy(brzeg, z.y - s * .45, u.H - s - brzeg), w: s, h: s };
-      omijaj.push(nak); model.n.push({ n: nazwaNaklejki(a, nr), ...wzgl(nak), r: 0 }); html += `<i class="naklejka nad" style="${naStrone(nak)};--o:${r(-12, 12).toFixed(0)}deg" aria-hidden="true">${naklejka(a, nr)}</i>`;
+      omijaj.push(nak); const obr = r(-12, 12).toFixed(0); model.n.push({ n: nazwaNaklejki(a, nr), ...wzgl(nak), r: +obr }); html += `<i class="naklejka nad" style="${naStrone(nak)};--o:${obr}deg" aria-hidden="true">${naklejka(a, nr)}</i>`;
     }
     if (pasek_) omijaj.push(obrocone(pasek_, 1.2));
-    if (pasek_) html += `<i class="naklejka" style="${naStrone(pasek_)};--o:${r(-1.2, 1.2).toFixed(1)}deg" aria-hidden="true">${pasek_.html}</i>`;
+    if (pasek_) { const obr = r(-1.2, 1.2).toFixed(1); if (model) model.n.push({ n: pasek_.nazwa, ...wzgl(pasek_), r: +obr }); html += `<i class="naklejka" style="${naStrone(pasek_)};--o:${obr}deg" aria-hidden="true">${pasek_.html}</i>`; }
     const w_ = (o, x, y, m) => x > o.x - m && x < o.x + o.w + m && y > o.y - m && y < o.y + o.h + m;
     const pusto = (m, bez) => (x, y) => x > P.x - (stol ? 14 : 9) && x < P.x + P.w + (stol ? 14 : 8) && y > P.y - 8 && y < P.y + P.h + 8 && !omijaj.some((o) => o !== bez && w_(o, x, y, m)) && !zdj.some((z) => z !== bez && w_(z.pole, x, y, m));
     const rysuj = (kawalki, klasa) => { for (const l of kawalki) { kreski.push(`<path class="${klasa}" d="${otwarta(l)}"/>`); for (let i = 0; i < l.length - 1; i += 2) { const q = l.slice(i, i + 3), x = Math.min(...q.map((o) => o[0])), y = Math.min(...q.map((o) => o[1])); zajete.push({ x, y, w: Math.max(...q.map((o) => o[0])) - x, h: Math.max(...q.map((o) => o[1])) - y }); } } };
     const wyciete = zdj.filter((z) => z.ciete), zolta = wyciete.length && r() < .4 ? wyciete[Math.floor(r(0, wyciete.length - .01))] : null;
     for (const z of wyciete) {
       if (z === zolta) rysuj(dookola(r, z.pierscien, 9, .5, r() < .5 ? 2 : 3, pusto(6, z)), 'zakreslacz');
-      rysuj(dookola(r, z.pierscien, z === zolta ? 16 : 10, stol ? 6.5 : 4.5, Math.floor(r(1, 3.6)), pusto(5, z)), wyciete.length > 2 && r() < .3 ? (barwa === 'zielona' ? 'czerwona' : 'zielona') : barwa);
+      const kawalki = dookola(r, z.pierscien, z === zolta ? 16 : 10, stol ? 6.5 : 4.5, Math.floor(r(1, 3.6)), pusto(5, z)), klasa = wyciete.length > 2 && r() < .3 ? (barwa === 'zielona' ? 'czerwona' : 'zielona') : barwa;
+      rysuj(kawalki, klasa);
+      if (model) Object.assign(model.el[zdj.indexOf(z)], { kr: klasa }, z === zolta && { zl: 1 });
     }
     if (nak && r() < .45) { // czasem obwódka wokół naklejki, tylko gdy jest na nią miejsce prawie dookoła
-      const o = wytnij(r, nak.w, nak.h, 2).map(([x, y]) => [nak.x + x, nak.y + y]), l = dookola(r, o, 6.5, 1.8, 1, pusto(4, nak)); if (l.reduce((n, q) => n + q.length, 0) > PUNKTY * .7) rysuj(l, barwa);
+      const o = wytnij(r, nak.w, nak.h, 2).map(([x, y]) => [nak.x + x, nak.y + y]), l = dookola(r, o, 6.5, 1.8, 1, pusto(4, nak));
+      if (l.reduce((n, q) => n + q.length, 0) > PUNKTY * .7) { rysuj(l, barwa); if (model) { const w = (nak.w + 14) / .86, h = (nak.h + 14) / .86; model.n.push({ n: barwa === 'zielona' ? 'obwodka-zielona' : 'obwodka', ...wzgl({ x: nak.x + (nak.w - w) / 2, y: nak.y + (nak.h - h) / 2, w, h }), r: 0 }); } }
     }
     if (kreski.length) html += `<svg class="kreski" aria-hidden="true">${kreski.join('')}</svg>`;
     if (filmy.length === 1 && a.filmy.length < 3 && !stol && krotka(a)) {
       const w = 30, m = znajdz(szerO(a, w), w * 4.6, P.x + P.w * (sz.h && sz.h[0] > .3 ? 1 : .2), P.y + P.h, 8);
-      if (m) { zajete.push(m); html += okrzyk(a, m, w); }
+      if (m) {
+        zajete.push(m); html += okrzyk(a, m, w);
+        if (model) [0, .5, 1.1].forEach((o, i) => { const t = `${a.surowaNazwa} !`; model.t.push({ t, x: +((m.x + o * w + szerokosc(t, w, 0) / 2 - Q.x) / Q.w).toFixed(4), y: +((m.y + (i + .5) * w * 1.35 - Q.y) / Q.h).toFixed(4), s: +(w / Q.w).toFixed(5), c: '#286c22', r: -14, u: 0, l: 0 }); });
+      }
     }
     const k = stol ? 24 : 17, krok = k * 1.75; let rzedow = 0;
     const rzad = (o) => { zajete.push(o); rzedow++; if (model) model.n.push({ n: 'kolka', ...wzgl(o), r: 0 }); html += `<i class="kolka" style="${naStrone(o)};--o:${r(-2, 2).toFixed(1)}deg" aria-hidden="true">${kolka(r, k, o.h)}</i>`; };
@@ -540,38 +769,64 @@
     return gotowa(html, model);
   }
 
-  const strona = (tresc, filmy = []) => ({ el: wezel(`<section class="strona" data-akcja="nastepna">${tresc}</section>`), filmy: filmy.map((f) => f.id) });
+  const strona = (tresc, filmy = [], pap) => ({ el: wezel(`<section class="strona${klasaPap(pap)}" data-akcja="nastepna">${tresc}</section>`), filmy: filmy.map((f) => f.id) });
   /* Strona powstaje dopiero, gdy ktoś do niej dojdzie: przy setkach zdjęć składanie wszystkich na starcie
      trwałoby na słabym komputerze kilka sekund. Mechanizmowi wystarczy lista tego, co na niej będzie. */
   function stronyAlbumu(a, u) {
     const strony = [], start = skrot(a.surowaNazwa + a.rok) % 6;
-    const dodaj = (co, uklad) => {
+    // filmy: z czego liczyć stronę (przy ręcznej stronie z filmami także nagłówek i kopertę jak na automatycznej)
+    const dodaj = (co, uklad, filmy) => {
       const nr = strony.length; let gotowa = null;
-      strony.push({ filmy: co.map((f) => f.id), get el() { if (!gotowa) { const sz = uklad(nr); gotowa = zloz(a, sz.reczne ? [] : co, sz, u, nr, u.tryb === 'stol' ? ((nr + (u.od || 0)) % 2 ? 'p' : 'l') : '').el; } return gotowa; } });
+      strony.push({ filmy: co.map((f) => f.id), get el() { if (!gotowa) { const sz = uklad(nr); gotowa = zloz(a, filmy || (sz.reczne ? [] : co), sz, u, nr, u.tryb === 'stol' ? ((nr + (u.od || 0)) % 2 ? 'p' : 'l') : '').el; } return gotowa; } });
     };
     const zTytulem = (ile) => (nr) => { const zb = (nr ? DALSZE : PIERWSZE)[ile]; return zb[(start + nr) % zb.length]; };
     let od = 0; // ile zdjęć poszło na stronę z nazwą albumu
     const zostaja = new Set(a.fotki), widac = (f) => zostaja.has(f);
     // układ każdej strony pamiętamy, żeby następne mogły wybrać inny; strony powstają w dowolnej kolejności
     const wybrane = [], poprzednie = (nr) => [nr - 1, nr - 2].map((i) => wybrane[i]);
-    const zReki = new Map((a.strony || []).flatMap((s) => s.z.map((k) => [k, s]))), wstawione = new Set();
-    // porcja zdjęć: najpierw strony ułożone ręcznie, które się w niej zaczynają, potem reszta automatycznie
+    /* Strony ułożone ręcznie. Każda rzecz należy najwyżej do jednej (tej, która ma ją w el), reszta trafia na strony automatyczne.
+       Strona stoi przy swojej kotwicy „kot”, także gdy tamto zdjęcie przeniesiono albo ukryto; bez niej przy pierwszej swojej rzeczy. */
+    const kolej = new Map([...a.filmy, ...a.wszystkie].map((f, i) => [kluczRzeczy(f), i])), zajeta = new Set(), miejsca = new Map();
+    for (const s of a.strony || []) {
+      const moje = new Set((s.el ? s.el.map((e) => e.k) : s.z || []).filter((k) => kolej.has(k) && !zajeta.has(k)));
+      moje.forEach((k) => zajeta.add(k));
+      const pierwsza = Math.min(...[...moje].map((k) => kolej.get(k))), kot = kolej.has(s.kot) ? s.kot : null;
+      const sameOzdoby = s.el && !s.el.length && !!((s.t || []).length || (s.d || []).length);
+      const przy = kot || [...kolej.keys()][pierwsza] || (s.z || []).find((k) => kolej.has(k));
+      if (!przy || (!moje.size && !(kot && sameOzdoby))) continue;
+      miejsca.set(przy, (miejsca.get(przy) || []).concat({ s, moje, pierwsza, sameOzdoby }));
+    }
+    const recznePrzy = (f) => (miejsca.get(kluczRzeczy(f)) || []).sort((x, y) => x.pierwsza - y.pierwsza);
+    const wszystkieRzeczy = [...a.filmy, ...a.fotki];
+    const naStronie = (moje) => wszystkieRzeczy.filter((x) => moje.has(kluczRzeczy(x)));
+    // porcja: najpierw strony ułożone ręcznie, które się w niej zaczynają, potem reszta automatycznie
     const porcjaStron = (porcja, h) => {
       let naglowek = h;
-      for (const f of porcja) {
-        const s = zReki.get(f.klucz); if (!s || wstawione.has(s)) continue;
-        wstawione.add(s);
-        const fotki = a.fotki.filter((x) => s.z.includes(x.klucz)), hh = naglowek;
-        if (fotki.length || hh) { dodaj(fotki, () => ({ fz: true, h: hh, f: [], reczne: s, fotki })); naglowek = null; }
+      for (const f of porcja) for (const { s, moje, sameOzdoby } of recznePrzy(f)) {
+        const fotki = naStronie(moje), hh = naglowek;
+        if (fotki.length || hh || sameOzdoby) { dodaj(fotki, () => ({ fz: s.g !== 'f', h: hh, f: [], reczne: s, fotki, moje })); naglowek = null; }
       }
-      const co = porcja.filter((x) => widac(x) && !zReki.has(x.klucz));
+      const co = porcja.filter((x) => widac(x) && !zajeta.has(x.klucz));
       if (co.length || naglowek) zdjeciami(co, naglowek);
     };
     const zdjeciami = (co, h) => dodaj(co, (nr) => {
       for (let i = Math.max(0, nr - 2); i < nr; i++) if (wybrane[i] === undefined) void strony[i].el;
       return { fz: true, h, f: [], ostatnie: poprzednie(nr), wybrany: (x) => { wybrane[nr] = x; } };
     });
-    if (a.filmy.length || !a.fotki.length) { let i = 0; rozloz(a.filmy.length, u).forEach((ile) => dodaj(a.filmy.slice(i, i += ile), zTytulem(ile))); }
+    const porcjaFilmow = (porcja) => {
+      let pierwsza = !strony.length; // pierwsza strona albumu nosi nagłówek
+      for (const f of porcja) for (const { s, moje, sameOzdoby } of recznePrzy(f)) {
+        const fotki = naStronie(moje);
+        if (!fotki.length && !pierwsza && !sameOzdoby) continue;
+        if (!pierwsza) dodaj(fotki, () => ({ fz: s.g !== 'f', h: null, f: [], reczne: s, fotki, moje }));
+        else if (s.g === 'f') dodaj(fotki, (nr) => ({ ...zTytulem(porcja.length)(nr), reczne: s, fotki, moje }), porcja);
+        else dodaj(fotki, () => ({ fz: true, h: [0, 0, 1, u.poziomo ? .28 : u.tryb === 'stol' ? .2 : .22], f: [], reczne: s, fotki, moje }));
+        pierwsza = false;
+      }
+      const co = porcja.filter((x) => !zajeta.has(kluczRzeczy(x)));
+      if (co.length || pierwsza) dodaj(co, zTytulem(co.length));
+    };
+    if (a.filmy.length || !a.fotki.length) { let i = 0; rozloz(a.filmy.length, u).forEach((ile) => porcjaFilmow(a.filmy.slice(i, i += ile))); }
     else { const n = a.wszystkie.length; od = n <= 4 ? n : n <= 30 ? 2 : 3; porcjaStron(a.wszystkie.slice(0, od), [0, 0, 1, u.poziomo ? .28 : u.tryb === 'stol' ? .2 : .22]); }
     for (const porcja of porcje(a, u, od)) porcjaStron(porcja);
     return { rodzaj: 'album', album: a, strony };
@@ -581,8 +836,9 @@
     const brzeg = (nr, l, od) => { const o = szereg(l, nr, miedzy(56, u.W * .11, 78), u.W * .8); if (od + 24 > u.H * .94 - o.h) return ''; return `<i class="naklejka" style="${naStrone({ x: u.W * .52 - o.w / 2, y: u.H * .94 - o.h, w: o.w, h: o.h })};--o:-.8deg" aria-hidden="true">${o.html}</i>`; };
     if (!r.album) { const l = los('spis'), s = u.W * .16, k = (x) => `<i class="kolka" style="${naStrone({ x: u.W * x, y: u.H * .3, w: 24, h: u.H * .34 })}" aria-hidden="true">${kolka(l, 24, u.H * .34)}</i>`; return strona(`${k(.3)}${k(.68)}<i class="naklejka" style="${naStrone({ x: u.W * .43, y: u.H * .38, w: s, h: s })};--o:7deg" aria-hidden="true">${naklejka(D.albumy[0], 0)}</i>${brzeg(1, l, u.H * .38 + s)}`); }
     const a = r.album, l = los(a.surowaNazwa), w = u.W, s = Math.min(w, u.H) * .17, g = u.H * .28, tekst = krotka(a), wo = Math.min(64, u.H * .085, w * .5 / (szerO(a, 10) / 10)), so = szerO(a, wo);
+    const pap = a.papier;
     const kolo = (x, h) => `<i class="kolka" style="${naStrone({ x, y: g, w: 24, h })}" aria-hidden="true">${kolka(l, 24, h)}</i>`;
-    return strona(`${tekst ? okrzyk(a, { x: (w - so) / 2, y: g, w: so, h: wo * 4.2 }, wo) : ''}<i class="naklejka" style="${naStrone({ x: w * .43, y: tekst ? g + wo * 4.7 : u.H * .38, w: s, h: s })};--o:-8deg" aria-hidden="true">${naklejka(a, 1)}</i>${kolo(w * .14, u.H * .4)}${kolo(w * .84, u.H * .4)}${brzeg(skrot(a.surowaNazwa) >>> 3, l, (tekst ? g + wo * 4.7 : u.H * .38) + s)}`);
+    return strona(`${tekst ? okrzyk(a, { x: (w - so) / 2, y: g, w: so, h: wo * 4.2 }, wo) : ''}<i class="naklejka" style="${naStrone({ x: w * .43, y: tekst ? g + wo * 4.7 : u.H * .38, w: s, h: s })};--o:-8deg" aria-hidden="true">${naklejka(a, 1)}</i>${kolo(w * .14, u.H * .4)}${kolo(w * .84, u.H * .4)}${brzeg(skrot(a.surowaNazwa) >>> 3, l, (tekst ? g + wo * 4.7 : u.H * .38) + s)}`, [], pap);
   }
 
   // ---------- spis i przełącznik Wszystko / Filmy / Zdjęcia (widoczny, gdy są jakieś zdjęcia) ----------
@@ -808,7 +1064,8 @@
     <button type="button" class="guzik w-srodku z-szukaj" data-akcja="szukaj">${IKONY.lupa}<span>Szukaj</span></button>
     <button type="button" class="guzik w-srodku z-nastepna" data-akcja="nastepna"><span>Dalej</span>${IKONY.prawo}</button>`;
 
-  window.Album = { recznie, ramkaReczna, znak, ZNACZKI, wymiar, nazwaZnaczka, doDruku: (a, u) => stronyAlbumu(a, u).strony };
+  const KSZTALTY_NAZWY = { Prosto: -1, Owal: 0, 'Nożyczki': NOZYCZKI, Serce: SERCE };
+  window.Album = { recznie, ramkaReczna, znak, ZNACZKI, wymiar, nazwaZnaczka, kadr, KSZTALTY_NAZWY, PAPIERY, papier, rysunek, uklady, wylosujUklad, doDruku: (a, u) => stronyAlbumu(a, u).strony };
 
   Silnik.uruchom({
     filtruj(co) { filtr = co; },
