@@ -3,6 +3,8 @@
 
    Rejestr dla nowych narzędzi (wbudowane „Napis”, „Znaczki” i przyciski przy zaznaczonym też z niego korzystają):
 
+     Narzędzia części D (kadr, kształt, układy, papier, pisak, linie) są w js/narzedzia.js, doczytywanym na komputerze z kluczem.
+
      Ozdabianie.dodatek({
        id: 'pisak',
        pasek: { nazwa, ikona, klik(api, przycisk) },          // przycisk w pasku pod książką
@@ -11,12 +13,20 @@
        wcisniecie(e, api, punkt),   // pointerdown na stronie, gdy api.narzedzie() === id; true = obsłużone
        koniec(api),                 // narzędzie przestaje być wybrane
        poRysowaniu(s, api)          // po każdym przerysowaniu strony s
+       kolejnosc,                   // mniejsza = wcześniej w małym pasku
+       dwuklikZdjecia(api),         // dwa kliknięcia w zdjęcie
+       linie: { start(dane), ruch(dx, dy, alt) -> [dx, dy], rozmiar(c, z) -> z, pokaz(), koniec() }  // przy przeciąganiu
      })
+
+   Tryb (api.tryb(obiekt)) przejmuje mysz i klawisze, dopóki się nie skończy: { wcisniecie(z) -> true = obsłużone,
+   klawisze(z) -> true = obsłużone, koniec(), przedHistoria(), odswiez(), rozmiar() }.
 
    api:
      strony()        -> [{ el, a, P, m, strona: 'l'|'p'|'' }]  m to model strony (el, n, t, d, pap), R = api.ramka(s)
      wybrane()       -> { s, co: 'el'|'n'|'t'|'d', i, e, wezel } albo null;  wybierz(s, co, i), odznacz()
      zmien(fn)       fn(wybrane) zmienia modele; historia i przerysowanie robią się same
+     przed(), koniecZmiany(przed)  dla zmian robionych na żywo (kadr, gumka): jeden krok historii
+     album.papier    papier całego albumu (w historii; zapisuje się dopiero przy „Zapisz”)
      rysuj()         przerysowuje strony i ramkę;  historia.cofnij(), historia.ponow()
      narzedzie(id?)  wybrane narzędzie (null wyłącza);  punkt(x, y) -> { s, x, y } w ułamkach ramki strony albo null
      ramka(s), miejsce(s, w, h, cel) (wolne miejsce w pikselach strony), panel(wezel|null, przycisk),
@@ -136,17 +146,29 @@
     }
     Object.assign(k.style, { left: `${Math.round(naj.x)}px`, top: `${Math.round(naj.y)}px` });
   }
+  // Narzędzia (js/narzedzia.js) przydają się tylko przy ozdabianiu: doczytują się w spokojnej chwili na komputerze
+  // z kluczem, a gdyby ktoś był szybszy, przy wejściu w ozdabianie. Bez nich zostaje napis i znaczki.
+  let narzedzia = null, sa = false;
+  const wczytajNarzedzia = () => narzedzia || (narzedzia = new Promise((ok) => {
+    const s = document.createElement('script');
+    s.src = 'js/narzedzia.js?v=41';
+    s.onload = () => { sa = true; ok(); };
+    s.onerror = () => { s.remove(); narzedzia = null; ok(); };
+    document.body.append(s);
+  }));
+  document.addEventListener('album-widok', () => { if (mozna() && !narzedzia) setTimeout(wczytajNarzedzia, 400); });
   document.addEventListener('album-widok', podpowiedz);
   addEventListener('resize', () => { if ($('.oz-kartka')) setTimeout(podpowiedz, 400); });
 
-  window.Ozdabianie = { mozna, dodatek, otworz: (el) => { if (!E && !$('.okno') && doOzdoby(el)) otworz(el); } };
+  const wejdz = (el) => { if (!E && !$('.okno') && doOzdoby(el)) otworz(el); };
+  window.Ozdabianie = { mozna, dodatek, otworz: (el) => (sa ? wejdz(el) : wczytajNarzedzia().then(() => wejdz(el))) };
 
   // ---------- tryb ozdabiania ----------
   function otworz(kliknieta) {
     const widok = window.__album.widok();
     const elementy = widok.strony.map((s) => s.el).filter(doOzdoby);
     if (!elementy.includes(kliknieta)) return;
-    const porownaj = (m) => JSON.stringify([m.p, m.el, m.n, m.t, m.d || [], m.pap || '']);
+    const porownaj = (m) => JSON.stringify([m.p, m.el, m.n, m.t, m.d || [], m.pap || '']); // kadr, kształt i wklejenie siedzą w el
     const strony = elementy.map((el) => {
       const a = D.albumy.find((x) => x.id === el.albumId), m = JSON.parse(JSON.stringify(el.model));
       const z0 = m.z || m.el.map((e) => e.k);
@@ -164,6 +186,10 @@
         dzieci: [...el.childNodes], klasa: el.className, stale: [...el.children].filter((x) => x.matches('.t-album, .bilet'))
       };
     });
+    // papier całego albumu; obie strony należą do jednego albumu
+    const album = { papier: strony[0].a.papier || '' }, papier0 = album.papier;
+    const inne = widok.strony.map((s) => s.el).filter((el) => el && !elementy.includes(el)).map((el) => ({ el, klasa: el.className }));
+    let tryb = null;
     const poziomo = document.body.dataset.poziomo === 'tak';
     const ksiega = $('.ksiega');
     const okno0 = `${innerWidth}x${innerHeight}`;
@@ -185,7 +211,7 @@
     const bCofnij = przycisk('Cofnij', IK.cofnij, () => historia.cofnij()), bPonow = przycisk('Ponów', IK.ponow, () => historia.ponow());
     $('.oz-hist', pasek).append(bCofnij, bPonow);
     for (const d of dodatki) if (d.pasek) {
-      const b = przycisk(d.pasek.nazwa, d.pasek.ikona, (x) => { zamknijMenu(); d.pasek.klik(api, x); });
+      const b = przycisk(d.pasek.nazwa, d.pasek.ikona, (x) => { zamknijMenu(); zakonczTryb(); d.pasek.klik(api, x); });
       b.dataset.id = d.id; $('.oz-narz', pasek).append(b);
     }
     $('.oz-koniec', pasek).append(
@@ -195,18 +221,21 @@
 
     // ---------- modele, historia, rysowanie ----------
     const ramkaS = (s) => Album.ramkaReczna(s.m, s.P);
-    const migawka = () => JSON.stringify(strony.map((s) => s.m));
-    const wczytaj = (t) => JSON.parse(t).forEach((m, i) => { strony[i].m = m; });
+    const migawka = () => JSON.stringify([album.papier, ...strony.map((s) => s.m)]);
+    const wczytaj = (t) => { const [p, ...m] = JSON.parse(t); album.papier = p; m.forEach((x, i) => { strony[i].m = x; }); };
+    // koniec kadrowania albo rysowania (zmiany zostają)
+    function zakonczTryb() { const t = tryb; if (!t) return; tryb = null; t.koniec(); odswiez(); }
+    const przedHistoria = () => { skonczPisac(); if (tryb && tryb.przedHistoria) tryb.przedHistoria(); };
     function zapamietaj(przed) { if (przed === migawka()) return false; cofnij.push(przed); if (cofnij.length > 80) cofnij.shift(); ponow = []; return true; }
     const historia = {
-      cofnij() { skonczPisac(); if (!cofnij.length) return; przesun = null; ponow.push(migawka()); wczytaj(cofnij.pop()); rysuj(); },
-      ponow() { skonczPisac(); if (!ponow.length) return; przesun = null; cofnij.push(migawka()); wczytaj(ponow.pop()); rysuj(); }
+      cofnij() { przedHistoria(); if (!cofnij.length) return; przesun = null; ponow.push(migawka()); wczytaj(cofnij.pop()); rysuj(); },
+      ponow() { przedHistoria(); if (!ponow.length) return; przesun = null; cofnij.push(migawka()); wczytaj(ponow.pop()); rysuj(); }
     };
     function zmien(fn) {
       skonczPisac(); przesun = null;
       const przed = migawka(); fn(wybrane()); zapamietaj(przed); rysuj();
     }
-    const brudne = () => strony.some((s) => porownaj(s.m) !== s.org);
+    const brudne = () => album.papier !== papier0 || strony.some((s) => porownaj(s.m) !== s.org);
 
     function miniatury(el) {
       $$('.mini:not(.gotowa)', el).forEach((x) => {
@@ -219,24 +248,26 @@
       $$('[data-r]', el).forEach((x) => {
         x.tabIndex = 0;
         const [co, i] = x.dataset.r.split(':'), s = strony.find((q) => q.el === el);
+        if (co === 'd') { x.removeAttribute('aria-hidden'); x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'Rysunek'); }
         if (co === 't') { x.setAttribute('role', 'button'); x.setAttribute('aria-label', `Napis: ${s.m.t[i].t}`); }
         if (co === 'n') { x.removeAttribute('aria-hidden'); x.setAttribute('role', 'button'); x.setAttribute('aria-label', `Znaczek: ${Album.nazwaZnaczka(String(s.m.n[i].n))}`); }
       });
     }
     function rysujStrone(s) {
       const t = document.createElement('div');
-      t.innerHTML = Album.recznie(s.a, s.m, s.P);
+      t.innerHTML = Album.recznie({ ...s.a, papier: album.papier }, s.m, s.P);
       // wczytane już zdjęcia zostają w tych samych węzłach, więc nic nie mruga
       const minie = new Map($$('.mini', s.el).map((x) => [x.dataset.mini, x]));
       $$('.mini', t).forEach((x) => { const stara = minie.get(x.dataset.mini); if (stara && !ostrzejsza(x, stara)) x.replaceWith(stara); });
       s.el.replaceChildren(...s.stale, ...t.childNodes);
       miniatury(s.el); opiszElementy(s.el);
-      if (Album.papier) Album.papier(s.el, s.m.pap || s.a.papier); // papier strony, także po cofnięciu
+      Album.papier(s.el, s.m.pap || album.papier); // papier strony, także po cofnięciu
       for (const d of dodatki) if (d.poRysowaniu) d.poRysowaniu(s, api);
     }
     function rysuj() {
       const fokus = document.activeElement && document.activeElement.closest && document.activeElement.closest('.strona [data-r]');
       strony.forEach(rysujStrone);
+      inne.forEach((x) => Album.papier(x.el, album.papier));
       if (wybor && !wezelWybrany()) wybor = null;
       if (fokus && wybor) wezelWybrany().focus({ preventScroll: true });
       odswiez();
@@ -258,6 +289,8 @@
       bCofnij.setAttribute('aria-disabled', String(!cofnij.length)); bPonow.setAttribute('aria-disabled', String(!ponow.length));
       $$('.oz-narz .oz-guzik', pasek).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === narzedzie || b === panelOd)));
       rysujRamke(); rysujMaly();
+      if (panel && panel.odswiez) panel.odswiez();
+      if (tryb && tryb.odswiez) tryb.odswiez();
     }
 
     // ---------- ramka z uchwytami ----------
@@ -270,7 +303,7 @@
     }
     function rysujRamke() {
       const w = wybrane();
-      ramka.hidden = !w || !!ciagniecie && ciagniecie.rodzaj === 'ruch' && ciagniecie.dalej;
+      ramka.hidden = !w || !!tryb || !!ciagniecie && ciagniecie.rodzaj === 'ruch' && ciagniecie.dalej;
       if (ramka.hidden) return;
       const o = naEkranie(w);
       Object.assign(ramka.style, { left: `${o.cx - o.w / 2}px`, top: `${o.cy - o.h / 2}px`, width: `${o.w}px`, height: `${o.h}px`, transform: `rotate(${o.kat}deg)` });
@@ -296,10 +329,10 @@
     // ---------- mały pasek przy zaznaczonym ----------
     function rysujMaly() {
       const w = wybrane();
-      maly.hidden = !w || !!pisanie || !!ciagniecie && ciagniecie.dalej;
+      maly.hidden = !w || !!tryb || !!pisanie || !!ciagniecie && ciagniecie.dalej;
       if (maly.hidden) return;
       maly.replaceChildren();
-      for (const d of dodatki) for (const p of (d.maly && d.maly[w.co]) || []) {
+      for (const d of [...dodatki].sort((x, y) => (x.kolejnosc || 0) - (y.kolejnosc || 0))) for (const p of (d.maly && d.maly[w.co]) || []) {
         if (p.widac && !p.widac(w)) continue;
         const b = przycisk(p.html ? p.html(w) : p.nazwa, p.ikona, (x) => { const teraz = wybrane(); if (teraz) p.klik(api, teraz, x); }, p.klasa);
         b.setAttribute('aria-label', p.podpis || p.nazwa); b.title = p.podpis || p.nazwa;
@@ -326,12 +359,13 @@
 
     // ---------- listy (czcionka, kolor, łuk) i panel nad paskiem ----------
     function zamknijMenu() { if (menu) { menu.remove(); menu = null; } }
-    function lista(od, pozycje) {
+    function lista(od, pozycje, klasa = '') {
       const byla = menu && menu.od === od; zamknijMenu(); if (byla) return;
-      menu = wezel('<div class="oz-lista" role="menu"></div>'); menu.od = od;
+      menu = wezel(`<div class="oz-lista ${klasa}" role="menu"></div>`); menu.od = od;
       for (const p of pozycje) {
         const b = wezel(`<button type="button" role="menuitemradio" class="${p.klasa || ''}" aria-checked="${!!p.zaznaczony}">${p.html || p.nazwa}</button>`);
-        b.addEventListener('click', () => { zamknijMenu(); p.klik(); });
+        if (p.wylaczony) b.setAttribute('aria-disabled', 'true');
+        b.addEventListener('click', () => { if (p.wylaczony) return; zamknijMenu(); p.klik(); });
         menu.append(b);
       }
       warstwa.append(menu);
@@ -354,7 +388,7 @@
         Object.assign(panel.style, { left: `${n.right + 6}px`, top: '8px', bottom: '8px', width: 'min(300px, 40vw)', maxHeight: 'none' });
         return;
       }
-      const W = Math.min(540, innerWidth - 16), r = panelOd ? panelOd.getBoundingClientRect() : p;
+      const W = Math.min(+panel.dataset.w || 540, innerWidth - 16), r = panelOd ? panelOd.getBoundingClientRect() : p;
       Object.assign(panel.style, { width: `${W}px`, left: `${miedzy(8, r.left + r.width / 2 - W / 2, innerWidth - W - 8)}px`, bottom: `${innerHeight - p.top + 6}px`, maxHeight: `${Math.max(150, Math.min(380, p.top - 14))}px` });
     }
     function wybierzNarzedzie(id) {
@@ -393,7 +427,7 @@
       return t.replace(/\u00a0/g, ' ').replace(/\r/g, '');
     }
     function zacznijPisac(s, i, nowy, przed = migawka()) {
-      zamknijMenu(); otworzPanel(null);
+      zamknijMenu(); zakonczTryb(); otworzPanel(null);
       wybor = { s, co: 't', i }; aktywna = strony.indexOf(s);
       rysujStrone(s);
       const w = wezelWybrany(), e = s.m.t[i], R = ramkaS(s);
@@ -560,6 +594,9 @@
       if (!c.dalej) {
         if (Math.hypot(z.clientX - c.x, z.clientY - c.y) < (c.rodzaj === 'ruch' ? 5 : 2)) return;
         c.dalej = true; c.przed = migawka(); maly.hidden = true; zamknijMenu();
+        // cele linii pomocniczych liczone raz, zanim element wyjdzie ze strony
+        const d = c.rodzaj !== 'obrot' && dodatki.find((q) => q.linie);
+        if (d) { c.linie = d.linie; c.linie.start({ c, strony, ramka: ramkaS, warstwa, wezel: wezelWybrany() }); }
         if (c.rodzaj === 'ruch') podnies(c);
       }
       if (!klatka) klatka = requestAnimationFrame(krok); // najwyżej raz na klatkę
@@ -567,19 +604,27 @@
     function krok() {
       klatka = 0;
       const c = ciagniecie; if (!c || !c.dalej) return;
-      if (c.rodzaj === 'ruch') { c.lot.style.transform = `translate(${c.ost.clientX - c.x}px, ${c.ost.clientY - c.y}px) scale(${c.lot.k})`; return; }
-      if (c.rodzaj === 'rozmiar') skaluj(c, c.ost); else obroc(c, c.ost);
+      if (c.rodzaj === 'ruch') {
+        let dx = c.ost.clientX - c.x, dy = c.ost.clientY - c.y;
+        if (c.linie) [dx, dy] = c.linie.ruch(dx, dy, c.ost.altKey);
+        c.dx = dx; c.dy = dy;
+        c.lot.style.transform = `translate(${dx}px, ${dy}px) scale(${c.lot.k})`; return;
+      }
+      if (c.rodzaj === 'rozmiar') skaluj(c, c.linie ? c.linie.rozmiar(c.ost, (z) => { skaluj(c, z); przerysuj(c.s, c.co, c.i); return wezelWybrany(); }) : c.ost); else obroc(c, c.ost);
       przerysuj(c.s, c.co, c.i);
+      if (c.linie) c.linie.pokaz(wezelWybrany(), c.ost.altKey);
     }
     function puszczenie(z) {
       const c = ciagniecie; if (!c || z.pointerId !== c.id) return;
       if (klatka) { cancelAnimationFrame(klatka); krok(); }
       ciagniecie = null;
+      if (c.linie) c.linie.koniec();
       if (!c.dalej) return odswiez();
+      ostatniDol = null; // po przeciągnięciu następne kliknięcie to nie „dwa razy”
       if (c.rodzaj !== 'ruch') { zapamietaj(c.przed); rysuj(); return; }
       const w = c.lot.firstChild; if (w) c.s.el.append(w); c.lot.remove(); // węzeł ze zdjęciem wraca na stronę przed przerysowaniem
       if (z.type === 'pointercancel') return rysuj();
-      upusc(c.co, c.i, c.s, z.clientX - c.x, z.clientY - c.y);
+      upusc(c.co, c.i, c.s, c.dx, c.dy);
     }
 
     function wcisniecie(z) {
@@ -587,6 +632,7 @@
       const t = z.target;
       if (menu && !menu.contains(t) && !menu.od.contains(t)) zamknijMenu();
       if (ciagniecie) return;
+      if (tryb && tryb.wcisniecie(z)) return;
       // uchwyty
       if (ramka.contains(t)) {
         const w = wybrane(), u = t.closest('.uchwyt'), o = t.closest('.uchwyt-obrot');
@@ -621,6 +667,8 @@
       ostatniDol = { s, co, i: +i, t: z.timeStamp };
       if (dwa && co === 't') { ostatniDol = null; return zacznijPisac(s, +i, false); }
       wybierz(s, co, i);
+      const kadrujacy = dwa && co === 'el' && dodatki.find((d) => d.dwuklikZdjecia);
+      if (kadrujacy) { ostatniDol = null; return kadrujacy.dwuklikZdjecia(api); }
       ciagniecie = { rodzaj: 'ruch', id: z.pointerId, x: z.clientX, y: z.clientY, s, co, i: +i, dalej: false };
     }
 
@@ -676,9 +724,10 @@
       const zrobione = () => { z.preventDefault(); z.stopPropagation(); };
       if (menu) {
         if (k === 'Escape' || k === 'Tab') { zrobione(); const od = menu.od; zamknijMenu(); od.focus(); }
-        else if (k === 'ArrowDown' || k === 'ArrowUp') { zrobione(); const b = $$('button', menu), i = b.indexOf(document.activeElement); b[(i + (k === 'ArrowDown' ? 1 : b.length - 1)) % b.length].focus(); }
+        else if (/^Arrow/.test(k)) { zrobione(); const b = $$('button', menu), i = b.indexOf(document.activeElement); b[(i + (k === 'ArrowDown' || k === 'ArrowRight' ? 1 : b.length - 1)) % b.length].focus(); }
         return;
       }
+      if (tryb && tryb.klawisze(z)) return;
       const l = k.toLowerCase();
       if (ctrl && l === 'z') { zrobione(); if (z.shiftKey) historia.ponow(); else historia.cofnij(); return; }
       if (ctrl && l === 'y') { zrobione(); historia.ponow(); return; }
@@ -710,6 +759,7 @@
     function wstecz() {
       if (history.state && history.state.ozdabia) return;
       if (pisanie) skonczPisac();
+      zakonczTryb();
       if (!brudne()) return wyjdz(true);
       history.pushState({ ozdabia: 1 }, '');
       if (!pytanie) anuluj();
@@ -725,6 +775,7 @@
         ksiega.style.transformOrigin = '0 0'; ksiega.style.transform = `translate(${x}px, ${y}px) scale(${k})`;
       }
       ustawPasek(); ustawPanel(); zamknijMenu(); odswiez();
+      if (tryb && tryb.rozmiar) tryb.rozmiar();
     }
     function ustawPasek() {
       if (poziomo) return;
@@ -737,12 +788,14 @@
 
     function wyjdz(zHistorii) {
       if (!E) return;
+      zakonczTryb();
       E = null;
       for (const [cel, co, f, o] of ZDARZENIA) cel.removeEventListener(co, f, o);
       if (klatka) cancelAnimationFrame(klatka);
       warstwa.remove();
       document.body.classList.remove('ozdabia');
       strony.forEach((s) => { s.el.replaceChildren(...s.dzieci); s.el.className = s.klasa; });
+      inne.forEach((x) => { x.el.className = x.klasa; });
       ksiega.style.transform = 'none'; ksiega.style.transformOrigin = '';
       window.__album.edycja(false);
       if (!zHistorii && history.state && history.state.ozdabia) history.back();
@@ -758,6 +811,7 @@
     // ta sama zmiana co w zapis.mjs, od razu w albumie na ekranie
     function lokalnie(op) {
       const a = D.albumy.find((x) => x.adres === op.album), z = op.co === 'strona' ? op.strona.z : op.z;
+      if (op.co === 'papier') { if (op.papier) a.papier = op.papier; else delete a.papier; return; }
       a.strony = (a.strony || []).filter((s) => !s.z.some((k) => z.includes(k))).concat(op.co === 'strona' ? [op.strona] : []);
       if (!a.strony.length) delete a.strony;
     }
@@ -777,19 +831,21 @@
     const operacje = (lista_) => lista_.filter((s) => porownaj(s.m) !== s.org)
       .sort((x, y) => y.z0.filter((k) => !y.m.el.some((e) => e.k === k)).length - x.z0.filter((k) => !x.m.el.some((e) => e.k === k)).length)
       .map((s) => ({ co: 'strona', album: s.a.adres, strona: strona(s) }));
+    const opPapieru = () => (album.papier === papier0 ? [] : [{ co: 'papier', album: strony[0].a.adres, papier: album.papier }]);
+    const zakoncz = () => { skonczPisac(); zakonczTryb(); };
     function zapisz() {
-      skonczPisac();
-      const ops = operacje(strony);
-      if (!ops.length) return wyjdz();
-      wyslij(ops, ops.length > 1 ? 'Strony zapisane.' : 'Strona zapisana.');
+      zakoncz();
+      const ops = operacje(strony), p = opPapieru();
+      if (!ops.length && !p.length) return wyjdz();
+      wyslij([...p, ...ops], p.length ? 'Zapisane.' : ops.length > 1 ? 'Strony zapisane.' : 'Strona zapisana.');
     }
     function anuluj() {
-      skonczPisac();
+      zakoncz();
       if (!brudne()) return wyjdz();
       pytaj('Zapisać zmiany?', 'Bez zapisania znikną.', [['Zapisz', zapisz, 'oz-zielony'], ['Wróć do ozdabiania', null], ['Nie zapisuj', () => wyjdz(), 'oz-czerwony']]);
     }
     function przywracanie() {
-      skonczPisac();
+      zakoncz();
       const nazwa = (s) => (s.strona === 'l' ? 'lewej' : 'prawej');
       const napewno = (s) => pytaj(strony.length > 1 ? `Przywrócić układ ${nazwa(s)} strony?` : 'Przywrócić układ strony?', 'Zdjęcia wrócą na swoje miejsca, a napisy i znaczki z tej strony znikną.', [['Przywróć', () => przywroc(s), 'oz-czerwony'], ['Wróć do ozdabiania', null]]);
       if (strony.length < 2) return napewno(strony[0]);
@@ -801,11 +857,15 @@
         if (o === s) continue;
         o.m.el = o.m.el.filter((e) => !s.z0.includes(e.k)).concat(o.orgEl.filter((e) => !o.m.el.some((x) => x.k === e.k)));
       }
-      wyslij([{ co: 'przywroc', album: s.a.adres, z: s.z0 }, ...operacje(strony.filter((o) => o !== s))], 'Strona wróciła do zwykłego układu.');
+      wyslij([...opPapieru(), { co: 'przywroc', album: s.a.adres, z: s.z0 }, ...operacje(strony.filter((o) => o !== s))], 'Strona wróciła do zwykłego układu.');
     }
 
     const api = {
       strony: () => strony, wybrane, wybierz, odznacz, zmien, rysuj, historia, punkt, lista, pytaj,
+      // dla trybów (kadr, pisak) i paneli (układ, papier)
+      album, przed: migawka, koniecZmiany: (przed) => { zapamietaj(przed); rysuj(); }, rysujStrone, zakonczTryb, poziomo, pasek,
+      tryb: (t) => { if (t === undefined) return tryb; zakonczTryb(); tryb = t; odswiez(); return t; },
+      aktywna: () => aktywna, historiaPusta: () => [!cofnij.length, !ponow.length],
       narzedzie: wybierzNarzedzie, ramka: ramkaS, panel: otworzPanel, otwartyPanel: () => panelOd, powiedz: (t) => window.__album.powiedz(t),
       miejsce: (s, w, h, cel) => miejsce(s.el, w, h, ramkaS(s), cel),
       // dla wbudowanych narzędzi

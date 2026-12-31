@@ -1,0 +1,72 @@
+/* Narzędzia ozdabiania (js/narzedzia.js): kadr, listy kształtów, układy, papier, pisak i linie pomocnicze. */
+
+/* rysunek chwyta się tylko za kreskę */
+.ozdabia .strona .rysunek[data-r], .oz-lot .rysunek[data-r] { pointer-events: none; }
+.ozdabia .strona .rysunek[data-r] path, .oz-lot .rysunek[data-r] path { pointer-events: stroke; }
+
+/* ---------- kadr ---------- */
+.oz-duch-kadr { position: fixed; z-index: 1; cursor: move; touch-action: none; outline: 1px dashed rgba(28,95,196,.7); }
+.oz-duch-kadr img { display: block; width: 100%; height: 100%; opacity: .38; -webkit-user-drag: none; }
+.oz-kadr-rama { position: fixed; z-index: 2; pointer-events: none; outline: 3px solid #b9d24a; box-shadow: 0 0 0 4px rgba(38,58,51,.35); }
+.oz-kadr, .oz-pisak .oz-czesc { background: #fbf9f2; box-shadow: 0 1px 3px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.3); }
+.oz-kadr { position: fixed; z-index: 6; display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 14px; border-radius: 10px; max-width: calc(100vw - 8px); font: 400 19px/1.1 var(--druk); color: var(--atrament); white-space: nowrap; }
+.oz-kadr label { display: flex; align-items: center; gap: 5px; }
+.oz-kadr input { width: 130px; height: 44px; margin: 0; accent-color: var(--butelka); }
+.oz-kadr b { font-weight: 400; font-size: 24px; }
+.oz-guzik.oz-gotowe { background: var(--butelka); color: #fff; padding: 0 18px; }
+.oz-guzik.oz-gotowe:hover { background: #2b7530; }
+
+/* ---------- listy z rysunkami ---------- */
+.oz-lista.oz-kafle { display: grid; grid-template-columns: repeat(3, 96px); gap: 4px; }
+.oz-lista.oz-cztery { grid-template-columns: repeat(4, 84px); }
+.oz-lista.oz-kafle button { flex-direction: column; justify-content: flex-start; gap: 3px; padding: 8px 2px 6px; font-size: 16px; line-height: 1.05; text-align: center; white-space: normal; }
+.oz-lista button[aria-disabled="true"] { opacity: .3; cursor: default; background: none; }
+.oz-obrazek { width: 44px; height: 34px; flex: none; }
+
+/* ---------- układy i papier ---------- */
+.oz-rzad { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.oz-gora { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; }
+.oz-wybor { display: flex; justify-content: center; gap: 4px; margin-bottom: 8px; }
+.oz-wybor button { min-height: 44px; min-width: 70px; padding: 0 14px; border-radius: 7px; background: #f0ebdc; font: 400 19px/1 var(--druk); color: var(--atrament); }
+.oz-wybor button[aria-pressed="true"] { background: #dfe8a4; }
+.oz-mini { padding: 4px; border-radius: 8px; border: 3px solid transparent; }
+.oz-mini svg { display: block; background: #fff; box-shadow: 0 0 0 1px #d8d1bd; max-width: 130px; height: auto; }
+.oz-mini[aria-pressed="true"] { border-color: #7b9a2e; }
+.oz-los { min-height: 60px; width: 92px; padding: 6px; border-radius: 8px; background: #dfe8a4; font: 400 18px/1.1 var(--druk); color: var(--atrament); }
+.oz-papier { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 70px; min-height: 44px; padding: 3px; border-radius: 9px; font: 400 16px/1.1 var(--druk); color: var(--atrament); }
+.oz-papier i { display: block; width: 58px; height: 44px; border: 3px solid transparent; border-radius: 6px; box-shadow: 0 0 0 1px #cfc8b4; background-clip: border-box; }
+.oz-papier[aria-pressed="true"] i { border-color: #7b9a2e; }
+.pr-zwykly { background: #f9f8f5 url(../grafika/papier.webp); }
+.pr-bialy { background: #fefefd; }
+.pr-kremowy { background: #f6eed3; }
+.pr-szary { background: #d0b38d; }
+.pr-linie { background: repeating-linear-gradient(transparent 0 9px, rgba(70,120,190,.4) 9px 10px) #fcfcfa; }
+.pr-kratka { background: repeating-linear-gradient(transparent 0 9px, rgba(70,130,190,.35) 9px 10px), repeating-linear-gradient(90deg, transparent 0 9px, rgba(70,130,190,.35) 9px 10px) #fcfcfa; }
+.pr-czarny { background: #2a272a; }
+@media (hover: hover) { .oz-mini:hover, .oz-papier:hover { background: #ebe5d2; } }
+
+/* ---------- pisak ---------- */
+.oz-rysuje .strona, .oz-rysuje .strona * { cursor: none !important; }
+.oz-z-pisakiem .oz-pasek { visibility: hidden; }
+.oz-pisak { position: fixed; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; gap: 8px; width: max-content; max-width: calc(100vw - 8px); }
+.oz-czesc { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-radius: 10px; }
+.oz-barwy { display: flex; align-items: center; }
+.oz-pisak .oz-guzik { font-size: 18px; padding: 0 9px; }
+.oz-pisak .oz-kolor, .oz-pisak .oz-grubosc { min-width: 38px; padding: 0; }
+.oz-pisak .oz-kolor[aria-pressed="true"] { background: none; }
+.oz-pisak .oz-kolor[aria-pressed="true"] .oz-barwa { box-shadow: 0 0 0 2px #fff, 0 0 0 5px #6f9bdc; }
+.oz-kropka { display: block; border-radius: 50%; background: var(--atrament); }
+.oz-pisak.bokiem { top: 0; right: 0; bottom: 0; left: 0; transform: none; width: auto; max-width: none; display: block; pointer-events: none; }
+.oz-pisak.bokiem .oz-czesc { position: fixed; top: 50%; transform: translateY(-50%); flex-direction: column; gap: 2px; width: 62px; max-height: 100%; padding: 3px 2px; pointer-events: auto; }
+.oz-pisak.bokiem .oz-czesc:first-child { left: 0; border-radius: 0 10px 10px 0; }
+.oz-pisak.bokiem .oz-czesc:last-child { right: 0; border-radius: 10px 0 0 10px; }
+.oz-pisak.bokiem .oz-guzik { width: 58px; min-width: 0; min-height: 46px; padding: 0; font-size: 14px; }
+.oz-pisak.bokiem .oz-barwy { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+.oz-pisak.bokiem .oz-kolor { width: 29px; min-height: 40px; }
+.oz-pisak.bokiem .oz-grubosc { min-height: 40px; }
+.oz-kolko { position: fixed; top: 0; left: 0; z-index: 3; box-sizing: border-box; border: 2px solid; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255,255,255,.8); pointer-events: none; }
+.oz-kreska { position: fixed; z-index: 1; transform-origin: 0 0; pointer-events: none; overflow: hidden; }
+.oz-kreska .rysunek svg { width: 100%; height: 100%; }
+
+/* ---------- linie pomocnicze ---------- */
+.oz-linia { position: fixed; z-index: 3; display: block; background: #d6338a; pointer-events: none; }
