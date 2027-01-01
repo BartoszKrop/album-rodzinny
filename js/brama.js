@@ -21,6 +21,17 @@
   };
   // Link do jednego albumu (#album=id.klucz): czytamy tylko jego plik, a reszty albumu nawet nie pobieramy.
   const Z_LINKU = location.hash.startsWith('#album=');
+  // ---------- album bez internetu (sw.js) ----------
+  // Zdjęcie, które się nie pokazało, usuwamy z pamięci, żeby następna próba poszła do sieci, a nie po zepsutą kopię.
+  window.zapomnijZdjecie = (adres) => { if (window.caches && /^https:\/\/(lh3\.googleusercontent|i\.ytimg)\.com\//.test(adres || '') && navigator.onLine) caches.open('album-rodzinny-zdjecia').then((c) => c.delete(adres)).catch(() => {}); };
+  if ('serviceWorker' in navigator) {
+    const bylo = !!navigator.serviceWorker.controller;
+    if (!bylo) navigator.serviceWorker.addEventListener('controllerchange', () => { // pierwsze wejście: to, co już widać, też zapamiętaj
+      fetch(Z_LINKU ? `wyslane/${location.hash.slice(7).split('.')[0]}.json` : 'dane.json', { cache: 'no-cache' }).catch(() => {}); // kto ma link do jednego albumu, nie pobiera reszty
+      document.querySelectorAll('.mini img').forEach((i) => { if (/^https/.test(i.src)) fetch(i.src, { mode: 'no-cors', referrerPolicy: 'no-referrer' }).catch(() => {}); });
+    }, { once: true });
+    addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}), 4000)); // po otwarciu okładki, żeby nie psuć jej ruchu
+  }
   const paczka = Z_LINKU ? null : fetch('dane.json', { cache: 'no-cache' }).then((o) => { if (!o.ok) throw new Error('brak danych'); return o.json(); });
   if (paczka) paczka.catch(() => {});
   addEventListener('hashchange', () => { if (Z_LINKU || location.hash.startsWith('#album=')) location.reload(); });

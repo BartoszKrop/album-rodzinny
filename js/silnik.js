@@ -127,7 +127,7 @@
       m.classList.add('wdrodze');
       const dlugo = setTimeout(() => m.classList.add('czeka'), 5000); // słaby internet: napis zamiast szarej plamy
       const o = new Image(); o.alt = ''; o.draggable = false; if (f.foto) o.referrerPolicy = 'no-referrer'; if (wZapasie) o.fetchPriority = 'low'; o.src = adresMini(f);
-      try { await o.decode(); } catch { clearTimeout(dlugo); m.classList.remove('wdrodze'); m.classList.add('czeka'); ponow(m); return; }
+      try { await o.decode(); } catch { clearTimeout(dlugo); m.classList.remove('wdrodze'); m.classList.add('czeka'); window.zapomnijZdjecie(adresMini(f)); ponow(m); return; }
       clearTimeout(dlugo); m.classList.remove('czeka');
       m.append(o);
       void m.offsetWidth;
@@ -151,7 +151,7 @@
   let brakPowiedziany = false;
   function brakInternetu() {
     if (brakPowiedziany || !window.__album) return;
-    brakPowiedziany = true; window.__album.powiedz('Nie ma internetu. Zdjęcia pokażą się same, gdy wróci.');
+    brakPowiedziany = true; window.__album.powiedz('Nie ma internetu. Brakujące zdjęcia pokażą się same, gdy wróci.');
   }
   addEventListener('offline', () => setTimeout(() => { if (!navigator.onLine) brakInternetu(); }, 1500)); // krótkie mignięcie sieci to nie powód do napisu
   addEventListener('online', () => {

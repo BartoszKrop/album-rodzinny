@@ -49,7 +49,7 @@
       if (q.duza) { if (q.duza.classList.contains('jest')) sasiedzi(); return; }
       const o = obraz('lu-duza');
       wstaw(q, o);
-      o.addEventListener('error', () => { $('.lu-blad', q.el).hidden = false; });
+      o.addEventListener('error', () => { window.zapomnijZdjecie(o.src); $('.lu-blad', q.el).hidden = false; });
       o.addEventListener('load', () => {
         (o.decode ? o.decode() : Promise.resolve()).catch(() => {}).then(() => { o.classList.add('jest'); if (q === k) sasiedzi(); });
         const a = o.naturalWidth / o.naturalHeight; if (Math.abs(a / q.a - 1) > .02) { q.a = a; wymierz(q); }
