@@ -290,6 +290,7 @@
       if (K.poZmianie) K.poZmianie(w, widoki);
       zapamietaj(w);
       document.dispatchEvent(new CustomEvent('album-widok'));
+      pokazGdzie(w);
       if (akt > 0) wystartowal = true;
       zgrajHistorie();
       wyslijAlbum.hidden = !(mozeZmieniac() && w.rodzaj === 'album' && !w.czesc && w.album.adres);
@@ -328,6 +329,53 @@
         if (jest) ($('.odbitka', b) || b).append(wezel('<i class="ma-glos" title="Jest nagranie"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6"/></svg></i>'));
         else znak.remove();
       }
+    }
+
+    // ---------- gdzie jestem: nazwa albumu i numer strony, a po dotknięciu pasek z miniaturami stron ----------
+    const gdzie = wezel('<button type="button" class="gdzie" data-akcja="strony" aria-haspopup="dialog" hidden><span class="gd-nazwa"></span><span class="gd-nr"></span></button>');
+    $('#pasek').append(gdzie);
+    const stronyTego = (w) => widoki.filter((x) => x.rodzaj === 'album' && x.album === w.album);
+    function pokazGdzie(w) {
+      const S = w.rodzaj === 'album' ? stronyTego(w) : [];
+      gdzie.hidden = S.length < 2; if (gdzie.hidden) return;
+      const nr = `${S.indexOf(w) + 1} z ${S.length}`;
+      $('.gd-nazwa', gdzie).textContent = w.album.surowaNazwa; $('.gd-nr', gdzie).textContent = nr;
+      gdzie.setAttribute('aria-label', `${w.album.surowaNazwa}, strona ${nr}. Pokaż wszystkie strony`);
+    }
+    // malutka miniatura: dużo mniejszy plik niż na stronie, chyba że ten ze strony już jest
+    const adresMaly = (f) => (f.foto && !doczytane.has(f.id) ? `${f.baza}=w200-h200` : adresMini(f));
+    function pasekStron() {
+      const w = widoki[akt]; if (okna.length || ruch || w.rodzaj !== 'album') return;
+      const S = stronyTego(w), teraz = S.indexOf(w), naj = uklad.naWidok === 2 ? 6 : 4; let wybrany = null;
+      const el = wezel(`<div class="okno strony" role="dialog" aria-modal="true" aria-label="Strony albumu"><div class="tlo"></div><div class="st-karta"><div class="st-gora"><b></b><span>strona ${teraz + 1} z ${S.length}</span><button type="button" class="st-zamknij" aria-label="Zamknij">${IKONY.zamknij}</button></div><div class="st-rzad"></div></div></div>`);
+      $('b', el).textContent = w.album.surowaNazwa;
+      const rzad = $('.st-rzad', el);
+      // same puste kartki; obrazki dostaje tylko to, co jest na ekranie albo zaraz obok
+      S.forEach((x, i) => {
+        const ile = Math.min(naj, x.filmy.length);
+        const b = wezel(`<button type="button" class="st-strona" data-ile="${ile}" aria-label="Strona ${i + 1}"${i === teraz ? ' aria-current="page"' : ''}><span class="st-kartka">${'<i></i>'.repeat(ile)}</span><small>${i + 1}</small></button>`);
+        b.addEventListener('click', () => { wybrany = x; zamknijOkno(); });
+        rzad.append(b);
+      });
+      const wczytaj = (b) => { const x = S[[...rzad.children].indexOf(b)]; $$('i', b).forEach((m, i) => { const f = FILMY.get(x.filmy[i]), o = new Image(); o.alt = ''; o.draggable = false; if (f.foto) o.referrerPolicy = 'no-referrer'; o.onload = () => o.classList.add('jest'); o.src = adresMaly(f); m.append(o); }); };
+      let straznik = null;
+      const obserwuj = () => {
+        if (!window.IntersectionObserver) { [...rzad.children].slice(Math.max(0, teraz - 6), teraz + 7).forEach(wczytaj); return; }
+        straznik = new IntersectionObserver((z) => z.forEach((e) => { if (e.isIntersecting) { straznik.unobserve(e.target); wczytaj(e.target); } }), { root: rzad, rootMargin: '0px 250px' });
+        [...rzad.children].forEach((b) => straznik.observe(b));
+      };
+      rzad.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); rzad.scrollLeft += e.deltaY; } }, { passive: false });
+      rzad.addEventListener('keydown', (e) => { const o = { ArrowLeft: -1, ArrowRight: 1 }[e.key], b = o && document.activeElement, n = b && (o > 0 ? b.nextElementSibling : b.previousElementSibling); if (o) { e.preventDefault(); if (n) n.focus(); } });
+      $('.tlo', el).addEventListener('click', zamknijOkno); $('.st-zamknij', el).addEventListener('click', zamknijOkno);
+      const karta = $('.st-karta', el), ruchy = [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], t = bezRuchu.matches ? 1 : 180;
+      otworzOkno(el, async () => {
+        if (straznik) straznik.disconnect();
+        if (wybrany) { const n = widoki.indexOf(wybrany); if (n > 0) idz(n); } else gdzie.focus({ preventScroll: true });
+        await karta.animate(ruchy.slice().reverse(), { duration: t, fill: 'forwards' }).finished;
+      });
+      const b = rzad.children[teraz]; rzad.scrollLeft = b.offsetLeft - (rzad.clientWidth - b.offsetWidth) / 2;
+      obserwuj(); b.focus({ preventScroll: true });
+      karta.animate(ruchy, { duration: t, easing: 'ease-out' });
     }
 
     // ---------- ruch ----------
@@ -490,6 +538,7 @@
       if (akcja === 'otworz') idz(1, { fokus: true });
       if (akcja === 'spis') idz(szukajWidoku({ rodzaj: 'spis' }));
       if (akcja === 'szukaj' && !TYLKO) szukaj();
+      if (akcja === 'strony') pasekStron();
       if (akcja === 'wyslij' && !ruch && mozeZmieniac() && widoki[akt].album) window.ALBUM.wyslij(widoki[akt].album).catch(() => powiedz('Nie udało się wczytać wysyłania. Sprawdź internet.'));
       if (akcja === 'zakladka' && !ruch) { const z = czytajZakladke(); if (z) idz(szukajWidoku({ rodzaj: 'album', album: z.a.id, film: z.f && z.f.id }), { fokus: true }); }
       if (akcja.startsWith('rok-') && !ruch) { // wybór roku w spisie
@@ -683,28 +732,81 @@
     let film = false;
     // Wszędzie ten sam zwykły odtwarzacz YouTube, bez autoplay i bez wymuszania pełnego ekranu: tamto dawało czarny ekran.
     // Film rusza po „play” w odtwarzaczu, tam też jest przycisk pełnego ekranu.
-    function odtworz(f) {
+    /* Miniatura, która wyrasta ze swojego miejsca na kartce do odtwarzacza (i z powrotem). Leci kopia obrazka
+       w wielkości odtwarzacza: skala i przycięcie udają miejsce na stronie, więc nic się nie rozciąga. */
+    function lecMiniatura(f, skad, dokad, powrot) {
+      const a = skad.getBoundingClientRect(), b = dokad.getBoundingClientRect();
+      if (bezRuchu.matches || !a.width || !b.width || a.right < 0 || a.left > innerWidth) return null;
+      const lot = wezel(`<div class="od-lot" aria-hidden="true"><img src="${adresMini(f)}" alt=""></div>`), lekki = document.body.classList.contains('lekki');
+      Object.assign(lot.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
+      document.body.append(lot);
+      const sk = Math.max(a.width / b.width, a.height / b.height), px = Math.max(0, (b.width - a.width / sk) / 2), py = Math.max(0, (b.height - a.height / sk) / 2);
+      const male = { transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px,${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${sk})`, clipPath: `inset(${py}px ${px}px)` }, duze = { transform: 'none', clipPath: 'inset(0px 0px)' };
+      const ruchy = powrot ? [{ ...duze, opacity: 1 }, { opacity: 1, offset: .72 }, { ...male, opacity: 0 }] : [male, duze];
+      const koniec = lot.animate(ruchy, { duration: lekki ? 260 : powrot ? 380 : 420, easing: 'cubic-bezier(.3,.1,.2,1)', fill: 'both' }).finished.catch(() => {});
+      return { koniec, znikaj() { lot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished.then(() => lot.remove(), () => lot.remove()); }, usun() { lot.remove(); } };
+    }
+    // album pod spodem staje na stronie z tą rzeczą, bez przewracania
+    function stanPrzy(f) {
+      const n = widoki.findIndex((w) => w.filmy && w.filmy.includes(f.id));
+      if (n > 0 && n !== akt && !ruch) { akt = n; K.ustaw(widoki[n], widoki); poZmianie(); }
+      kotwica = { ...kotwica, film: f.id };
+    }
+    function odtworz(pierwszy) {
       if (okna.length || ruch) return;
-      const el = wezel(`<div class="okno odtwarzacz" role="dialog" aria-modal="true" aria-label="Film ${f.tytul}">
-        <div class="od-ekran"></div><div class="od-dol"><p>${f.tytul}</p><a href="https://youtu.be/${encodeURIComponent(f.yt)}" target="_blank" rel="noopener">Otwórz w YouTube</a></div><button type="button" class="guzik od-zamknij" aria-label="Wróć do albumu">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>`);
-      const miniatura = () => $(`[data-film="${f.id}"]`, scena);
+      const L = pierwszy.album.filmy; let f = pierwszy, lot = null;
+      const el = wezel(`<div class="okno odtwarzacz" role="dialog" aria-modal="true"><div class="od-ekran"></div><div class="od-dol"><p role="status"></p><a target="_blank" rel="noopener">Otwórz w YouTube</a></div>
+        <div class="od-inne"><button type="button" class="od-poprzedni" hidden>${IKONY.lewo}<span>Poprzedni film</span></button><button type="button" class="od-nastepny" hidden></button></div>
+        <button type="button" class="guzik od-zamknij" aria-label="Wróć do albumu">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>`);
+      const ekran = $('.od-ekran', el), dalej = $('.od-nastepny', el), wstecz = $('.od-poprzedni', el), miniatura = () => $(`[data-film="${f.id}"]`, scena);
+      // Ramka powstaje dopiero po dotknięciu filmu, dzięki temu album otwiera się szybko. Przy każdym filmie nowa, żeby „wstecz” nie wracało do poprzedniego w środku ramki.
+      const ramka = () => {
+        const r = document.createElement('iframe');
+        r.src = `https://www.youtube.com/embed/${encodeURIComponent(f.yt)}?rel=0&hl=pl&playsinline=1`;
+        r.title = `Film ${f.surowy}`; r.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; r.allowFullscreen = true;
+        r.referrerPolicy = 'strict-origin-when-cross-origin'; // YouTube odmawia odtwarzania bez adresu strony
+        ekran.replaceChildren(r);
+        return r;
+      };
+      const opisz = () => {
+        el.setAttribute('aria-label', `Film ${f.surowy}`);
+        $('.od-dol p', el).textContent = f.surowy; $('.od-dol a', el).href = `https://youtu.be/${encodeURIComponent(f.yt)}`;
+        const n = L[f.nr + 1];
+        wstecz.hidden = !f.nr; dalej.hidden = !n;
+        if (n) dalej.innerHTML = `<img src="${adresMini(n)}" alt=""><span class="od-opis"><small>Następny film, ${n.nr + 1} z ${L.length}</small><b>${n.tytul}</b></span>${IKONY.prawo}`;
+        kotwica = { ...kotwica, film: f.id }; // po zamknięciu album jest na stronie ostatnio oglądanego filmu
+      };
+      const zmien = (o) => {
+        const n = L[f.nr + o]; if (!n) return;
+        if (lot) { lot.usun(); lot = null; }
+        f = n; opisz(); ramka();
+        ekran.animate([{ opacity: 0 }, { opacity: 1 }], { duration: bezRuchu.matches ? 80 : 240 });
+        if (document.activeElement === document.body || (document.activeElement && document.activeElement.hidden)) $('.od-zamknij', el).focus({ preventScroll: true });
+      };
+      dalej.addEventListener('click', () => zmien(1)); wstecz.addEventListener('click', () => zmien(-1));
       $('.od-zamknij', el).addEventListener('click', zamknijOkno);
       el.addEventListener('click', (e) => { if (e.target === el || e.target.className === 'od-dol') zamknijOkno(); });
-      kotwica = { ...kotwica, film: f.id };
+      opisz();
       film = true;
       otworzOkno(el, async () => {
-        const ramka = $('iframe', el); if (ramka) ramka.remove(); // od razu ucisza film
-        film = false; przebuduj();
-        const m = miniatura(); if (m) m.focus({ preventScroll: true });
+        const stad = ekran.getBoundingClientRect();
+        ekran.replaceChildren(); // od razu ucisza film
+        if (lot) lot.usun();
+        film = false; przebuduj(); stanPrzy(f);
+        const m = miniatura(), o = m && $('.mini', m); if (m) m.focus({ preventScroll: true });
+        const powrot = o && lecMiniatura(f, o, { getBoundingClientRect: () => stad }, true);
+        if (powrot) powrot.koniec.then(powrot.usun);
         await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: bezRuchu.matches ? 120 : 260, fill: 'forwards' }).finished;
       });
-      // Ramka powstaje dopiero po dotknięciu filmu, dzięki temu album otwiera się szybko.
-      const r = document.createElement('iframe');
-      r.src = `https://www.youtube.com/embed/${encodeURIComponent(f.yt)}?rel=0&hl=pl&playsinline=1`;
-      r.title = `Film ${f.surowy}`; r.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; r.allowFullscreen = true;
-      r.referrerPolicy = 'strict-origin-when-cross-origin'; // YouTube odmawia odtwarzania bez adresu strony
-      $('.od-ekran', el).append(r);
       $('.od-zamknij', el).focus({ preventScroll: true });
+      const m = miniatura(), o = m && $('.mini', m), moj = o && lecMiniatura(f, o, ekran);
+      lot = moj;
+      // ramka YouTube jest ciężka, więc wczytuje się po locie; do tej chwili widać w tym miejscu obrazek z kartki
+      if (moj) moj.koniec.then(() => {
+        if (lot !== moj || !el.isConnected) return;
+        let juz = false; const odslon = () => { if (!juz && lot === moj) { lot = null; moj.znikaj(); } juz = true; };
+        ramka().addEventListener('load', odslon); setTimeout(odslon, 2500);
+      }); else ramka();
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: bezRuchu.matches ? 120 : 260 });
     }
 
@@ -859,9 +961,7 @@
         ucisz(); zamkniete = true; const poPokazie = !!trwaPokaz; if (trwaPokaz) trwaPokaz.koniec();
         film = false; przebuduj();
         // po przejściu strzałkami album otwiera się na stronie z tym zdjęciem, które było na ekranie
-        const f = L[i] || pierwsze, n = widoki.findIndex((w) => w.filmy && w.filmy.includes(f.id));
-        if (n > 0 && n !== akt && !ruch) { akt = n; K.ustaw(widoki[n], widoki); poZmianie(); }
-        kotwica = { ...kotwica, film: f.id };
+        const f = L[i] || pierwsze; stanPrzy(f);
         const g = $(`[data-film="${f.id}"]`, scena); if (g) g.focus({ preventScroll: true });
         await Z.odloz(!poPokazie); // po pokazie ekran dopiero wraca do rozmiaru
       });
