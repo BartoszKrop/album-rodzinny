@@ -850,8 +850,20 @@
   const roczniki = [...new Set(D.albumy.flatMap(lataAlbumu))].sort();
   const wyborLat = roczniki.length >= 3;
   const wSpisie = () => D.albumy.filter((a) => (filtr === 'wszystko' || (filtr === 'filmy' ? a.filmy.length : a.zdjecia)) && (!rok || lataAlbumu(a).includes(rok)));
-  const lista = () => (wyborLat ? `<select class="lata" data-nic aria-label="Rok"><option value="">Wszystkie lata</option>${roczniki.map((x) => `<option${x === rok ? ' selected' : ''}>${x}</option>`).join('')}</select>` : '');
-  const przelacznik = () => (zeZdjeciami || wyborLat ? `<div class="filtr" role="group" aria-label="Co pokazać">${!zeZdjeciami ? '' : [['wszystko', 'Wszystko'], ['filmy', 'Filmy'], ['zdjecia', 'Zdjęcia']].map(([k, n]) => `<button type="button" data-akcja="filtr-${k}" aria-pressed="${k === filtr}">${n}</button>`).join('')}${lista()}</div>` : '');
+  const lista = (wszystkie) => (wyborLat ? `<select class="lata" data-nic aria-label="Rok"><option value="">${wszystkie}</option>${roczniki.map((x) => `<option${x === rok ? ' selected' : ''}>${x}</option>`).join('')}</select>` : '');
+  const CO = [['wszystko', 'Wszystko'], ['filmy', 'Filmy'], ['zdjecia', 'Zdjęcia']];
+  /* Przełącznik mierzy się z kartką: najpierw mniejsze pismo i krótsze „Lata”, a gdy i to za szerokie
+     (telefon na boku, bardzo wąski telefon), zamiast przycisków jest druga rozwijana lista. */
+  function przelacznik(u) {
+    if (!zeZdjeciami && !wyborLat) return '';
+    const miejsce = u.W - (u.tryb === 'stol' ? u.W * .13 : 43) - 2, szer = (t, w) => { miara.font = `${w}px Mynerve, sans-serif`; return miara.measureText(t).width; };
+    for (const [w, margines, lata] of [[21, 13, 'Wszystkie lata'], [19, 9, 'Wszystkie lata'], [19, 9, 'Lata'], [17, 7, 'Lata']]) {
+      const wybor = wyborLat ? Math.max(szer(lata, w - 2), szer('2006', w - 2)) + 38 : 0;
+      if (zeZdjeciami && CO.reduce((s, [, n]) => s + szer(n, w) + 2 * margines + 4, 0) + wybor > miejsce) continue;
+      return `<div class="filtr" role="group" aria-label="Co pokazać" style="--pf:${w}px;--mf:${margines}px;--wf:${px(wybor)}px">${!zeZdjeciami ? '' : CO.map(([k, n]) => `<button type="button" data-akcja="filtr-${k}" aria-pressed="${k === filtr}">${n}</button>`).join('')}${lista(lata)}</div>`;
+    }
+    return `<div class="filtr waski" role="group" aria-label="Co pokazać" style="--pf:18px;width:${px(miejsce)}px"><select class="co-pokazac" data-nic aria-label="Co pokazać">${CO.map(([k, n]) => `<option value="${k}"${k === filtr ? ' selected' : ''}>${n}</option>`).join('')}</select>${lista('Lata')}</div>`;
+  }
   const wpis = (a, kl) => (filtr === 'zdjecia' && !a.fotki.length ? `a class="${kl}" href="${a.zdjecia}" target="_blank" rel="noopener noreferrer" draggable="false" data-nic` : `button type="button" class="${kl}" data-idz="${a.id}"`);
   function spisy(u) { // zwarta lista: jeden wiersz na album, bez zdjęć, bo albumów będzie dużo
     const stol = u.tryb === 'stol', L = wSpisie(), dod = zeZdjeciami || wyborLat ? (u.poziomo ? 52 : 60) : 0;
@@ -864,7 +876,7 @@
     // wstążka-zakładka stoi obok tytułu i nie może go dotknąć; silnik.js wpisuje nazwę albumu i ją pokazuje
     const obokTytulu = u.W - (stol ? u.W * .075 : 28) - szerokosc('Spis treści', tyt0 * .54, .03) - 26;
     const zakladka = `<button type="button" class="zakladka" data-akcja="zakladka" style="max-width:${px(Math.min(obokTytulu, 300))}px;--zk:${tyt0 - 2}px" hidden><span class="zk-karta"><small>Wróć, gdzie skończyłeś</small><span class="zk-nazwa"></span></span><i class="zk-wstazka" aria-hidden="true"></i></button>`;
-    if (!L.length) strony.push(strona(`<div class="spis" style="--tyt:${tyt0}px;--dod:${dod}px"><h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>${zakladka}${przelacznik()}<ul><li>Nic z tego roku.</li></ul></div>`));
+    if (!L.length) strony.push(strona(`<div class="spis" style="--tyt:${tyt0}px;--dod:${dod}px"><h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>${zakladka}${przelacznik(u)}<ul><li>Nic z tego roku.</li></ul></div>`));
     for (let i = 0, nr = 0; i < L.length; i += ile, nr++) {
       const cz = L.slice(i, i + ile), r = los('spis' + nr);
       const wpisy = cz.map((a) => {
@@ -872,7 +884,7 @@
         return `<li><${wpis(a, dwa ? 'wpis dwa' : 'wpis')}><span class="nazwa" style="font-size:${d.w}px">${pisz(d, pole, () => 0)}</span> <span class="rok" style="width:${px(sRok)}px">${dwa ? `${a.dataSlownie}${a.dataSlownie ? ' ·' : ''}` : a.data !== a.rok ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span> <span class="ile" style="width:${px(sIle)}px">${filtr !== 'zdjecia' || a.fotki.length ? ileW(filtr === 'zdjecia' ? { filmy: [], fotki: a.fotki } : a) : 'zdjęcia'}</span>${zeZdjeciami ? `<span class="ma-zdjecia">${a.zdjecia && a.filmy.length && filtr === 'wszystko' ? `${IKONY.zdjecia}<span class="ukryte">i zdjęcia</span>` : ''}</span>` : ''}</${filtr === 'zdjecia' && !a.fotki.length ? 'a' : 'button'}></li>`;
       }).join('');
       const zajete = tyt + wys * cz.length, wolne = u.H - zajete, s = Math.min(stol ? 96 : 76, wolne - 40);
-      strony.push(strona(`<div class="spis" style="--wys:${wys}px;--mal:${mal}px;--tyt:${tyt0}px;--dod:${dod}px">${nr === 0 ? '<h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>' + zakladka + przelacznik() : ''}<ul>${wpisy}</ul></div>${s > 50 ? `<i class="naklejka" style="${naStrone({ x: u.W * .68, y: u.H - s - 26 - Math.max(0, wolne - 160) * .4, w: s, h: s })};--o:8deg" aria-hidden="true">${naklejka(L[0], 1)}</i>` : ''}`));
+      strony.push(strona(`<div class="spis" style="--wys:${wys}px;--mal:${mal}px;--tyt:${tyt0}px;--dod:${dod}px">${nr === 0 ? '<h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>' + zakladka + przelacznik(u) : ''}<ul>${wpisy}</ul></div>${s > 50 ? `<i class="naklejka" style="${naStrone({ x: u.W * .68, y: u.H - s - 26 - Math.max(0, wolne - 160) * .4, w: s, h: s })};--o:8deg" aria-hidden="true">${naklejka(L[0], 1)}</i>` : ''}`));
     }
     return { rodzaj: 'spis', strony };
   }

@@ -99,13 +99,39 @@
     return Promise.all($$('.mini:not(.gotowa):not(.wdrodze)', korzen).map(async (m) => {
       const f = FILMY.get(m.dataset.mini);
       m.classList.add('wdrodze');
+      const dlugo = setTimeout(() => m.classList.add('czeka'), 5000); // słaby internet: napis zamiast szarej plamy
       const o = new Image(); o.alt = ''; o.draggable = false; if (f.foto) o.referrerPolicy = 'no-referrer'; if (wZapasie) o.fetchPriority = 'low'; o.src = adresMini(f);
-      try { await o.decode(); } catch { m.classList.remove('wdrodze'); return; } // zostaje pusta odbitka, następne otwarcie strony spróbuje znowu
+      try { await o.decode(); } catch { clearTimeout(dlugo); m.classList.remove('wdrodze'); m.classList.add('czeka'); ponow(m); return; }
+      clearTimeout(dlugo); m.classList.remove('czeka');
       m.append(o);
       void m.offsetWidth;
       m.classList.add('gotowa'); doczytane.add(f.id);
     }));
   }
+
+  // Zdjęcie, które się nie wczytało, próbujemy jeszcze raz sami: po 3 sekundach, potem coraz rzadziej, a gdy wróci internet, od razu.
+  const czekajace = new Set();
+  let zegarPonow = null, proba = 0; // proba zeruje się na każdej nowej stronie
+  function ponow(m) {
+    czekajace.add(m);
+    if (!navigator.onLine) brakInternetu();
+    if (!zegarPonow) zegarPonow = setTimeout(sprobuj, Math.min(60000, 3000 * 1.8 ** proba++));
+  }
+  function sprobuj() {
+    clearTimeout(zegarPonow); zegarPonow = null;
+    const te = [...czekajace]; czekajace.clear();
+    for (const m of te) if (m.isConnected && m.parentNode) doczytaj(m.parentNode); // strony spoza ekranu spróbują, gdy ktoś do nich dojdzie
+  }
+  let brakPowiedziany = false;
+  function brakInternetu() {
+    if (brakPowiedziany || !window.__album) return;
+    brakPowiedziany = true; window.__album.powiedz('Nie ma internetu. Zdjęcia pokażą się same, gdy wróci.');
+  }
+  addEventListener('offline', () => setTimeout(() => { if (!navigator.onLine) brakInternetu(); }, 1500)); // krótkie mignięcie sieci to nie powód do napisu
+  addEventListener('online', () => {
+    if (brakPowiedziany) { const d = $('.dymek'); if (d && /^Nie ma internetu/.test(d.textContent)) d.remove(); }
+    brakPowiedziany = false; proba = 0; sprobuj();
+  });
 
   // ---------- okna dialogowe ----------
   const okna = [];
@@ -120,7 +146,12 @@
   addEventListener('orientationchange', () => [100, 450, 1000].forEach((ms) => setTimeout(dopasujOkna, ms)));
   // Przycisk i gest „wstecz” w telefonie zamykają okno zamiast opuszczać album.
   let pomin = 0;
-  addEventListener('popstate', () => { if (pomin) pomin--; else zamknijOkno(true); });
+  // Bez okna „wstecz” ze strony albumu wraca do spisu treści (poWstecz ustawia uruchom).
+  let poWstecz = null;
+  addEventListener('popstate', (e) => {
+    if (pomin) pomin--; else if (okna.length) zamknijOkno(true); else if (poWstecz) return poWstecz(e.state);
+    if (poWstecz && !pomin) poWstecz();
+  });
   function otworzOkno(el, poZamknieciu) {
     const tlo = $('#album');
     tlo.inert = true;
@@ -215,6 +246,41 @@
       scena.animate([{ opacity: .2 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }); // obrót telefonu bez mrugnięcia
     }
 
+    /* Historia przeglądarki ma dwa piętra: spis treści i nad nim jedna pozycja dla strony albumu, niezależnie od tego,
+       ile kartek ktoś przewróci. Przy pozycji zapisana jest strona (skrót albumu i klucz rzeczy, bez adresów),
+       dlatego odświeżenie otwiera album w tym samym miejscu. */
+    let wystartowal = false, zapisany = '', zegarHistorii;
+    const pietro = (s) => (s && s.w === 'album' ? s : null);
+    const opisMiejsca = (w) => { const f = FILMY.get((w.filmy || [])[0]); return { w: 'album', r: w.rodzaj, a: w.album ? skrot(w.album.adres || w.album.id) : '', k: f ? (f.foto ? f.klucz : `f:${f.yt}`) : '', c: w.czesc || 0 }; };
+    function zHistorii(s) { // numer widoku albo -1, gdy tej strony już nie ma
+      const n = widoki.findIndex((w) => w.rodzaj === s.r && (w.album ? skrot(w.album.adres || w.album.id) : '') === s.a);
+      if (n < 0) return -1;
+      const a = widoki[n].album, f = a && s.k && rzecz(a, [s.k]), dokladnie = f ? widoki.findIndex((w) => w.album === a && w.filmy.includes(f.id)) : -1;
+      return dokladnie > 0 ? dokladnie : Math.min(n + (s.c || 0), widoki.reduce((o, w, i) => (w.album === a && w.rodzaj === s.r ? i : o), n));
+    }
+    function zgrajHistorie() {
+      if (!wystartowal || ruch || edycja || pomin || okna.length) return;
+      const s = history.state, w = widoki[akt], wAlbumie = w.rodzaj !== 'okladka' && w.rodzaj !== 'spis';
+      if (s && (s.okno || s.ozdabia)) return; // za chwilę samo się cofnie
+      clearTimeout(zegarHistorii);
+      try {
+        if (!wAlbumie) { if (pietro(s) && !TYLKO) { pomin++; history.back(); } return; }
+        const o = opisMiejsca(w), t = JSON.stringify(o);
+        if (!pietro(s) && !TYLKO) { zapisany = t; history.pushState(o, ''); return; }
+        if (t !== zapisany) zegarHistorii = setTimeout(() => { if (pietro(history.state) || (TYLKO && !history.state)) try { history.replaceState(o, ''); zapisany = t; } catch { /* Safari liczy zapisy; następna strona spróbuje znowu */ } }, 250);
+      } catch { /* bez historii zostają przyciski */ }
+    }
+    poWstecz = (s) => {
+      if (s === undefined || edycja) return zgrajHistorie();
+      const w = widoki[akt], wAlbumie = w.rodzaj !== 'okladka' && w.rodzaj !== 'spis';
+      if (pietro(s)) { const t = JSON.stringify(s); if (wAlbumie && t === zapisany) return; const n = zHistorii(s); zapisany = t; if (n > 0) idz(n); else zgrajHistorie(); return; }
+      if (wAlbumie || ruch) idz(szukajWidoku({ rodzaj: 'spis' }));
+    };
+    // po odświeżeniu z otwartym oknem najpierw schodzimy z jego pozycji
+    try { const s = history.state; if (s && (s.okno || s.ozdabia)) { pomin++; history.go(-(s.okno || 1)); } } catch { /* bez historii */ }
+    // okładka otwiera się od razu na stronie, na której ktoś był przed odświeżeniem
+    function start() { const s = pietro(history.state), n = s ? zHistorii(s) : -1; if (n > 0) zapisany = JSON.stringify(s); idz(n > 0 ? n : 1, { fokus: true }); }
+
     function poZmianie({ fokus, film, cicho } = {}) {
       const w = widoki[akt];
       if (!cicho) kotwica = { rodzaj: w.rodzaj, czesc: w.rodzaj === 'spis' ? w.czesc / widoki.filter((x) => x.rodzaj === 'spis').length : 0, album: w.album && w.album.id, film: film || (w.filmy && w.filmy[0]) };
@@ -224,6 +290,8 @@
       if (K.poZmianie) K.poZmianie(w, widoki);
       zapamietaj(w);
       document.dispatchEvent(new CustomEvent('album-widok'));
+      if (akt > 0) wystartowal = true;
+      zgrajHistorie();
       wyslijAlbum.hidden = !(mozeZmieniac() && w.rodzaj === 'album' && !w.czesc && w.album.adres);
       naZapas(akt);
       if (cicho) return;
@@ -239,6 +307,7 @@
     // potem następna strona, poprzednia i dwie dalsze. Kolejne przewrócenie przerywa starą kolejkę.
     let kolejkaZapasu = 0;
     async function naZapas(i) {
+      if (proba) { proba = 0; clearTimeout(zegarPonow); zegarPonow = null; }
       const moja = ++kolejkaZapasu, najdluzej = (p) => Promise.race([p, new Promise((r) => setTimeout(r, 2500))]);
       const widok = (w, wZapasie) => Promise.all(w.strony.map((s) => { oznaczGlosy(s.el); return doczytaj(s.el, wZapasie); }));
       await najdluzej(widok(widoki[i]));
@@ -429,7 +498,7 @@
       }
       if (akcja.startsWith('filtr-') && !ruch) { // Wszystko / Filmy / Zdjęcia w spisie
         K.filtruj(akcja.slice(6)); zbuduj(); akt = szukajWidoku({ rodzaj: 'spis' }); K.ustaw(widoki[akt], widoki); poZmianie({ cicho: true });
-        const g = $(`[data-akcja="${akcja}"]`, scena); if (g) g.focus({ preventScroll: true });
+        const g = $(`[data-akcja="${akcja}"]`, scena) || $('.co-pokazac', scena); if (g) g.focus({ preventScroll: true });
       }
     }
     document.addEventListener('click', (e) => {
@@ -459,7 +528,7 @@
       if (c.dataset.idz) return idz(szukajWidoku({ rodzaj: 'album', album: c.dataset.idz }));
       if (c.getAttribute('aria-disabled') !== 'true') wykonaj(c.dataset.akcja);
     });
-    document.addEventListener('change', (e) => { if (e.target.matches('.lata')) wykonaj(`rok-${e.target.value}`); });
+    document.addEventListener('change', (e) => { if (e.target.matches('.lata')) wykonaj(`rok-${e.target.value}`); if (e.target.matches('.co-pokazac')) wykonaj(`filtr-${e.target.value}`); });
     // ---------- usuwanie zdjęć ----------
     let czeka = null, trzyma = null;
     const mozeZmieniac = () => !!window.ALBUM && window.ALBUM.mozeZmieniac();
@@ -818,7 +887,7 @@
 
     // po ozdabianiu strony: przelicz i zostań tam, gdzie się było
     const zmienionyAlbum = (obok) => { if (obok) kotwica = { ...kotwica, film: obok }; rozmiar = ''; przebuduj(); };
-    window.__album = { widok: () => widoki[akt], zmienionyAlbum, powiedz, idz, lekko, edycja: (tak) => { edycja = tak; }, stan: () => ({ akt, ile: widoki.length, widok: widoki[akt].rodzaj, ruch: !!ruch }) };
+    window.__album = { start, widok: () => widoki[akt], zmienionyAlbum, powiedz, idz, lekko, edycja: (tak) => { edycja = tak; }, stan: () => ({ akt, ile: widoki.length, widok: widoki[akt].rodzaj, ruch: !!ruch }) };
   }
 
 

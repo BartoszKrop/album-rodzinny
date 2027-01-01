@@ -98,7 +98,7 @@
     const bezRuchu = matchMedia('(prefers-reduced-motion: reduce)').matches;
     b.inert = true; b.style.background = 'none';
     document.body.classList.add('samo'); // album otwiera się sam, więc przycisk „Otwórz album” nie musi się pokazywać
-    const otwieraj = () => { if (window.__album.stan().akt === 0) window.__album.idz(1, { fokus: true }); };
+    const otwieraj = () => { if (window.__album.stan().akt === 0) window.__album.start(); };
     if (bezRuchu || !karta.width) await b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).finished;
     else {
       // Karta z hasłem rośnie i staje się okładką: obie poruszają się razem, z tego samego miejsca.
