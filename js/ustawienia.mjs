@@ -2,9 +2,9 @@
    Kto ma klucz GitHuba do tego repozytorium, zapisuje zmiany dla całej rodziny. Klucz leży tylko w pamięci
    przeglądarki na jego urządzeniu i jest wysyłany wyłącznie do api.github.com. Bez klucza nic nie da się zmienić
    na stronie; „Odśwież” działa wtedy tylko na tym urządzeniu. */
-import { porownaj, czytajDate, przeniesPola } from './zloz.mjs?v=50';
-import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj, usunPlik } from './zapis.mjs?v=50';
-import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=50';
+import { porownaj, czytajDate, przeniesPola } from './zloz.mjs?v=51';
+import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj, usunPlik } from './zapis.mjs?v=51';
+import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=51';
 
 // ---------- rozpoznawanie linku i łączenie z istniejącym albumem ----------
 export function rozpoznaj(tekst) {
