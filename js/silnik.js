@@ -643,7 +643,7 @@
     const nagranie = (f) => { const g = (f.album.glosy || {})[f.klucz]; return g && g.id && g.k ? g : null; };
     const czasGlosu = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60) || 0).padStart(2, '0')}`;
     let modulGlosu = null;
-    const zGlosem = (robota) => (modulGlosu = modulGlosu || import('./glos.mjs?v=46')).then(robota).catch(() => { modulGlosu = null; powiedz('Nie udało się wczytać nagrań. Sprawdź internet.'); });
+    const zGlosem = (robota) => (modulGlosu = modulGlosu || import('./glos.mjs?v=47')).then(robota).catch(() => { modulGlosu = null; powiedz('Nie udało się wczytać nagrań. Sprawdź internet.'); });
     const CISZA = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
 
     // ---------- zdjęcie w powiększeniu (samo zdjęcie, przybliżanie i ruch: zblizenie.js) ----------
@@ -757,7 +757,7 @@
         const pelny = el.requestFullscreen || el.webkitRequestFullscreen;
         if (pelny) try { const p = pelny.call(el); if (p) p.catch(() => {}); } catch { /* bez pełnego ekranu */ }
         try {
-          const m = await import('./pokaz.js?v=46');
+          const m = await import('./pokaz.js?v=47');
           if (!zamkniete) trwaPokaz = m.pokaz({ el, fotki: L, od: i, adres: (f) => `${f.baza}=w${bok}-h${bok}`, ikony: IKONY, zamknij: () => zamknijOkno(), zmiana: (n) => { i = n; } });
         } catch {
           if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -808,7 +808,7 @@
     const komputer = matchMedia('(hover: hover) and (pointer: fine)');
     document.addEventListener('album-widok', () => { drukuj.hidden = !(komputer.matches && widoki[akt] && widoki[akt].rodzaj === 'spis'); });
     drukuj.addEventListener('click', async () => {
-      try { (await import('./druk.mjs?v=46')).druk(); } catch { powiedz('Nie udało się wczytać drukowania. Sprawdź internet.'); } });
+      try { (await import('./druk.mjs?v=47')).druk(); } catch { powiedz('Nie udało się wczytać drukowania. Sprawdź internet.'); } });
 
     let zegarRozmiaru;
     addEventListener('resize', () => { clearTimeout(zegarRozmiaru); zegarRozmiaru = setTimeout(przebuduj, 90); });
