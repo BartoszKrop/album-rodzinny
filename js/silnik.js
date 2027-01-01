@@ -789,7 +789,11 @@
         removeEventListener('resize', naRozmiar); if (straznik) straznik.disconnect();
         ucisz(); zamkniete = true; const poPokazie = !!trwaPokaz; if (trwaPokaz) trwaPokaz.koniec();
         film = false; przebuduj();
-        const g = $(`[data-film="${pierwsze.id}"]`, scena); if (g) g.focus({ preventScroll: true });
+        // po przejściu strzałkami album otwiera się na stronie z tym zdjęciem, które było na ekranie
+        const f = L[i] || pierwsze, n = widoki.findIndex((w) => w.filmy && w.filmy.includes(f.id));
+        if (n > 0 && n !== akt && !ruch) { akt = n; K.ustaw(widoki[n], widoki); poZmianie(); }
+        kotwica = { ...kotwica, film: f.id };
+        const g = $(`[data-film="${f.id}"]`, scena); if (g) g.focus({ preventScroll: true });
         await Z.odloz(!poPokazie); // po pokazie ekran dopiero wraca do rozmiaru
       });
       bBlizej.innerHTML = `${IKONY.blizej}<span>Przybliż</span>`; bBlizej.setAttribute('aria-label', 'Przybliż');
