@@ -2,9 +2,9 @@
    Kto ma klucz GitHuba do tego repozytorium, zapisuje zmiany dla całej rodziny. Klucz leży tylko w pamięci
    przeglądarki na jego urządzeniu i jest wysyłany wyłącznie do api.github.com. Bez klucza nic nie da się zmienić
    na stronie; „Odśwież” działa wtedy tylko na tym urządzeniu. */
-import { porownaj, czytajDate, przeniesPola } from './zloz.mjs?v=53';
-import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj, usunPlik } from './zapis.mjs?v=53';
-import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=53';
+import { porownaj, czytajDate, przeniesPola } from './zloz.mjs?v=54';
+import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj, usunPlik } from './zapis.mjs?v=54';
+import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=54';
 
 // ---------- rozpoznawanie linku i łączenie z istniejącym albumem ----------
 export function rozpoznaj(tekst) {
@@ -233,6 +233,6 @@ export function ustawienia(otwarty, zapiszTutaj) {
   spokojne.setAttribute('role', 'switch'); spokojne.setAttribute('aria-describedby', 'spokojne-opis');
   tresc.before(el('div', { className: 'spokojne' }, el('label', {}, spokojne, el('span', { textContent: 'Spokojne przewracanie' })), el('p', { id: 'spokojne-opis', textContent: 'Prostszy ruch kartek, płynniejszy na starszym komputerze.' })));
   // kopia na dysk ma sens tylko na komputerze; stoi poza .tresc, żeby odświeżenie listy albumów jej nie przerwało
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches) import('./kopia.mjs?v=53').then((m) => tresc.after(m.kopia(() => dane)), () => {});
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) import('./kopia.mjs?v=54').then((m) => tresc.after(m.kopia(() => dane)), () => {});
   window.Silnik.otworzOkno(okno, poZamknieciu); rysuj(); $('.zamknij').focus();
 }
