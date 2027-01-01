@@ -175,3 +175,12 @@ body:not(.ozdabia) .slot .naklejka > [data-zn] { pointer-events: auto; cursor: p
 .koniec p { font: 400 23px/1.3 var(--druk); color: #1f642a; }
 .koniec .guzik { background: var(--butelka); color: #fff; border-radius: 6px; font-size: 22px; box-shadow: 0 1px 2px rgba(0,0,0,.4), 2px 4px 7px rgba(0,0,0,.2); }
 .koniec.niski { gap: 6px; } .koniec.niski .tytul { font-size: 32px; } .koniec.niski p { font-size: 17px; line-height: 1.2; } .koniec.niski .guzik { min-height: 46px; padding: 0 14px; font-size: 18px; }
+
+/* ---------- serduszka i „Ulubione” ---------- */
+.lu-serce { margin-right: auto; }
+.lu-serce[aria-pressed="true"] .ik { color: #d9364d; } .lu-serce[aria-pressed="true"] .ik path { fill: currentColor; }
+@media (orientation: landscape) { .lu-serce { margin-right: 0; } }
+@media (max-width: 700px) and (orientation: portrait) { .lupa .lu-serce { min-width: 46px; padding: 0 11px; } .lu-serce span { display: none; } }
+.lupa.pisze .lu-serce { display: none; }
+.sp-serce { display: inline-block; width: 24px; height: 24px; vertical-align: middle; }
+.wpis { position: relative; } .wpis.dwa .sp-serce { position: absolute; right: 8px; top: 50%; width: 32px; height: 32px; margin-top: -16px; }

@@ -99,6 +99,12 @@ export function zastosuj(dane, op) {
   // klucz albumu to adres zdjęć albo playlisty; szukamy po obu, bo starsza zmiana mogła czekać, aż albumowi dodano zdjęcia
   const a = op.album && (dane.albumy.find((x) => x.zdjecia === op.album) || dane.albumy.find((x) => x.lista === op.album));
   if (!a) return;
+  if (op.co === 'serce') {
+    const u = new Set(a.ulubione || []);
+    if (op.tak) u.add(op.zdjecie); else u.delete(op.zdjecie);
+    if (u.size) a.ulubione = [...u]; else delete a.ulubione;
+    return;
+  }
   if (op.co === 'papier') { if (PAPIERY.includes(op.papier)) a.papier = op.papier; else delete a.papier; return; }
   if (op.co === 'podpis') {
     const t = String(op.t || '').trim().slice(0, 200);

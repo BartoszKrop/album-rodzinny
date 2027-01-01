@@ -54,6 +54,32 @@
     a.fotki.forEach((f, i) => { f.n = i; });
   }
 
+  /* ---------- „Ulubione” ----------
+     Album złożony ze zdjęć z serduszkiem. Zdjęcia są w nim kopiami z własnym id (zrodlo prowadzi do prawdziwego), żeby
+     skoki po id nie myliły stron. Serduszka z urządzenia z kluczem leżą w danych albumu, pozostałe tylko na tym urządzeniu. */
+  const SERCA = 'album-serca', zr = (f) => f.zrodlo || f;
+  let moje = { plus: [], minus: [] }; try { moje = { ...moje, ...JSON.parse(localStorage.getItem(SERCA)) }; } catch { /* brak albo tryb prywatny */ }
+  const wspolne = (f) => (f.album.ulubione || []).includes(f.klucz);
+  const maSerce = (x) => { const f = zr(x); return !moje.minus.includes(f.klucz) && (wspolne(f) || moje.plus.includes(f.klucz)); };
+  const U = D.ulubione = { id: 'ulubione', surowaNazwa: 'Ulubione', nazwa: 'Ulubione', rok: '', data: '', dataSlownie: 'z całego albumu', filmy: [], wszystkie: [], fotki: [], zdjecia: null };
+  function zbierzUlubione() {
+    if (TYLKO) return;
+    U.fotki.forEach((f) => FILMY.delete(f.id));
+    U.wszystkie = D.albumy.flatMap((a) => a.fotki.filter(maSerce)).map((f) => ({ ...f, id: `ulub-${f.id}`, album: U, zrodlo: f }));
+    U.fotki = U.wszystkie; U.fotki.forEach((f, i) => { f.n = i; FILMY.set(f.id, f); });
+  }
+  zbierzUlubione();
+  function zmienSerce(x, powiedz) {
+    const f = zr(x), a = f.album, tak = !maSerce(f), bez = (l) => l.filter((k) => k !== f.klucz);
+    moje = { plus: bez(moje.plus), minus: bez(moje.minus) };
+    if (window.ALBUM.mozeZmieniac()) {
+      a.ulubione = (a.ulubione || []).filter((k) => k !== f.klucz).concat(tak ? [f.klucz] : []);
+      window.ALBUM.zmien({ co: 'serce', album: a.adres, zdjecie: f.klucz, tak: tak ? 1 : 0 }, powiedz);
+    } else if (tak !== wspolne(f)) (tak ? moje.plus : moje.minus).push(f.klucz);
+    try { localStorage.setItem(SERCA, JSON.stringify(moje)); } catch { powiedz('Ta przeglądarka nie zapamięta serduszka.'); }
+    zbierzUlubione();
+  }
+
   function odmien(n, jeden, kilka, wiele) {
     if (n === 1) return `${n} ${jeden}`;
     const d = n % 10, s = n % 100;
@@ -638,7 +664,7 @@
       if (c.dataset.film) {
         const f = FILMY.get(c.dataset.film);
         if (!f.foto) return odtworz(f);
-        if (!mozeZmieniac() || e.detail === 0) return powieksz(f);
+        if (!mozeZmieniac() || f.zrodlo || e.detail === 0) return powieksz(f); // w „Ulubionych” się nie usuwa
         // na urządzeniu z kluczem czekamy chwilę, czy to nie dwa kliknięcia
         if (czeka && czeka.f === f) { clearTimeout(czeka.t); czeka = null; return zapytajUsun(f); }
         if (czeka) clearTimeout(czeka.t);
@@ -658,7 +684,7 @@
       const c = e.target.closest('[data-film]'), f = c && FILMY.get(c.dataset.film);
       if (edycja || !e.isPrimary || e.button || !mozeZmieniac() || ruch) return;
       let co = null;
-      if (f && f.foto) co = () => zapytajUsun(f);
+      if (f && f.foto) { if (!f.zrodlo) co = () => zapytajUsun(f); }
       else if (!c && !e.target.closest('a, button, select') && window.Ozdabianie && window.Ozdabianie.mozna()) {
         const s = e.target.closest('.strona'); if (s && s.model) co = () => window.Ozdabianie.otworz(s);
       }
@@ -679,7 +705,7 @@
       setTimeout(() => d.remove(), 9000);
     }
     function przelicz(a, obok) {
-      widoczne(a);
+      widoczne(a); zbierzUlubione();
       if (obok) kotwica = { ...kotwica, film: obok };
       rozmiar = ''; przebuduj();
     }
@@ -882,7 +908,7 @@
     }
 
     // ---------- nagrania głosu (kod w glos.mjs dopiero po dotknięciu) ----------
-    const nagranie = (f) => { const g = (f.album.glosy || {})[f.klucz]; return g && g.id && g.k ? g : null; };
+    const nagranie = (f) => { const g = (zr(f).album.glosy || {})[f.klucz]; return g && g.id && g.k ? g : null; };
     const czasGlosu = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60) || 0).padStart(2, '0')}`;
     let modulGlosu = null;
     const zGlosem = (robota) => (modulGlosu = modulGlosu || import('./glos.mjs?v=51')).then(robota).catch(() => { modulGlosu = null; powiedz('Nie udało się wczytać nagrań. Sprawdź internet.'); });
@@ -891,24 +917,25 @@
     // ---------- zdjęcie w powiększeniu (samo zdjęcie, przybliżanie i ruch: zblizenie.js) ----------
     IKONY.blizej = ik('<circle cx="10.5" cy="10.5" r="6.500"/><path d="M15.500 15.500L21 21M10.500 7.500v6M7.500 10.500h6"/>');
     IKONY.dalej = ik('<circle cx="10.5" cy="10.5" r="6.500"/><path d="M15.500 15.500L21 21M7.500 10.500h6"/>');
+    IKONY.serce = ik('<path d="M12 20.500C5 15 2.500 11.500 2.800 7.800 3.200 3.300 9 2.200 12 6.600c3-4.400 8.800-3.300 9.200 1.200.3 3.700-2.200 7.200-9.200 12.700z"/>');
     IKONY.pisak = ik('<path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/>');
     IKONY.mikrofon = ik('<path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/>');
     IKONY.kosz = ik('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>');
     function powieksz(pierwsze) {
       if (okna.length || ruch) return;
-      const L = pierwsze.album.fotki, klucz = mozeZmieniac();
+      const L = pierwsze.album.fotki, klucz = mozeZmieniac(), ulub = pierwsze.album === U;
       // na telefonie przyciski właściciela są drobne i mają krótkie nazwy, żeby nie zabierały miejsca zdjęciu
       const dwaNapisy = (dlugi, krotki) => `<span class="dl">${dlugi}</span><span class="kr" aria-hidden="true">${krotki}</span>`;
       const el = wezel(`<div class="okno lupa${klucz ? ' z-kluczem' : ''}" role="dialog" aria-modal="true" aria-label="Zdjęcie w powiększeniu" tabindex="-1">
         <div class="lu-tlo"></div>
         <div class="lu-ekran"></div>
-        <div class="lu-gora"><button type="button" class="guzik lu-blizej"><span></span></button><button type="button" class="guzik lu-zamknij">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>
+        <div class="lu-gora"><button type="button" class="guzik lu-blizej"><span></span></button>${TYLKO ? '' : `<button type="button" class="guzik lu-serce">${IKONY.serce}<span>Ulubione</span></button>`}<button type="button" class="guzik lu-zamknij">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>
         <div class="lu-pole"></div>
         <div class="lu-kroki"><button type="button" class="guzik lu-strzalka" data-krok="-1" aria-label="Poprzednie zdjęcie">${IKONY.lewo}</button><p role="status"></p><button type="button" class="guzik lu-strzalka" data-krok="1" aria-label="Następne zdjęcie">${IKONY.prawo}</button></div>
         ${klucz ? `<form class="lu-forma" hidden><label for="lu-pole">Kto, gdzie, kiedy</label><textarea id="lu-pole" maxlength="200" rows="2" enterkeyhint="done"></textarea>
           <div class="lu-rzad"><label class="lu-na"><input type="checkbox"><span>Pokaż też na stronie albumu</span></label><span class="lu-przyciski"><button type="button" class="guzik lu-anuluj">Anuluj</button><button type="submit" class="guzik lu-zapisz">Zapisz</button></span></div></form>` : ''}
         <div class="lu-glos" hidden></div>
-        <div class="lu-dol">${L.length > 1 ? `<button type="button" class="guzik lu-pokaz">${IKONY.graj}<span>Pokaz</span></button>` : ''}${klucz ? `<button type="button" class="guzik lu-pisz">${IKONY.pisak}${dwaNapisy('', 'Podpis')}</button><button type="button" class="guzik lu-nagraj">${IKONY.mikrofon}${dwaNapisy('', 'Głos')}</button>` : ''}<a href="${pierwsze.album.zdjecia}" target="_blank" rel="noopener noreferrer">${IKONY.zdjecia}${dwaNapisy('Otwórz w Zdjęciach Google', 'Google')}</a>${klucz ? `<button type="button" class="lu-usun">${IKONY.kosz}${dwaNapisy('Usuń zdjęcie', 'Usuń')}</button>` : ''}</div></div>`);
+        <div class="lu-dol">${L.length > 1 ? `<button type="button" class="guzik lu-pokaz">${IKONY.graj}<span>Pokaz</span></button>` : ''}${klucz ? `<button type="button" class="guzik lu-pisz">${IKONY.pisak}${dwaNapisy('', 'Podpis')}</button><button type="button" class="guzik lu-nagraj">${IKONY.mikrofon}${dwaNapisy('', 'Głos')}</button>` : ''}<a href="${zr(pierwsze).album.zdjecia}" target="_blank" rel="noopener noreferrer">${IKONY.zdjecia}${dwaNapisy('Otwórz w Zdjęciach Google', 'Google')}</a>${klucz && !ulub ? `<button type="button" class="lu-usun">${IKONY.kosz}${dwaNapisy('Usuń zdjęcie', 'Usuń')}</button>` : ''}</div></div>`);
       const nazwij = (b, t) => { $('.dl', b).textContent = t; b.setAttribute('aria-label', t); };
       const licznik = $('.lu-kroki p', el), bBlizej = $('.lu-blizej', el), forma = $('.lu-forma', el), pisz = $('.lu-pisz', el);
       kotwica = { ...kotwica, film: pierwsze.id }; // po obrocie i zamknięciu wraca strona z tym zdjęciem
@@ -942,14 +969,21 @@
       const poGlosie = () => { if (el.isConnected) { opiszGlos(); Z.rozmiar(); } oznaczGlosy(scena); };
       pudlo.addEventListener('click', (e) => {
         const f = L[i], g = nagranie(f);
-        if (e.target.closest('.lu-glos-usun')) { ucisz(); zGlosem((m) => m.usun(f, poGlosie)); return; }
+        if (e.target.closest('.lu-glos-usun')) { ucisz(); zGlosem((m) => m.usun(zr(f), poGlosie)); return; }
         if (!g || !e.target.closest('.lu-sluchaj')) return;
         // iPhone pozwala grać tylko po dotknięciu, więc odtwarzacz budzimy od razu, zanim nagranie się pobierze
         if (!audio.dataset.id) { audio.src = CISZA; const p = audio.play(); if (p) p.catch(() => {}); }
         zGlosem((m) => { if (el.isConnected && L[i] === f) return m.graj(pudlo, audio, g); });
       });
-      if (nagrajB) nagrajB.addEventListener('click', () => { const f = L[i]; ucisz(); zGlosem((m) => { if (el.isConnected && L[i] === f) m.nagraj(f, poGlosie); }); });
-      const opisz = () => { opiszGlos(); if (pisz) nazwij(pisz, L[i].podpis ? 'Popraw podpis' : 'Dodaj podpis'); };
+      if (nagrajB) nagrajB.addEventListener('click', () => { const f = L[i]; ucisz(); zGlosem((m) => { if (el.isConnected && L[i] === f) m.nagraj(zr(f), poGlosie); }); });
+      const serce = $('.lu-serce', el), linkGoogle = $('.lu-dol a', el);
+      const opiszSerce = () => { if (!serce) return; const jest = maSerce(L[i]); serce.setAttribute('aria-pressed', String(jest)); serce.setAttribute('aria-label', jest ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'); };
+      if (serce) serce.addEventListener('click', () => {
+        zmienSerce(L[i], powiedz); opiszSerce();
+        rozmiar = ''; // spis i „Ulubione” przebudują się po zamknięciu powiększenia
+        if (!bezRuchu.matches) $('.ik', serce).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' });
+      });
+      const opisz = () => { opiszGlos(); opiszSerce(); if (ulub) linkGoogle.href = zr(L[i]).album.zdjecia.replace(/&amp;/g, '&').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)); if (pisz) nazwij(pisz, L[i].podpis ? 'Popraw podpis' : 'Dodaj podpis'); };
       const usun = $('.lu-usun', el); if (usun) usun.addEventListener('click', () => zapytajUsun(L[i]));
       // ---------- podpis ----------
       const koniecPisania = () => {
@@ -968,11 +1002,11 @@
         tekst.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('.lu-zapisz', forma).click(); } });
         forma.addEventListener('submit', (e) => {
           e.preventDefault();
-          const f = L[i], a = f.album, t = tekst.value.replace(/\s+/g, ' ').trim().slice(0, 200), s = t && naStronie.checked ? 1 : 0;
+          const f = zr(L[i]), a = f.album, t = tekst.value.replace(/\s+/g, ' ').trim().slice(0, 200), s = t && naStronie.checked ? 1 : 0;
           if (t !== f.podpis || !!s !== f.podpisNaStronie) {
             a.podpisy = { ...a.podpisy };
             if (t) a.podpisy[f.klucz] = s ? { t, s } : { t }; else delete a.podpisy[f.klucz];
-            ustawPodpis(f, a.podpisy[f.klucz]);
+            ustawPodpis(f, a.podpisy[f.klucz]); ustawPodpis(L[i], a.podpisy[f.klucz]);
             przelicz(a); // strona pod spodem przebuduje się po zamknięciu powiększenia
             window.ALBUM.zmien({ co: 'podpis', album: a.adres, zdjecie: f.klucz, t, s }, powiedz);
             opisz(); Z.opisz();

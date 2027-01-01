@@ -21,7 +21,7 @@ export function zlozAlbum({ nazwa, filmy, lista, zdjecia = null, fotki }) {
 }
 
 // To, co rodzina dopisała do albumu. Musi przetrwać każde składanie albumu od nowa.
-export const POLA = ['strony', 'papier', 'podpisy', 'glosy', 'ukryte', 'skasowane', 'dlugi', 'link'];
+export const POLA = ['strony', 'papier', 'podpisy', 'glosy', 'ukryte', 'skasowane', 'dlugi', 'link', 'ulubione'];
 export function przeniesPola(z, na) { for (const k of POLA) if (z[k] !== undefined) na[k] = z[k]; return na; }
 
 // ---------- kopia jednego albumu dla linku „Wyślij” (przeglądarka i skrypt muszą budować ją tak samo) ----------
