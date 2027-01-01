@@ -2,7 +2,7 @@
    Kompozycję strony liczymy w pikselach: szablon daje pola, a resztę (kółka, naklejki, kopertę)
    dokładamy tam, gdzie zostało wolne miejsce. Losowość pochodzi z ziarna, więc strona zawsze wygląda tak samo. */
 (() => {
-  const { D, wezel, mini, IKONY, ileW, miedzy } = Silnik;
+  const { D, wezel, mini, IKONY, ileW, miedzy, odmien } = Silnik;
   const korzen = document.documentElement.style;
   const scena = document.getElementById('scena');
   const lata = D.albumy.flatMap((a) => { const [od, doRoku] = a.rok.split('\u2013'); return od ? [od, doRoku ? od.slice(0, 2) + doRoku : od] : []; }).sort();
@@ -153,7 +153,7 @@
      W pliku leżą obok siebie; [ile sztuk, szerokość pola, wysokość]. */
   const ARKUSZE = { prosiaki: [5, 110, 130], raczki: [4, 120, 130], buzki: [4, 120, 130], pociag: [1, 312, 110] };
   for (const n in ARKUSZE) new Image().src = `grafika/${n}.svg`;
-  const winyl = (n, od, ile = 1) => { const [m] = ARKUSZE[n]; return `<span class="winyl" style="background:url(grafika/${n}.svg) ${m > ile ? f1(od / (m - ile) * 100) : 0}% 50%/${f1(m / ile * 100)}% auto no-repeat"></span>`; };
+  const winyl = (n, od, ile = 1) => { const [m] = ARKUSZE[n]; return `<span class="winyl" data-zn="${n}" style="background:url(grafika/${n}.svg) ${m > ile ? f1(od / (m - ile) * 100) : 0}% 50%/${f1(m / ile * 100)}% auto no-repeat"></span>`; };
   // rząd prosiaków, rączek albo pociąg na brzeg strony
   function szereg(r, ktory, wys, szer) {
     const n = ['prosiaki', 'pociag', 'raczki'][ktory % 3], [m, w, h] = ARKUSZE[n], sk = wys / h, ile = Math.min(m, Math.floor(szer / (w * sk)), n === 'prosiaki' ? px(r(3.5, 5.4)) : 3) || 1;
@@ -197,11 +197,11 @@
         : `M${X(.5)} ${Y(.98)}Q${X(.4)} ${Y(.55)} ${X(.55)} ${Y(.05)}M${X(.47)} ${Y(.7)}Q${X(.2)} ${Y(.66)} ${X(.06)} ${Y(.5)}M${X(.46)} ${Y(.45)}Q${X(.72)} ${Y(.4)} ${X(.94)} ${Y(.22)}M${X(.5)} ${Y(.22)}Q${X(.28)} ${Y(.18)} ${X(.18)} ${Y(.04)}`;
       return `<svg class="kreski" viewBox="0 0 ${px(W)} ${px(H)}"><path class="${klasa}" d="${d}"/></svg>`;
     }
-    if (String(nazwa).startsWith('moj:')) { const z = mojZnaczek(nazwa); return z ? `<img src="${z.d}" alt="" draggable="false">` : ''; }
+    if (String(nazwa).startsWith('moj:')) { const z = mojZnaczek(nazwa); return z ? `<img data-zn="moj" src="${z.d}" alt="" draggable="false">` : ''; }
     const [czesci, detale] = NAKLEJKI[nazwa] || NAKLEJKI.serce;
     // cień na kartce, bok pianki, wierzch z włochatym brzegiem filcu
     const w = (dx, dy, f) => `<g transform="translate(${dx} ${dy})">${czesci.map(f).join('')}</g>`;
-    return `<svg viewBox="-3 -3 110 110">${w(5, 7, ([d]) => `<path d="${d}" fill="#2b2436" fill-opacity=".2"/>`)}${czesci.map(([d, k, b]) => `<path d="${d}" transform="translate(1.800 3.600)" fill="${b}" stroke="${b}" stroke-width="3"/><path d="${d}" fill="${k}" stroke="${k}" stroke-width="3" stroke-dasharray=".5 2.600" stroke-linecap="round"/><path d="${d}" transform="translate(-.6 -.8)" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.200"/>`).join('')}<g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${detale}</g></svg>`;
+    return `<svg data-zn="${NAKLEJKI[nazwa] ? nazwa : 'serce'}" viewBox="-3 -3 110 110">${w(5, 7, ([d]) => `<path d="${d}" fill="#2b2436" fill-opacity=".2"/>`)}${czesci.map(([d, k, b]) => `<path d="${d}" transform="translate(1.800 3.600)" fill="${b}" stroke="${b}" stroke-width="3"/><path d="${d}" fill="${k}" stroke="${k}" stroke-width="3" stroke-dasharray=".5 2.600" stroke-linecap="round"/><path d="${d}" transform="translate(-.6 -.8)" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.200"/>`).join('')}<g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${detale}</g></svg>`;
   }
 
   // ---------- papier ----------
@@ -889,6 +889,12 @@
     return { rodzaj: 'spis', strony };
   }
 
+  // ostatnia strona: miś, ile jest albumów i z jakich lat, i powrót do pierwszego
+  function koniec(u) {
+    const ost = strona(`<div class="koniec${u.H < 430 ? ' niski' : ''}"><h2 class="tytul" data-naglowek tabindex="-1">Koniec</h2><img src="grafika/mis.webp" alt="" onerror="this.onerror=null;this.src='grafika/mis.png'" draggable="false"><p>${odmien(D.albumy.length, 'album', 'albumy', 'albumów')}${zakres ? `, ${zakres}` : ''}.<br>Ciąg dalszy nastąpi.</p><button type="button" class="guzik" data-akcja="od-poczatku">Oglądaj od początku</button></div>`);
+    return { rodzaj: 'koniec', strony: u.tryb === 'stol' ? [pusta({}, u), ost] : [ost] };
+  }
+
   // ---------- scena ----------
   const okladka = () => wezel(`<div class="okladka" data-akcja="otworz"><div class="okl-w"><img class="obrazek" src="grafika/mis.webp" alt="" onerror="this.onerror=null;this.src='grafika/mis.png'" draggable="false" decoding="sync"><div class="etykieta">Album rodzinny</div>${zakres ? `<p class="okl-lata">${zakres}</p>` : ''}</div></div>`);
   const S = {};
@@ -901,7 +907,7 @@
     const q = (s) => scena.querySelector(s);
     Object.assign(S, { ksiega: q('.ksiega'), lewa: q('.slot.l .tu'), prawa: q('.slot.p .tu'), cL: q('.slot.l .cien'), cP: q('.slot.p .cien'), slotP: q('.slot.p'), kartka: q('.ksiega .kartka'), lico: q('.ksiega .lico .tu'), odwrot: q('.ksiega .odwrot .tu'), cLico: q('.ksiega .lico .cien'), cOdw: q('.ksiega .odwrot .cien') });
     S.arki = []; S.plaskie = []; S.karta = giecie(q('.gnij:not(.perg)'), u); S.perg = u.tryb === 'stol' ? giecie(q('.gnij.perg'), u) : null; // na telefonie bez pergaminu
-    return [spisy(u), ...D.albumy.map((a) => stronyAlbumu(a, u))];
+    return [spisy(u), ...D.albumy.map((a) => stronyAlbumu(a, u)), koniec(u)];
   }
   const doArka = (e, nr) => { // kartka pośrednia przy kartkowaniu: bez ozdób, a zdjęcia tylko te, które już są w pamięci
     if (e.matches('.naklejka, .kolka, .rysunek')) return null;

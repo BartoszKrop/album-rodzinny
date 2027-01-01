@@ -552,7 +552,18 @@
       const lot = wezel('<div class="oz-lot"></div>');
       Object.assign(lot.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${c.s.el.offsetWidth}px`, height: `${c.s.el.offsetHeight}px`, transform: `scale(${k})` });
       lot.k = k; lot.append(w); warstwa.prepend(lot); c.lot = lot;
+      // unosi się: rośnie i dostaje większy cień (rusza się treść, więc miejsce i linie pomocnicze liczą się jak dotąd)
+      const t = tresc(w), lekki = document.body.classList.contains('lekki');
+      if (!spokojnie()) t.animate([{ scale: '1' }, { scale: '1.06' }], { duration: 160, easing: 'ease-out', fill: 'forwards' });
+      if (!lekki) t.style.filter = 'drop-shadow(3px 12px 9px rgba(40,34,50,.38))';
       ramka.hidden = maly.hidden = true;
+    }
+    const tresc = (w) => w.firstElementChild || w, spokojnie = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // po puszczeniu dociska się do kartki
+    function docisnij() {
+      const w = wezelWybrany(); if (!w || spokojnie()) return;
+      const d = (y, r, k) => `drop-shadow(${r / 4}px ${y}px ${r}px rgba(40,34,50,${k}))`, lekki = document.body.classList.contains('lekki');
+      tresc(w).animate([{ scale: '1.06', ...(!lekki && { filter: d(12, 9, .38) }) }, { scale: '.975', ...(!lekki && { filter: d(1, 1, .2) }), offset: .6 }, { scale: '1', ...(!lekki && { filter: d(0, 0, 0) }) }], { duration: 260, easing: 'ease-in-out' });
     }
     function skaluj(c, z) {
       const { e, hx, hy, w, h, cx, cy, font, pocz, R, k: sk, co } = c, kat = (+e.r || 0) * Math.PI / 180, co_ = Math.cos(kat), si = Math.sin(kat);
@@ -622,9 +633,9 @@
       if (!c.dalej) return odswiez();
       ostatniDol = null; // po przeciągnięciu następne kliknięcie to nie „dwa razy”
       if (c.rodzaj !== 'ruch') { zapamietaj(c.przed); rysuj(); return; }
-      const w = c.lot.firstChild; if (w) c.s.el.append(w); c.lot.remove(); // węzeł ze zdjęciem wraca na stronę przed przerysowaniem
+      const w = c.lot.firstChild; if (w) { const t = tresc(w); t.style.filter = ''; t.getAnimations().forEach((a) => a.cancel()); c.s.el.append(w); } c.lot.remove(); // węzeł ze zdjęciem wraca na stronę przed przerysowaniem
       if (z.type === 'pointercancel') return rysuj();
-      upusc(c.co, c.i, c.s, c.dx, c.dy);
+      upusc(c.co, c.i, c.s, c.dx, c.dy); docisnij();
     }
 
     function wcisniecie(z) {

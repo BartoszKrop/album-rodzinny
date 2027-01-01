@@ -193,7 +193,7 @@
       widoki = [{ nr: 0, rodzaj: 'okladka', strony: [] }];
       let nrStrony = 0;
       for (const r of K.rozdzialy(uklad)) {
-        if (TYLKO && r.rodzaj === 'spis') continue;
+        if (TYLKO && (r.rodzaj === 'spis' || r.rodzaj === 'koniec')) continue;
         const s = r.strony.slice();
         while (s.length % uklad.naWidok) s.push(K.pusta(r, uklad));
         for (let i = 0; i < s.length; i += uklad.naWidok) {
@@ -290,13 +290,13 @@
       if (K.poZmianie) K.poZmianie(w, widoki);
       zapamietaj(w);
       document.dispatchEvent(new CustomEvent('album-widok'));
-      pokazGdzie(w);
+      pokazGdzie(w); schowajRog(); podpowiedzRogiem(w);
       if (akt > 0) wystartowal = true;
       zgrajHistorie();
       wyslijAlbum.hidden = !(mozeZmieniac() && w.rodzaj === 'album' && !w.czesc && w.album.adres);
       naZapas(akt);
       if (cicho) return;
-      const nazwa = w.rodzaj === 'okladka' ? 'Okładka albumu' : w.rodzaj === 'spis' ? 'Spis treści' : `${w.album.surowaNazwa} ${w.album.dataSlownie}, ${ileW(w.album)}`;
+      const nazwa = w.rodzaj === 'okladka' ? 'Okładka albumu' : w.rodzaj === 'spis' ? 'Spis treści' : w.rodzaj === 'koniec' ? 'Koniec albumu' : `${w.album.surowaNazwa} ${w.album.dataSlownie}, ${ileW(w.album)}`;
       glos.textContent = w.rodzaj === 'okladka' ? nazwa : `${nazwa}. Strona ${w.strony[0].nr} z ${widoki.ileStron}`;
       if (film) {
         const b = $(`[data-film="${film}"]`, scena);
@@ -438,11 +438,57 @@
       const wPrzod = n > akt, a = widoki[Math.min(n, akt)], b = widoki[Math.max(n, akt)];
       const ob = { n, t: wPrzod ? 0 : 1, tr: K.przejscie(a, b, widoki) };
       [...a.strony, ...b.strony].forEach((x) => doczytaj(x.el)); // także te, które dopiero wejdą na lecącą kartkę
-      ruch = ob; document.body.classList.add('w-ruchu');
+      ruch = ob; document.body.classList.add('w-ruchu'); schowajRog();
       ob.tr.postep(ob.t); scena.inert = true;
       biegnij(ob, wPrzod ? 1 : 0, ob.tr.czas || K.czas(a, b) * (document.body.classList.contains('lekki') ? .6 : 1), ob.tr.lagodz || K.lagodz, () => zakoncz(ob, n, opcje));
     }
     const cel = () => (ruch ? (ruch.kolejka ? ruch.kolejka.n : ruch.n) : akt);
+
+    /* ---------- róg kartki ----------
+       Podwija się pod myszką, a na telefonie raz, jako podpowiedź. To osobny rysunek nad stroną: przewracanie nic o nim nie wie. */
+    const rog = wezel('<svg class="rog" viewBox="0 0 150 150" aria-hidden="true"><defs><linearGradient id="rog-papier" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cfcabc"/><stop offset=".35" stop-color="#fffdf5"/><stop offset=".5" stop-color="#e3decf"/></linearGradient></defs><path fill="#ebe7da"/><path fill="url(#rog-papier)"/></svg>');
+    strefa.append(rog);
+    let podwiniety = { k: 0, cel: 0, strona: '' }, klatkaRogu = 0;
+    function rysujRog(k) {
+      const a = k * 78, [spod, zagiete] = rog.querySelectorAll('path');
+      rog.style.visibility = k > .01 ? 'visible' : 'hidden';
+      spod.setAttribute('d', `M150 ${150 - a * 1.15}L${150 - a} 150L150 150Z`);
+      zagiete.setAttribute('d', `M150 ${150 - a * 1.15}Q${150 - a * .42} ${150 - a * .62} ${150 - a} ${150 - a * 1.06}Q${150 - a * .72} ${150 - a * .5} ${150 - a} 150Z`);
+    }
+    function podwin(ile, strona_, tempo = 1) {
+      const p = podwiniety;
+      if (strona_ && strona_ !== p.strona) {
+        const s = $(strona_ === 'l' ? '.slot.l' : '.slot.p', scena).getBoundingClientRect(); p.strona = strona_; p.k = 0;
+        Object.assign(rog.style, { left: `${strona_ === 'l' ? s.left : s.right - 150}px`, top: `${s.bottom - 150}px`, transform: strona_ === 'l' ? 'scaleX(-1)' : '' });
+      }
+      p.cel = ile; p.tempo = tempo;
+      if (!klatkaRogu) { let t0 = performance.now(); const krok = (t) => { const d = Math.min(40, t - t0); t0 = t; p.k += (p.cel - p.k) * (1 - Math.exp(-d / (95 / p.tempo))); if (Math.abs(p.cel - p.k) < .01) p.k = p.cel; rysujRog(p.k); klatkaRogu = p.k === p.cel ? 0 : requestAnimationFrame(krok); if (!p.k && !p.cel) p.strona = ''; }; klatkaRogu = requestAnimationFrame(krok); }
+    }
+    function schowajRog() { clearTimeout(zegarRogu); cancelAnimationFrame(klatkaRogu); klatkaRogu = 0; podwiniety = { k: 0, cel: 0, strona: '' }; rysujRog(0); }
+    strefa.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || gest || ruch || edycja || okna.length || bezRuchu.matches) return;
+      let st = '';
+      if (akt > 0) for (const q of ['p', 'l']) {
+        if (q === 'l' ? uklad.tryb !== 'stol' || akt < 2 : akt >= widoki.length - 1) continue;
+        const s = $(`.slot.${q}`, scena).getBoundingClientRect(), x = q === 'l' ? e.clientX - s.left : s.right - e.clientX, y = s.bottom - e.clientY;
+        if (x > -6 && y > -6 && x < 76 && y < 76) st = q;
+      }
+      if (st) podwin(.72, st); else if (podwiniety.cel) podwin(0);
+    });
+    strefa.addEventListener('pointerleave', () => { if (podwiniety.cel) podwin(0); });
+    strefa.addEventListener('pointerdown', schowajRog);
+    // podpowiedź na ekranie dotykowym: raz na urządzeniu, na pierwszej stronie albumu, na której ktoś się zatrzyma
+    let zegarRogu;
+    function podpowiedzRogiem(w) {
+      clearTimeout(zegarRogu);
+      try { if (localStorage.getItem('album-rog')) return; } catch { return; }
+      if (w.rodzaj !== 'album' || akt >= widoki.length - 1 || bezRuchu.matches || !matchMedia('(hover: none)').matches) return;
+      zegarRogu = setTimeout(() => {
+        if (ruch || gest || okna.length || edycja) return;
+        try { localStorage.setItem('album-rog', '1'); } catch { /* tryb prywatny */ }
+        podwin(1, 'p', .5); zegarRogu = setTimeout(() => podwin(0, '', .6), 1500);
+      }, 1500);
+    }
 
     // ---------- gest palcem ----------
     const zwolnij = (p) => 1 - Math.pow(1 - p, 3);
@@ -539,6 +585,7 @@
       if (akcja === 'spis') idz(szukajWidoku({ rodzaj: 'spis' }));
       if (akcja === 'szukaj' && !TYLKO) szukaj();
       if (akcja === 'strony') pasekStron();
+      if (akcja === 'od-poczatku') idz(widoki.findIndex((w) => w.rodzaj === 'album' && w.album === D.albumy[0]), { fokus: true });
       if (akcja === 'wyslij' && !ruch && mozeZmieniac() && widoki[akt].album) window.ALBUM.wyslij(widoki[akt].album).catch(() => powiedz('Nie udało się wczytać wysyłania. Sprawdź internet.'));
       if (akcja === 'zakladka' && !ruch) { const z = czytajZakladke(); if (z) idz(szukajWidoku({ rodzaj: 'album', album: z.a.id, film: z.f && z.f.id }), { fokus: true }); }
       if (akcja.startsWith('rok-') && !ruch) { // wybór roku w spisie
@@ -550,10 +597,34 @@
         const g = $(`[data-akcja="${akcja}"]`, scena) || $('.co-pokazac', scena); if (g) g.focus({ preventScroll: true });
       }
     }
+    // ---------- naklejki ożywają po dotknięciu ----------
+    let naklikana = null, naklikanaO = 0;
+    const PODSKOK = { klatki: [{ transform: 'none' }, { transform: 'translateY(-30%) rotate(-8deg)', offset: .25 }, { transform: 'scale(1.08,.9)', offset: .5 }, { transform: 'translateY(-12%) rotate(6deg)', offset: .72 }, { transform: 'none' }], czas: 850 };
+    const RUCHY = {
+      kwiatek: { klatki: [{ transform: 'rotate(0deg) scale(1)' }, { transform: 'rotate(190deg) scale(1.15)', offset: .5 }, { transform: 'rotate(360deg) scale(1)' }], czas: 950 },
+      mis: PODSKOK, kotek: PODSKOK, myszka: PODSKOK, zabka: PODSKOK, prosiaki: { ...PODSKOK, klatki: [{ transform: 'none' }, { transform: 'translateY(-26%) rotate(-1.5deg)', offset: .25 }, { transform: 'scale(1.01,.92)', offset: .5 }, { transform: 'translateY(-11%) rotate(1deg)', offset: .72 }, { transform: 'none' }] }
+    };
+    const KOLYSANIE = { klatki: [0, 11, -9, 6, -3, 0].map((k) => ({ transform: `rotate(${k}deg)` })), czas: 1000 };
+    function ozyw(z) {
+      if (bezRuchu.matches || ruch || z.wRuchu) return;
+      let { klatki, czas } = RUCHY[z.dataset.zn] || KOLYSANIE;
+      if (z.dataset.zn === 'pociag') { // lokomotywa jest z lewej: wyjeżdża za lewy brzeg strony i wraca z prawej
+        const s = z.closest('.strona'), i = z.closest('.naklejka'), w = i.offsetWidth, x = i.offsetLeft;
+        klatki = [{ transform: 'none', easing: 'cubic-bezier(.5,0,.8,.6)' }, { transform: `translateX(${-x - w - 10}px)`, offset: .48, easing: 'step-end' }, { transform: `translateX(${s.offsetWidth - x + 10}px)`, offset: .5, easing: 'cubic-bezier(.2,.5,.4,1)' }, { transform: 'none' }]; czas = 2200;
+      }
+      z.wRuchu = true;
+      z.animate(klatki, { duration: czas, easing: z.dataset.zn === 'pociag' ? 'linear' : 'ease-in-out' }).finished.catch(() => {}).then(() => { z.wRuchu = false; });
+    }
     document.addEventListener('click', (e) => {
       if (tlumKlik) { tlumKlik = false; e.preventDefault(); return; }
       if (edycja) { if (strefa.contains(e.target)) e.preventDefault(); return; }
-      const c = e.target.closest('[data-nic], [data-film], [data-idz], [data-akcja]');
+      const c = e.target.closest('[data-nic], [data-film], [data-idz], [data-akcja], [data-zn]');
+      if (c && c.dataset.zn) { // naklejka: rusza się, a strona zostaje; dwa kliknięcia na komputerze z kluczem otwierają ozdabianie jak obok
+        const s = c.closest('.strona');
+        if (s && s.model && window.Ozdabianie && window.Ozdabianie.mozna() && naklikana === c && Date.now() - naklikanaO < 350) { naklikana = null; return window.Ozdabianie.otworz(s); }
+        naklikana = c; naklikanaO = Date.now();
+        return ozyw(c);
+      }
       if (!c || !$('#album').contains(c) || c.hasAttribute('data-nic')) return;
       // puste miejsce na stronie: na komputerze z kluczem dwa kliknięcia otwierają ozdabianie
       const pusta = c.matches('.strona') && c.model && e.detail && window.Ozdabianie && window.Ozdabianie.mozna();
