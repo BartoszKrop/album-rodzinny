@@ -116,10 +116,10 @@ export function ustawienia(otwarty, zapiszTutaj) {
   }
   async function zrob(napis, robota) {
     if (zajete) return false;
-    zajete = true; stan.textContent = napis; okno.querySelectorAll('button:not(.zamknij), input').forEach((e) => { e.disabled = true; });
+    zajete = true; stan.textContent = napis; okno.querySelectorAll('button:not(.zamknij):not(.kopia *), input').forEach((e) => { e.disabled = true; });
     let ok = false;
     try { stan.textContent = await robota(); ok = true; } catch (b) { stan.textContent = b instanceof Blad ? b.message : 'Nie udało się. Spróbuj za chwilę.'; }
-    zajete = false; okno.querySelectorAll('button, input').forEach((e) => { e.disabled = false; });
+    zajete = false; okno.querySelectorAll('button:not(.kopia *), input').forEach((e) => { e.disabled = false; });
     return ok;
   }
   // zmiana dla całej rodziny; to urządzenie widzi ją od razu, pozostałe po kilku minutach
@@ -232,5 +232,7 @@ export function ustawienia(otwarty, zapiszTutaj) {
   const spokojne = el('input', { type: 'checkbox', id: 'spokojne', checked: document.body.classList.contains('lekki'), onchange: () => window.__album.lekko(spokojne.checked) });
   spokojne.setAttribute('role', 'switch'); spokojne.setAttribute('aria-describedby', 'spokojne-opis');
   tresc.before(el('div', { className: 'spokojne' }, el('label', {}, spokojne, el('span', { textContent: 'Spokojne przewracanie' })), el('p', { id: 'spokojne-opis', textContent: 'Prostszy ruch kartek, płynniejszy na starszym komputerze.' })));
+  // kopia na dysk ma sens tylko na komputerze; stoi poza .tresc, żeby odświeżenie listy albumów jej nie przerwało
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) import('./kopia.mjs?v=52').then((m) => tresc.after(m.kopia(() => dane)), () => {});
   window.Silnik.otworzOkno(okno, poZamknieciu); rysuj(); $('.zamknij').focus();
 }

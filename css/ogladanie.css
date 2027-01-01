@@ -184,3 +184,10 @@ body:not(.ozdabia) .slot .naklejka > [data-zn] { pointer-events: auto; cursor: p
 .lupa.pisze .lu-serce { display: none; }
 .sp-serce { display: inline-block; width: 24px; height: 24px; vertical-align: middle; }
 .wpis { position: relative; } .wpis.dwa .sp-serce { position: absolute; right: 8px; top: 50%; width: 32px; height: 32px; margin-top: -16px; }
+
+/* ---------- kopia zapasowa w ustawieniach ---------- */
+.ustawienia .kopia { margin-top: 14px; padding-top: 6px; border-top: 1px solid rgba(40,108,34,.22); }
+.kopia progress { display: block; width: 100%; height: 14px; margin: 12px 0 4px; accent-color: var(--butelka); }
+.kopia .kz-stan { margin: 8px 0 4px; color: #7a2a12; } .kopia .kz-stan:empty { display: none; }
+.kopia ul { max-height: 180px; overflow-y: auto; margin-bottom: 10px; } .kopia ul li { padding: 3px 0; }
+.kopia ul a { color: var(--butelka); }

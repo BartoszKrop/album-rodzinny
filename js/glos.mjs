@@ -15,8 +15,8 @@ async function odszyfrowane(klucz, p) {
     return window.Zapas.odszyfruj(klucz, zB64(p.iv), zB64(p.dane));
   }
 }
-async function pobierz(g) {
-  if (pamiec.has(g.id)) return pamiec.get(g.id);
+// rozszyfrowany plik dźwięku (też dla kopii zapasowej)
+export async function bajtyNagrania(g) {
   if (!/^[\w-]+$/.test(g.id)) throw new Blad('Nie ma takiego nagrania.');
   let p = null;
   const o = await fetch(sciezka(g.id), { cache: 'no-cache' }).catch(() => null);
@@ -25,7 +25,11 @@ async function pobierz(g) {
   else if (token() && window.ALBUM.mozeZmieniac()) p = ((await czytajPlik(sciezka(g.id)).catch(() => null)) || {}).p;
   if (!p) throw new Blad(o ? 'Nagranie pojawi się za chwilę.' : 'Nie udało się pobrać nagrania. Sprawdź internet.');
   const { a } = await odszyfrowane(zB64u(g.k), p);
-  const adres = URL.createObjectURL(new Blob([zB64(a)], { type: String(g.typ || '') }));
+  return zB64(a);
+}
+async function pobierz(g) {
+  if (pamiec.has(g.id)) return pamiec.get(g.id);
+  const adres = URL.createObjectURL(new Blob([await bajtyNagrania(g)], { type: String(g.typ || '') }));
   pamiec.set(g.id, adres);
   return adres;
 }
