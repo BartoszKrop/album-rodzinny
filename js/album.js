@@ -86,6 +86,7 @@
   }
   /* Kształty do wyboru ręcznie (poza losowaniem, stąd osobno od KSZTALTY): 5 nożyczki, 6 serce. */
   const NOZYCZKI = 5, SERCE = 6;
+  const BOCHENEK = 3; // z nożyczkami jedyne kształty, które prawie nic nie ucinają: dla automatycznych stron ze zdjęciami
   const lamana = (p) => `M${p.map((a) => `${f1(a[0])} ${f1(a[1])}`).join('L')}Z`;
   function rowneOdstepy(p, ile) { // tyle punktów równo po obwodzie, dla kresek dookoła
     const dl = p.map((a, i) => Math.hypot(p[(i + 1) % p.length][0] - a[0], p[(i + 1) % p.length][1] - a[1])), calosc = dl.reduce((x, y) => x + y, 0), w = [];
@@ -343,6 +344,11 @@
   }
   // Im więcej zdjęć w albumie, tym gęściej: średnio od 2,5 na stronę przy dwudziestu do 6 przy kilkuset.
   const gestosc = (n) => (n <= 30 ? 2.5 : n <= 50 ? 3 : n <= 80 ? 3.6 : n <= 130 ? 4.5 : n <= 200 ? 5.2 : 6);
+  const pokrycie = (co, u) => {
+    const stol = u.tryb === 'stol', W = u.W - (stol ? 48 : 34), H = u.H - (u.poziomo ? 16 : 32), asp = co.map(calosc); let naj = 0;
+    for (const { d } of DRZEWA(co.length)) { const { o, w, h } = zmiescDrzewo(d, W, H, asp, stol ? 12 : 8); if (o > naj && w > 0 && h > 0) naj = o; if (naj > .97) break; }
+    return naj;
+  };
   const porcje = (a, u, od) => {
     const r = los(`wzory|${a.surowaNazwa}`), L = a.wszystkie, n = L.length, maly = u.tryb !== 'stol' || u.poziomo, max = maly ? 5 : 7, sr = maly ? Math.min(3.6, gestosc(n) * .8) : gestosc(n), wynik = [];
     // Pojedyncze zdjęcie na stronie tylko w naprawdę małych albumach; im większy album, tym wyższe minimum.
@@ -351,20 +357,85 @@
     while (i < n) {
       const zostalo = n - i;
       let ile = miedzy(Math.max(2, mn), px(sr + r(-.9, .9)), max);
-      if (zostalo <= max && zostalo < ile + Math.max(2, mn)) ile = zostalo; else if (zostalo - ile < mn) ile = zostalo - mn;
+      if (zostalo <= max && zostalo < ile + Math.max(2, mn)) ile = zostalo; else {
+        if (zostalo - ile < mn) ile = zostalo - mn;
+        // o jedno zdjęcie mniej albo więcej, gdy tak strona wypełni się wyraźnie lepiej bez przycinania
+        const ocena = (x) => pokrycie(L.slice(i, i + x), u) - (x === ile ? 0 : .06), mozna = [ile, ile + 1, ile - 1].filter((x) => x === ile || (x >= Math.max(2, mn) && x <= max && zostalo - x >= mn));
+        ile = mozna.reduce((a_, b) => (ocena(b) > ocena(a_) ? b : a_));
+      }
       wynik.push(L.slice(i, i += ile));
     }
     return wynik;
   };
+  /* Układ automatycznej strony ze zdjęciami to drzewo cięć: strona dzielona na przemian w poziomie i w pionie,
+     np. duże zdjęcie, a obok niego dwa mniejsze. Każde drzewo ma dokładnie jedną wysokość przy danej szerokości,
+     w której wszystkie zdjęcia są całe, więc wystarczy znaleźć to, które najlepiej pasuje do strony.
+     Na koniec cały blok można rozciągnąć najwyżej o CALE i tylko tyle zdjęcie traci z brzegu. */
+  const CALE = 1.075, RAMKA = 8; // RAMKA: biały brzeg odbitki z obu stron
+  const DRZEWA = (() => {
+    const pamiec = {};
+    // wszystkie podziały n kolejnych zdjęć na co najmniej dwie grupy
+    const grupy = (n, min = 1) => { const w = []; for (let x = 1; x <= n; x++) if (x === n) { if (min <= 1) w.push([x]); } else for (const g of grupy(n - x, min - 1)) w.push([x, ...g]); return w; };
+    const drzewa = (n, d) => {
+      const k = n + d; if (pamiec[k]) return pamiec[k];
+      const inny = d === 'r' ? 'c' : 'r', w = [];
+      for (const g of grupy(n, 2)) {
+        let l = [[]];
+        for (const x of g) { const dz = x === 1 ? [null] : drzewa(x, inny); l = l.flatMap((p) => dz.map((q) => [...p, q])); }
+        for (const c of l) w.push({ d, c });
+      }
+      return (pamiec[k] = w);
+    };
+    return (n) => pamiec[n] || (pamiec[n] = (n === 1 ? [null] : [...drzewa(n, 'r'), ...drzewa(n, 'c')]).map((d, nr) => ({ d, nr: n * 10000 + nr })));
+  })();
+  const calosc = (f) => miedzy(.4, f.w / f.h, 2.5);
+  // wysokość drzewa to k · szerokość + c; zapisana w m, kolejno dla węzłów, żeby rozmieszczenie nie liczyło jej drugi raz
+  function zmierzDrzewo(d, asp, odstep, m, st) {
+    if (!d) { const a = asp[st.i++]; return [1 / a, RAMKA - RAMKA / a]; }
+    const nr = m.length; m.push(null);
+    let k = 0, c = 0, odw = 0; const dz = [];
+    for (const x of d.c) { const q = zmierzDrzewo(x, asp, odstep, m, st); dz.push(q); if (d.d === 'r') { k += q[0]; c += q[1]; } else { odw += 1 / q[0]; c += q[1] / q[0]; } }
+    const g = odstep * (d.c.length - 1); m[nr] = dz;
+    return d.d === 'r' ? [k, c + g] : [1 / odw, (c - g) / odw];
+  }
+  function rozmiescDrzewo(d, x, y, w, h, odstep, m, st, pola) {
+    if (!d) { pola.push([x, y, w, h]); return; }
+    const dz = m[st.i++];
+    d.c.forEach((q, i) => {
+      if (d.d === 'r') { const b = dz[i][0] * w + dz[i][1]; rozmiescDrzewo(q, x, y, w, b, odstep, m, st, pola); y += b + odstep; } else { const b = (h - dz[i][1]) / dz[i][0]; rozmiescDrzewo(q, x, y, b, h, odstep, m, st, pola); x += b + odstep; }
+    });
+  }
+  // jak dużą część strony zajmie blok: [pokrycie, szerokość, wysokość, rozciągnięcie w poziomie, w pionie, k-miary węzłów]
+  function zmiescDrzewo(d, W, H, asp, odstep) {
+    const m = [], [k, c] = zmierzDrzewo(d, asp, odstep, m, { i: 0 }), wys = k * W + c;
+    if (wys <= H) { const p = Math.min(CALE, H / wys); return { o: wys * p / H, w: W, h: wys, px: 1, py: p, m }; }
+    const w = (H - c) / k, p = Math.min(CALE, W / w);
+    return { o: w * p / W, w, h: H, px: p, py: 1, m };
+  }
   // Układ dla jednej strony: spośród prawie najlepszych, ale inny niż na dwóch poprzednich.
   function wybierz(co, W, H, odstep, r, ostatnie) {
     if (!co.length) return { nr: -1, pola: [] };
-    const asp = co.map(proporcja);
-    let k = UKLADY.filter((x) => x.ile === co.length).map((uk) => { const pola = podziel(uk, W, H, asp, odstep); return { nr: uk.nr, pola, o: ocenUklad(pola, W, H, asp) }; });
-    const najlepsza = Math.max(...k.map((x) => x.o)), inne = k.filter((x) => !ostatnie.includes(x.nr) && x.o >= najlepsza - .15);
+    const asp = co.map(calosc);
+    let k = DRZEWA(co.length).map(({ d, nr }) => ({ nr, d, ...zmiescDrzewo(d, W, H, asp, odstep) })).filter((x) => x.w > 0 && x.h > 0).sort((x, y) => y.o - x.o).slice(0, 60);
+    for (const x of k) {
+      const p = []; rozmiescDrzewo(x.d, 0, 0, x.w, x.h, odstep, x.m, { i: 0 }, p);
+      // wolne miejsce rozchodzi się między rzędy (albo kolumny) najwyższego podziału, a samotny blok stoi lekko z boku
+      const bw = x.w * x.px, bh = x.h * x.py, ile = x.d ? x.d.c.length : 1, ktory = [];
+      if (x.d) { const liscie = (q) => (q ? q.c.reduce((s, y) => s + liscie(y), 0) : 1); x.d.c.forEach((q, i) => { for (let j = liscie(q); j > 0; j--) ktory.push(i); }); } else ktory.push(0);
+      const luzX = Math.max(0, W - bw), luzY = Math.max(0, H - bh), wPionie = !x.d || x.d.d === 'r';
+      x.pola = p.map(([a, b, w, h], i) => {
+        const n = ktory[i], rozejdz = (luz) => luz * (n + 1) / (ile + 1);
+        const dx = wPionie ? (ile > 1 ? luzX * (n % 2 ? .85 : .15) : luzX * .5) : rozejdz(luzX), dy = wPionie ? rozejdz(luzY) : (ile > 1 ? luzY * (n % 2 ? .8 : .2) : luzY * .5);
+        return [a * x.px + dx, b * x.py + dy, w * x.px, h * x.py];
+      });
+      const pow = p.map(([, , w, h]) => w * h), maly = Math.min(...pow) / (pow.reduce((s, q) => s + q, 0) / pow.length), bok = Math.min(...p.map(([, , w, h]) => Math.min(w, h)));
+      x.dobre = bok > 0; x.o -= (maly < .6 ? (.6 - maly) * .7 : 0) + (bok < W * .24 ? (W * .24 - bok) / (W * .3) : 0) + .15 * (Math.max(x.px, x.py) - 1);
+    }
+    k = k.filter((x) => x.dobre);
+    const najlepsza = Math.max(...k.map((x) => x.o)), inne = k.filter((x) => !ostatnie.includes(x.nr) && x.o >= najlepsza - .08);
     if (inne.length) k = inne; // inny niż przed chwilą, o ile nie zostawiłby pustej strony
     k.sort((x, y) => y.o - x.o);
-    const dobre = k.filter((x, i) => i < 2 || x.o >= k[0].o - .07).slice(0, 6);
+    const dobre = k.filter((x, i) => i < 1 || x.o >= k[0].o - .04).slice(0, 6);
     return dobre[Math.floor(r() * dobre.length)];
   }
 
@@ -421,9 +492,10 @@
     // najpierw wielkimi literami, a gdy się nie mieszczą, zwykłym pismem
     const napis = (szer, wys, o) => { const d = t !== t0 && dopasuj(t, szer, wys, px(M.pismo * .9), 22, { odstep: DUZE, sila: false }); return d && d.linie.length < 3 ? { ...d, odstep: DUZE } : dopasuj(t0, szer, wys, M.pismo, M.pismoMin, o); };
     if (ciete && t !== t0 && r() < .35) gdzie = 'd'; // miejsce na podpis po łuku
-    let d, pw, ph, foto, tekst, skos = r(-1.6, .4), pierscien = null, l = null;
+    let d, pw, ph, foto, tekst, skos = r(-1.6, .4), pierscien = null, ksztaltSc = '', l = null;
     if (fot) { // zdjęcie bez podpisu: zachowuje swoje proporcje i możliwie całe wypełnia pole
-      if (gdzie === 'd' && ax === .5) { pw = px(k.w); ph = px(k.h); } // pole już policzone pod to zdjęcie
+      if (gdzie === 'd' && ax === .5 && !ciete) { pw = px(k.w); ph = px(k.h); } // pole już policzone pod to zdjęcie
+      else if (ciete) { const asp = calosc(f); pw = px(Math.min(k.w, k.h * asp)); ph = px(pw / asp); }
       else { const asp = proporcja(f); pw = px(Math.min(k.w, k.h * asp)); ph = px(pw / asp); }
       foto = { x: (k.w - pw) * ax, y: (k.h - ph) * .5, w: pw, h: ph }; tekst = { x: foto.x, y: foto.y, w: 1, h: 1 };
     } else if (gdzie !== 'd') { // podpis obok
@@ -459,7 +531,7 @@
       const y = (wolne - ph) * r(.1, .6), x = (k.w - pw) * ax, cw = Math.min(k.w, Math.max(pw, d.szer + 24));
       foto = { x, y, w: pw, h: ph }; tekst = { x: miedzy(0, x + (pw - cw) * ax, k.w - cw), y: y + ph + 9, w: cw, h: d.wys };
     }
-    if (ciete) { foto.w = px(foto.w); foto.h = px(foto.h); pierscien = pierscien || wytnij(r, foto.w, foto.h, wyciete); }
+    if (ciete) { foto.w = px(foto.w); foto.h = px(foto.h); if (!pierscien) ({ pkt: pierscien, sc: ksztaltSc } = wykroj(r, foto.w, foto.h, wyciete)); }
     // przycisk obejmuje dokładnie odbitkę i podpis
     const x0 = Math.min(foto.x, tekst.x), y0 = Math.min(foto.y, tekst.y), x1 = Math.max(foto.x + foto.w, tekst.x + tekst.w), y1 = Math.max(foto.y + foto.h, tekst.y + tekst.h);
     const w = (o) => naStrone({ x: o.x - x0, y: o.y - y0, w: o.w, h: o.h }), abs = (o) => ({ x: k.x + o.x, y: k.y + o.y, w: o.w, h: o.h });
@@ -467,7 +539,7 @@
     const poObrocie = l ? tekst : obrocone(tekst, skos); // ozdoby mają go nie dotykać
     let odbitka = `<span class="odbitka" style="${w(foto)};--o:${kat.toFixed(2)}deg">${mini(f)}${fot ? '' : `<span class="odtworz">${IKONY.graj}</span>`}${naZdjeciu(f, foto.w, foto.h)}</span>`;
     if (ciete) {
-      const sc = zamknieta(pierscien); let gx = foto.w - 30, gy = foto.h - 30; // przycisk zjeżdża z rogu ku środkowi, aż cały leży na zdjęciu
+      const sc = ksztaltSc || zamknieta(pierscien); let gx = foto.w - 30, gy = foto.h - 30; // przycisk zjeżdża z rogu ku środkowi, aż cały leży na zdjęciu
       while (gx > foto.w / 2 && !Array.from({ length: 12 }, (_, i) => i * TAU / 12).every((q) => wSrodku(pierscien, gx + 28 * Math.cos(q), gy + 28 * Math.sin(q)))) { gx -= foto.w * .012; gy -= foto.h * .012; }
       odbitka = `<span class="odbitka wycieta" style="${w(foto)};--o:${kat.toFixed(2)}deg"><svg aria-hidden="true"><path d="${sc}"/><path d="${sc}"/><path d="${sc}"/></svg><span class="wykroj" style="clip-path:path('${sc}')">${mini(f)}</span>${fot ? '' : `<span class="odtworz" style="left:${px(gx - 21)}px;top:${px(gy - 21)}px">${IKONY.graj}</span>`}${naZdjeciu(f, foto.w, foto.h, true)}</span>`;
     }
@@ -669,7 +741,7 @@
     // wykrój tylko na mniejszym zdjęciu: owal na pół strony obcinałby za dużo
     const male = fz ? sz.f.map((x, i) => (x[2] * x[3] < .3 ? i : -1)).filter((i) => i >= 0) : [];
     const tne = fz ? new Set(male.length && r() < .55 ? [male[Math.floor(r(0, male.length - .01))]] : []) : new Set(filmy.map((_, i) => [i, (sz.f[i][4] === 'l' ? 0 : .5) + r()]).filter(([i]) => Math.min(sz.f[i][2] * P.w, sz.f[i][3] * P.h * 1.1) > 170).sort((x, y) => x[1] - y[1]).slice(0, ile).map(([i]) => i));
-    const zdj = filmy.map((f, i) => { const [x, y, w, h, o, g, ax] = sz.f[i]; const z = zdjecie(f, pole([x, y, w, h]), o, g, ax, r, M, tne.has(i) ? (kszt + i * 2) % KSZTALTY.length : -1); zajete.push(...z.zajete); return z; });
+    const zdj = filmy.map((f, i) => { const [x, y, w, h, o, g, ax] = sz.f[i]; const z = zdjecie(f, pole([x, y, w, h]), o, g, ax, r, M, tne.has(i) ? (fz ? [BOCHENEK, NOZYCZKI][(kszt + i) % 2] : (kszt + i * 2) % KSZTALTY.length) : -1); zajete.push(...z.zajete); return z; });
     if (sz.h) {
       const h = pole(sz.h), szeroki = sz.h[2] === 1;
       let drugie = px(miedzy(24, Math.min(h.w * .17, h.h * .24), stol ? 40 : 32)), trzecie = px(M.pismo * .86);
