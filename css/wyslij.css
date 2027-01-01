@@ -49,15 +49,16 @@
 .na-guziki button:disabled { opacity: .5; }
 
 /* ---------- słuchanie pod zdjęciem ---------- */
-.lu-glos { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 12px 4px; }
+.lu-glos { flex-direction: column; gap: 2px; padding: 0 12px 4px; }
 .lu-glos[hidden], .lupa.pisze .lu-glos, .lupa.pokazuje > .lu-glos { display: none; }
 .lu-glos-karta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; max-width: 100%; padding: 4px 10px; background: #fbf9f2; color: var(--atrament); border-radius: 28px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
-.lupa .lu-glos .guzik.lu-sluchaj { background: var(--butelka); color: #fff; border-radius: 24px; box-shadow: none; }
+.lupa .lu-glos .guzik.lu-sluchaj { font-size: 17px; background: var(--butelka); color: #fff; border-radius: 24px; box-shadow: none; }
 .lu-sluchaj .ik + .ik, .lu-sluchaj.gra .ik { display: none; }
 .lu-sluchaj.gra .ik + .ik { display: inline; }
-.lu-postep { width: 140px; height: 8px; border-radius: 4px; background: #ddd8c8; overflow: hidden; }
+.lu-postep { width: 120px; height: 8px; border-radius: 4px; background: #ddd8c8; overflow: hidden; }
 .lu-postep i { display: block; height: 100%; background: var(--turkus); transform: scaleX(0); transform-origin: 0 50%; }
 .lu-glos-usun { min-height: 44px; padding: 0 8px; font-size: 16px; text-decoration: underline; color: var(--atrament); }
+@media (max-width: 700px) and (orientation: portrait) { .lu-glos-karta { flex-wrap: nowrap; gap: 4px 10px; } .lu-postep { width: 74px; flex: 0 1 auto; } .lupa .lu-glos .guzik { padding: 0 12px; } .lu-glos-usun { padding: 0 2px; } }
 .lu-glos-stan { margin: 0; font-size: 17px; text-align: center; }
 .lu-glos-stan:empty { display: none; }
 

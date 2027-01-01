@@ -294,7 +294,6 @@ img { display: block; }
 .pytanie .tak { background: #a11d14; }
 .dymek { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(96px, env(safe-area-inset-bottom, 0px)); z-index: 70; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 10px 14px; background: #22261f; color: #fff; border-radius: 8px; font-size: 19px; line-height: 1.25; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
 .dymek .guzik { background: #fff; color: #1f4f22; border-radius: 4px; min-height: 44px; }
-.lu-usun { margin-left: auto; }
 .usuniete figure { display: flex; gap: 10px; margin: 0; padding: 8px 0; border-bottom: 1px solid rgba(40,108,34,.22); }
 .usuniete img { width: 92px; height: 80px; flex: none; object-fit: cover; background: #ddd; }
 .usuniete figcaption { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
@@ -337,29 +336,88 @@ img { display: block; }
 .odbitka > .kreski { overflow: visible; }
 .dopisek.lamany { white-space: normal; text-align: center; }
 
-/* zdjęcie w powiększeniu: odbitka z białą ramką na ciepłym, spokojnym tle */
-.lupa { display: flex; flex-direction: column; color: #f6efe0; }
-.lu-tlo { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: radial-gradient(ellipse at 50% 42%, #4a3b2e 0%, #2a211a 75%); }
-.lu-gora, .lu-dol { position: relative; display: flex; align-items: center; gap: 16px; width: 100%; flex: none; }
-.lu-gora { justify-content: space-between; padding: max(14px, env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) 4px max(20px, env(safe-area-inset-left, 0px)); }
-.lu-gora p { opacity: .72; font-size: 18px; }
-.lu-dol { justify-content: center; flex-wrap: wrap; padding: 4px 18px max(12px, env(safe-area-inset-bottom, 0px)); min-height: 52px; }
-.lu-ekran { position: relative; flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; }
-.lu-odbitka { position: relative; margin: 0; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.35), 0 14px 34px rgba(0,0,0,.4); }
-.lu-odbitka img { position: absolute; top: 10px; left: 10px; width: calc(100% - 20px); height: calc(100% - 20px); object-fit: contain; }
-.lu-duza { opacity: 0; transition: opacity .18s ease-out; }
-.lu-duza.jest { opacity: 1; }
+/* ---------- zdjęcie w powiększeniu: odbitka leży na tym samym stole co album, w ciepłym świetle lampy ---------- */
+.lupa { --szyna: 190px; display: flex; flex-direction: column; align-items: stretch; overflow: hidden; color: #f6efe0; touch-action: none; }
+.lupa:focus { outline: none; }
+.lu-tlo { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: radial-gradient(ellipse 80% 62% at 46% 42%, rgba(54,32,14,.18), rgba(38,22,11,.6) 62%, rgba(24,14,7,.84)), #4a3b2e url(../grafika/stol.webp) center / cover; }
+/* zdjęcie ma do dyspozycji cały ekran (przybliżone wchodzi pod przyciski), a „pole” to miejsce na całe, nieprzybliżone */
+.lu-ekran { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.lu-pole { position: relative; flex: 1; min-height: 0; pointer-events: none; }
+.lu-gora, .lu-kroki, .lu-glos, .lu-dol { position: relative; flex: none; display: flex; align-items: center; pointer-events: none; transition: opacity .2s, visibility .2s; }
+.lu-gora > *, .lu-kroki > button, .lu-glos > *, .lu-dol > * { pointer-events: auto; }
+.lu-gora { justify-content: space-between; gap: 10px; padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px)); }
+.lu-kroki { justify-content: center; gap: 22px; padding: 8px 12px 4px; }
+.lu-kroki p { min-width: 84px; text-align: center; font-size: 19px; text-shadow: 0 1px 3px rgba(20,10,4,.8); }
+.lu-dol { justify-content: center; flex-wrap: wrap; gap: 6px 14px; min-height: 50px; padding: 2px 12px max(10px, env(safe-area-inset-bottom, 0px)); }
+/* przybliżone zdjęcie zostaje samo: w rogach tylko „Całe zdjęcie” i powrót */
+.blisko .lu-kroki, .blisko .lu-dol, .blisko .lu-glos { opacity: 0; visibility: hidden; }
+
+.lu-odbitka { position: absolute; margin: 0; transform-origin: 50% 50%; will-change: transform; cursor: zoom-in; }
+.blisko .lu-odbitka { cursor: grab; }
+.blisko .lu-odbitka:active { cursor: grabbing; }
+.odchodzi { pointer-events: none; }
+.lu-papier { position: absolute; transform-origin: 0 0; background: #fdfcf8; box-shadow: 0 1px 3px rgba(18,9,3,.5), 0 10px 26px rgba(18,9,3,.5); }
+.lu-foto { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.lu-mala { background: #e4e2de; }
+/* osobna warstwa obrazka: skalowanie nie maluje go od nowa, a przybliżony zostaje ostry */
+.lu-foto img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; will-change: transform; }
+.lu-duza { opacity: 0; }
+.lu-duza.jest { opacity: 1; transition: opacity .2s ease-out; }
 .lu-blad { position: absolute; left: 10px; right: 10px; bottom: 10px; padding: 8px; text-align: center; background: rgba(255,255,255,.92); color: var(--atrament); }
+.lu-rada { position: absolute; left: 50%; top: 14px; width: max-content; max-width: calc(100% - 28px); padding: 9px 16px; background: #fdf6dc; color: var(--atrament); font-size: 18px; line-height: 1.25; text-align: center; border-radius: 3px; box-shadow: 0 2px 4px rgba(20,10,4,.4), 0 6px 16px rgba(20,10,4,.35); opacity: 0; transform: translateX(-50%) rotate(-.7deg); transition: opacity .35s; }
+.lu-rada.jest { opacity: 1; }
+
 .lupa .guzik { background: linear-gradient(180deg, #fbf9f2, #efeadc); color: var(--atrament); border-radius: 10px; padding: 0 14px; min-height: 46px; gap: 6px; font-size: 19px; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
-.lupa .guzik[aria-disabled="true"] { opacity: .25; }
-.lupa .lu-strzalka { position: absolute; top: 50%; margin-top: -28px; width: 56px; height: 56px; min-width: 0; padding: 0; justify-content: center; border-radius: 50%; }
-.lu-strzalka[data-krok="-1"] { left: max(14px, env(safe-area-inset-left, 0px)); }
-.lu-strzalka[data-krok="1"] { right: max(14px, env(safe-area-inset-right, 0px)); }
-@media (max-width: 700px) { .lupa .lu-strzalka { width: 42px; height: 42px; margin-top: -21px; opacity: .8; } .lu-strzalka[data-krok="-1"] { left: 4px; } .lu-strzalka[data-krok="1"] { right: 4px; } }
-.lu-dol a { color: #f6efe0; opacity: .7; font-size: 16px; line-height: 1.2; text-align: center; padding: 12px 4px; }
-.lu-usun { min-height: 44px; padding: 0 8px; color: #f6efe0; opacity: .55; font-size: 16px; text-decoration: underline; }
-@media (min-width: 701px) { .lu-usun { position: absolute; right: max(20px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); } }
+.lupa .guzik[aria-disabled="true"] { opacity: .3; }
+.lupa .lu-strzalka { width: 46px; height: 46px; min-width: 0; padding: 0; border-radius: 50%; }
+.lu-dol a { max-width: 260px; color: #f6efe0; opacity: .85; font-size: 16px; line-height: 1.2; text-align: center; padding: 12px 4px; text-shadow: 0 1px 3px rgba(20,10,4,.8); }
+.lu-usun { min-height: 44px; padding: 0 8px; color: #f6efe0; opacity: .75; font-size: 16px; text-decoration: underline; text-shadow: 0 1px 3px rgba(20,10,4,.8); }
+@media (max-width: 700px) { .lu-blizej span { display: none; } .lupa .lu-blizej { min-width: 46px; padding: 0 11px; } }
+/* przyciski właściciela na telefonie: ikona i krótka nazwa pod nią */
+.lu-dol a .ik, .lu-usun .ik, .lupa .kr { display: none; }
+@media (max-width: 700px) and (orientation: portrait), (orientation: landscape) and (max-height: 539px) {
+  .z-kluczem .kr { display: block; }
+  .z-kluczem .dl { display: none; }
+  .z-kluczem .lu-dol .guzik, .z-kluczem .lu-dol a, .z-kluczem .lu-usun { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 48px; padding: 4px 2px; border-radius: 10px; font-size: 14px; line-height: 1.1; }
+  .lupa.z-kluczem .lu-dol .ik { display: block; width: 20px; height: 20px; }
+  .z-kluczem .lu-dol a, .z-kluczem .lu-usun { opacity: 1; text-decoration: none; background: rgba(252,244,226,.16); }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .z-kluczem .lu-dol { flex-wrap: nowrap; gap: 6px; }
+  .z-kluczem .lu-dol > * { flex: 1 1 0; }
+}
+/* ekran szeroki: przyciski w słupku z boku, więc zdjęcie dostaje całą wysokość */
+@media (orientation: landscape) {
+  .lupa:not(.pisze) { display: grid; grid-template-columns: minmax(0, 1fr) var(--szyna); grid-template-rows: auto minmax(0, 1fr) auto auto; place-items: stretch; padding-right: env(safe-area-inset-right, 0px); }
+  .lupa:not(.pisze) .lu-pole { grid-column: 1; grid-row: 1 / -1; margin-left: env(safe-area-inset-left, 0px); }
+  .lupa:not(.pisze) .lu-gora { grid-column: 2; grid-row: 1; flex-direction: column-reverse; align-items: stretch; padding: 14px 12px 0 2px; }
+  .lupa:not(.pisze) .lu-kroki { grid-column: 2; grid-row: 2; align-self: end; padding: 4px 12px 6px 2px; }
+  .lupa:not(.pisze) .lu-glos { grid-column: 2; grid-row: 3; padding: 4px 12px 6px 2px; }
+  .lupa:not(.pisze) .lu-dol { grid-column: 2; grid-row: 4; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; padding: 4px 12px max(12px, env(safe-area-inset-bottom, 0px)) 2px; }
+  .lupa:not(.pisze) .lu-strzalka { position: absolute; top: 50%; width: 56px; height: 56px; margin-top: -28px; }
+  .lupa:not(.pisze) .lu-strzalka[data-krok="-1"] { left: max(12px, env(safe-area-inset-left, 0px)); }
+  .lupa:not(.pisze) .lu-strzalka[data-krok="1"] { right: calc(var(--szyna) + 12px + env(safe-area-inset-right, 0px)); }
+  .lu-kroki, .lu-gora, .lu-dol { position: static; }
+  .lu-kroki p, .lu-gora > *, .lu-dol > * { position: relative; }
+}
+/* telefon na boku: ten sam słupek, tylko drobniejszy */
+@media (orientation: landscape) and (max-height: 539px) {
+  .lupa { --szyna: 172px; }
+  .lupa:not(.pisze) .lu-gora { gap: 6px; padding-top: 8px; }
+  .lupa:not(.blisko) .lu-blizej { display: none; } /* ciasno, a wystarczy dotknąć zdjęcia */
+  .lupa:not(.pisze) .lu-dol { gap: 4px; padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)); min-height: 0; }
+  .lupa .guzik { min-height: 40px; padding: 0 6px; font-size: 16px; } .lupa .guzik .ik { width: 18px; height: 18px; }
+  .lupa:not(.pisze) .lu-strzalka { width: 46px; height: 46px; margin-top: -23px; }
+  .lupa:not(.pisze) .lu-dol a { padding: 5px 2px; font-size: 14px; }
+  .lupa:not(.pisze) .lu-usun { min-height: 32px; font-size: 15px; }
+  .lu-kroki p { font-size: 17px; }
+  .lupa.z-kluczem:not(.pisze) .lu-dol { display: grid; grid-template-columns: 1fr 1fr; }
+  .lupa.z-kluczem:not(.pisze) .lu-dol > * { min-height: 42px; padding: 2px; font-size: 13px; }
+  .lupa:not(.pisze) .lu-glos-karta { padding: 4px; gap: 0 8px; border-radius: 22px; }
+  .lupa:not(.pisze) .lu-glos .guzik { flex: 1 0 100%; }
+}
 @media (hover: hover) { .lu-dol a:hover, .lu-usun:hover { opacity: 1; } .lupa .guzik:hover { filter: brightness(1.06); } }
+@media (prefers-reduced-motion: reduce) { .lu-duza.jest, .lu-rada, .lu-gora, .lu-kroki, .lu-glos, .lu-dol { transition-duration: .01s; } }
 
 .wpis { display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; text-align: left; text-decoration: none; border-bottom: 1px solid rgba(10,101,123,.16); font: 400 var(--mal)/1.1 var(--pismo); -webkit-text-stroke: .35px currentColor; }
 .wpis.dwa { flex-wrap: wrap; align-content: center; row-gap: 2px; column-gap: 8px; }

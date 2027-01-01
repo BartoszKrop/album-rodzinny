@@ -88,6 +88,7 @@
     window.DANE = dane;
     await Promise.all(['Oooh Baby', 'Mynerve'].map((k) => document.fonts.load(`20px "${k}"`, 'Zażółć 1'))).catch(() => {}); // układ stron mierzy pismo
     $('album').hidden = false;
+    await skrypt('js/zblizenie.js?v=46');
     await skrypt('js/silnik.js?v=46');
     await skrypt('js/album.js?v=46');
     await skrypt('js/lupka.js?v=46');

@@ -506,7 +506,7 @@
       const el = wezel(`<div class="okno pytanie" role="alertdialog" aria-modal="true" aria-label="Usunąć to zdjęcie z albumu?"><div class="tlo"></div><div class="karta-szukaj">
         <h2>Usunąć to zdjęcie z albumu?</h2><p>Zniknie u wszystkich. W Zdjęciach Google zostanie.</p>
         <div class="przyciski"><button type="button" class="guzik nie">Zostaw</button><button type="button" class="guzik tak">Usuń</button></div></div></div>`);
-      const odKiedy = Date.now(); // palec puszczony po przytrzymaniu nie może od razu nacisnąć przycisku
+      const odKiedy = Date.now(), wroc = document.activeElement; // palec puszczony po przytrzymaniu nie może od razu nacisnąć przycisku
       const zamknij = (usun) => {
         if (Date.now() - odKiedy < 350) return;
         const lupa = okna.length > 1;
@@ -520,7 +520,7 @@
       $('.tlo', el).addEventListener('click', () => zamknij(false));
       $('.nie', el).addEventListener('click', () => zamknij(false));
       $('.tak', el).addEventListener('click', () => zamknij(true));
-      otworzOkno(el, () => { tlumKlik = false; });
+      otworzOkno(el, () => { tlumKlik = false; if (wroc && wroc.isConnected && okna.length) wroc.focus({ preventScroll: true }); });
       $('.nie', el).focus({ preventScroll: true });
     }
 
@@ -646,43 +646,47 @@
     const zGlosem = (robota) => (modulGlosu = modulGlosu || import('./glos.mjs?v=46')).then(robota).catch(() => { modulGlosu = null; powiedz('Nie udało się wczytać nagrań. Sprawdź internet.'); });
     const CISZA = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
 
-    // ---------- zdjęcie w powiększeniu ----------
+    // ---------- zdjęcie w powiększeniu (samo zdjęcie, przybliżanie i ruch: zblizenie.js) ----------
+    IKONY.blizej = ik('<circle cx="10.5" cy="10.5" r="6.500"/><path d="M15.500 15.500L21 21M10.500 7.500v6M7.500 10.500h6"/>');
+    IKONY.dalej = ik('<circle cx="10.5" cy="10.5" r="6.500"/><path d="M15.500 15.500L21 21M7.500 10.500h6"/>');
+    IKONY.pisak = ik('<path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/>');
+    IKONY.mikrofon = ik('<path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/>');
+    IKONY.kosz = ik('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>');
     function powieksz(pierwsze) {
       if (okna.length || ruch) return;
-      const L = pierwsze.album.fotki, el = wezel(`<div class="okno lupa" role="dialog" aria-modal="true" aria-label="Zdjęcie w powiększeniu">
+      const L = pierwsze.album.fotki, klucz = mozeZmieniac();
+      // na telefonie przyciski właściciela są drobne i mają krótkie nazwy, żeby nie zabierały miejsca zdjęciu
+      const dwaNapisy = (dlugi, krotki) => `<span class="dl">${dlugi}</span><span class="kr" aria-hidden="true">${krotki}</span>`;
+      const el = wezel(`<div class="okno lupa${klucz ? ' z-kluczem' : ''}" role="dialog" aria-modal="true" aria-label="Zdjęcie w powiększeniu" tabindex="-1">
         <div class="lu-tlo"></div>
-        <div class="lu-gora"><p role="status"></p><button type="button" class="guzik lu-zamknij">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>
-        <div class="lu-ekran"><figure class="lu-odbitka"><img class="lu-mala" alt="" referrerpolicy="no-referrer" draggable="false"><img class="lu-duza" alt="" referrerpolicy="no-referrer" draggable="false"><p class="lu-blad" hidden>Nie udało się wczytać zdjęcia.</p><figcaption class="lu-podpis" hidden><span class="lu-tekst" tabindex="0"></span><span class="lu-skad"></span></figcaption></figure>
-          <button type="button" class="guzik lu-strzalka" data-krok="-1" aria-label="Poprzednie zdjęcie">${IKONY.lewo}</button><button type="button" class="guzik lu-strzalka" data-krok="1" aria-label="Następne zdjęcie">${IKONY.prawo}</button></div>
-        ${mozeZmieniac() ? `<form class="lu-forma" hidden><label for="lu-pole">Kto, gdzie, kiedy</label><textarea id="lu-pole" maxlength="200" rows="2" enterkeyhint="done"></textarea>
+        <div class="lu-ekran"></div>
+        <div class="lu-gora"><button type="button" class="guzik lu-blizej"><span></span></button><button type="button" class="guzik lu-zamknij">${IKONY.zamknij}<span>Wróć do albumu</span></button></div>
+        <div class="lu-pole"></div>
+        <div class="lu-kroki"><button type="button" class="guzik lu-strzalka" data-krok="-1" aria-label="Poprzednie zdjęcie">${IKONY.lewo}</button><p role="status"></p><button type="button" class="guzik lu-strzalka" data-krok="1" aria-label="Następne zdjęcie">${IKONY.prawo}</button></div>
+        ${klucz ? `<form class="lu-forma" hidden><label for="lu-pole">Kto, gdzie, kiedy</label><textarea id="lu-pole" maxlength="200" rows="2" enterkeyhint="done"></textarea>
           <div class="lu-rzad"><label class="lu-na"><input type="checkbox"><span>Pokaż też na stronie albumu</span></label><span class="lu-przyciski"><button type="button" class="guzik lu-anuluj">Anuluj</button><button type="submit" class="guzik lu-zapisz">Zapisz</button></span></div></form>` : ''}
         <div class="lu-glos" hidden></div>
-        <div class="lu-dol">${L.length > 1 ? `<button type="button" class="guzik lu-pokaz">${IKONY.graj}<span>Pokaz</span></button>` : ''}${mozeZmieniac() ? '<button type="button" class="guzik lu-pisz"></button><button type="button" class="guzik lu-nagraj"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/></svg><span></span></button>' : ''}<a href="${pierwsze.album.zdjecia}" target="_blank" rel="noopener noreferrer">Otwórz w Zdjęciach Google</a>${mozeZmieniac() ? '<button type="button" class="lu-usun">Usuń zdjęcie</button>' : ''}</div></div>`);
-      const ekran = $('.lu-ekran', el), odbitka = $('.lu-odbitka', el), mala = $('.lu-mala', el), img = $('.lu-duza', el), blad = $('.lu-blad', el), licznik = $('.lu-gora p', el);
-      const lekko = () => document.body.classList.contains('lekki');
+        <div class="lu-dol">${L.length > 1 ? `<button type="button" class="guzik lu-pokaz">${IKONY.graj}<span>Pokaz</span></button>` : ''}${klucz ? `<button type="button" class="guzik lu-pisz">${IKONY.pisak}${dwaNapisy('', 'Podpis')}</button><button type="button" class="guzik lu-nagraj">${IKONY.mikrofon}${dwaNapisy('', 'Głos')}</button>` : ''}<a href="${pierwsze.album.zdjecia}" target="_blank" rel="noopener noreferrer">${IKONY.zdjecia}${dwaNapisy('Otwórz w Zdjęciach Google', 'Google')}</a>${klucz ? `<button type="button" class="lu-usun">${IKONY.kosz}${dwaNapisy('Usuń zdjęcie', 'Usuń')}</button>` : ''}</div></div>`);
+      const nazwij = (b, t) => { $('.dl', b).textContent = t; b.setAttribute('aria-label', t); };
+      const licznik = $('.lu-kroki p', el), bBlizej = $('.lu-blizej', el), forma = $('.lu-forma', el), pisz = $('.lu-pisz', el);
       kotwica = { ...kotwica, film: pierwsze.id }; // po obrocie i zamknięciu wraca strona z tym zdjęciem
       // rozmiar pod ekran: stary laptop nie musi dekodować pełnego zdjęcia z aparatu
       const bok = Math.min(2048, Math.ceil(Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) / 320) * 320);
-      const adres = (f) => `${f.baza}=w${bok}-h${bok}`;
-      // miniatura z kartki jest już wczytana, więc widać ją od razu
       const naKartce = (f) => [...scena.querySelectorAll(`[data-film="${f.id}"] .mini`)].find((m) => { const r = m.getBoundingClientRect(); return r.width && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; });
-      let i = pierwsze.n, zegar = 0;
-      const napis = $('.lu-podpis', el), forma = $('.lu-forma', el), pisz = $('.lu-pisz', el);
-      let pisze = false, trwaPokaz = null, zamkniete = false;
-      const wymierz = () => {
-        const f = L[i], a = (f.w && f.h) ? f.w / f.h : img.naturalWidth ? img.naturalWidth / img.naturalHeight : 4 / 3;
-        const bokiem = ekran.clientWidth > 700 ? 84 : 8, W = Math.max(60, ekran.clientWidth - 2 * bokiem - 20), H = Math.max(60, ekran.clientHeight - 24);
-        let w = Math.round(Math.min(W, H * a)), h = Math.round(w / a), pod = 0, szer = w;
-        // podpis zabiera miejsce zdjęciu od dołu; dwa przebiegi, bo węższa odbitka to więcej linijek
-        for (let n = 0; f.podpis && n < 2; n++) {
-          szer = Math.max(w, Math.min(W, 300)); napis.style.width = `${szer}px`; pod = napis.offsetHeight;
-          w = Math.round(Math.min(W, Math.max(40, H - pod) * a)); h = Math.round(w / a);
+      let i = pierwsze.n, pisze = false, trwaPokaz = null, zamkniete = false;
+      const Z = window.Zblizenie({
+        el, fotki: L, od: i, bok, naKartce, zamknij: () => zamknijOkno(), mozna: () => !pisze && !trwaPokaz,
+        zmiana: (n) => {
+          i = n; licznik.textContent = `${i + 1} z ${L.length}`;
+          $$('[data-krok]', el).forEach((b) => b.setAttribute('aria-disabled', String(!L[i + Number(b.dataset.krok)])));
+          opisz();
+        },
+        zblizono: (tak) => {
+          bBlizej.innerHTML = `${tak ? IKONY.dalej : IKONY.blizej}<span>${tak ? 'Całe zdjęcie' : 'Przybliż'}</span>`;
+          bBlizej.setAttribute('aria-label', tak ? 'Całe zdjęcie' : 'Przybliż');
+          if (tak) { schowajRade(true); if (document.activeElement && document.activeElement.closest('.lu-kroki, .lu-dol, .lu-glos')) bBlizej.focus({ preventScroll: true }); }
         }
-        szer = f.podpis ? Math.max(w, Math.min(W, 300)) : w;
-        if (f.podpis) { napis.style.width = `${szer}px`; pod = napis.offsetHeight; }
-        odbitka.style.setProperty('--pod', `${pod}px`);
-        odbitka.style.width = `${szer + 20}px`; odbitka.style.height = `${h + 20 + pod}px`;
-      };
+      });
       // ---------- nagranie ----------
       const pudlo = $('.lu-glos', el), audio = new Audio(), nagrajB = $('.lu-nagraj', el);
       const ucisz = () => { if (modulGlosu && audio.dataset.id) modulGlosu.then((m) => m.stop(audio), () => {}); else audio.pause(); };
@@ -691,9 +695,9 @@
         ucisz();
         pudlo.hidden = !g;
         pudlo.innerHTML = !g ? '' : `<div class="lu-glos-karta"><button type="button" class="guzik lu-sluchaj">${IKONY.graj}${IKONY.pauza}<span>Posłuchaj ${czasGlosu(g.s)}</span></button><div class="lu-postep" aria-hidden="true"><i></i></div>${mozeZmieniac() ? '<button type="button" class="lu-glos-usun">Usuń nagranie</button>' : ''}</div><p class="lu-glos-stan" role="status"></p>`;
-        if (nagrajB) $('span', nagrajB).textContent = g ? 'Nagraj od nowa' : 'Nagraj głos';
+        if (nagrajB) nazwij(nagrajB, g ? 'Nagraj od nowa' : 'Nagraj głos');
       };
-      const poGlosie = () => { if (el.isConnected) { opiszGlos(); wymierz(); } oznaczGlosy(scena); };
+      const poGlosie = () => { if (el.isConnected) { opiszGlos(); Z.rozmiar(); } oznaczGlosy(scena); };
       pudlo.addEventListener('click', (e) => {
         const f = L[i], g = nagranie(f);
         if (e.target.closest('.lu-glos-usun')) { ucisz(); zGlosem((m) => m.usun(f, poGlosie)); return; }
@@ -703,20 +707,12 @@
         zGlosem((m) => { if (el.isConnected && L[i] === f) return m.graj(pudlo, audio, g); });
       });
       if (nagrajB) nagrajB.addEventListener('click', () => { const f = L[i]; ucisz(); zGlosem((m) => { if (el.isConnected && L[i] === f) m.nagraj(f, poGlosie); }); });
-      const opisz = () => {
-        const f = L[i];
-        opiszGlos();
-        napis.hidden = !f.podpis;
-        $('.lu-tekst', napis).textContent = f.podpis; $('.lu-tekst', napis).scrollTop = 0;
-        $('.lu-skad', napis).innerHTML = `${f.album.nazwa}, ${f.album.dataSlownie}`;
-        if (pisz) pisz.textContent = f.podpis ? 'Popraw podpis' : 'Dodaj podpis';
-      };
+      const opisz = () => { opiszGlos(); if (pisz) nazwij(pisz, L[i].podpis ? 'Popraw podpis' : 'Dodaj podpis'); };
       const usun = $('.lu-usun', el); if (usun) usun.addEventListener('click', () => zapytajUsun(L[i]));
-      odbitka.addEventListener('dblclick', (e) => { if (mozeZmieniac() && !pisze && !e.target.closest('.lu-podpis')) zapytajUsun(L[i]); });
       // ---------- podpis ----------
       const koniecPisania = () => {
         if (!pisze) return;
-        pisze = false; el.classList.remove('pisze'); forma.hidden = true; wymierz();
+        pisze = false; el.classList.remove('pisze'); forma.hidden = true; Z.rozmiar();
         pisz.focus({ preventScroll: true });
       };
       if (forma) {
@@ -724,7 +720,7 @@
         pisz.addEventListener('click', () => {
           pisze = true; el.classList.add('pisze'); forma.hidden = false;
           tekst.value = L[i].podpis; naStronie.checked = L[i].podpisNaStronie;
-          wymierz(); tekst.focus();
+          Z.rozmiar(); tekst.focus();
         });
         $('.lu-anuluj', forma).addEventListener('click', koniecPisania);
         tekst.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('.lu-zapisz', forma).click(); } });
@@ -737,34 +733,19 @@
             ustawPodpis(f, a.podpisy[f.klucz]);
             przelicz(a); // strona pod spodem przebuduje się po zamknięciu powiększenia
             window.ALBUM.zmien({ co: 'podpis', album: a.adres, zdjecie: f.klucz, t, s }, powiedz);
-            opisz();
+            opisz(); Z.opisz();
           }
           koniecPisania();
         });
       }
-      const wczytaj = () => { img.src = adres(L[i]); };
-      const pokaz = (zwloka = 0) => {
-        const f = L[i], m = naKartce(f), z = m && m.querySelector('img');
-        blad.hidden = true; img.classList.remove('jest'); img.removeAttribute('src');
-        const src = z ? z.currentSrc || z.src : `${f.baza}=w640`;
-        if (mala.getAttribute('src') !== src) mala.src = src;
-        img.alt = `Zdjęcie ${i + 1} z ${L.length}`; licznik.textContent = `${i + 1} z ${L.length}`;
-        $$('[data-krok]', el).forEach((b) => b.setAttribute('aria-disabled', String(!L[i + Number(b.dataset.krok)])));
-        opisz(); wymierz(); clearTimeout(zegar); if (zwloka) zegar = setTimeout(wczytaj, zwloka); else wczytaj();
-      };
-      const krok = (o) => { if (!pisze && L[i + o]) { i += o; pokaz(); if (!bezRuchu.matches) odbitka.animate([{ opacity: .3, transform: `translateX(${o * (lekko() ? 0 : 24)}px)` }, { opacity: 1, transform: 'none' }], { duration: lekko() ? 100 : 180, easing: 'ease-out' }); } };
-      img.addEventListener('error', () => { if (img.getAttribute('src')) blad.hidden = false; });
-      img.addEventListener('load', () => {
-        const to = img.src; (img.decode ? img.decode() : Promise.resolve()).catch(() => {}).then(() => { if (img.src === to) img.classList.add('jest'); });
-        if (!(L[i].w && L[i].h)) wymierz();
-        for (const o of [1, -1]) if (L[i + o]) { const n = new Image(); n.referrerPolicy = 'no-referrer'; n.src = adres(L[i + o]); }
-      });
-      $$('[data-krok]', el).forEach((b) => b.addEventListener('click', () => krok(Number(b.dataset.krok))));
+      $$('[data-krok]', el).forEach((b) => b.addEventListener('click', () => Z.krok(Number(b.dataset.krok))));
+      bBlizej.addEventListener('click', () => Z.przelacz());
       // ten nasłuch stoi przed tym z otworzOkno, więc Escape w trakcie pisania tylko anuluje pisanie
       el.addEventListener('keydown', (e) => {
         if (pisze) { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); koniecPisania(); } return; }
+        if (!trwaPokaz && Z.klawisz(e)) { e.preventDefault(); return; }
         const o = { ArrowLeft: -1, ArrowRight: 1, PageUp: -1, PageDown: 1 }[e.key];
-        if (o) { e.preventDefault(); if (trwaPokaz) trwaPokaz.krok(o); else krok(o); }
+        if (o) { e.preventDefault(); if (trwaPokaz) trwaPokaz.krok(o); else Z.krok(o); }
       });
       // ---------- pokaz zdjęć ----------
       const bPokaz = $('.lu-pokaz', el);
@@ -777,49 +758,44 @@
         if (pelny) try { const p = pelny.call(el); if (p) p.catch(() => {}); } catch { /* bez pełnego ekranu */ }
         try {
           const m = await import('./pokaz.js?v=46');
-          if (!zamkniete) trwaPokaz = m.pokaz({ el, fotki: L, od: i, adres, ikony: IKONY, zamknij: () => zamknijOkno(), zmiana: (n) => { i = n; } });
+          if (!zamkniete) trwaPokaz = m.pokaz({ el, fotki: L, od: i, adres: (f) => `${f.baza}=w${bok}-h${bok}`, ikony: IKONY, zamknij: () => zamknijOkno(), zmiana: (n) => { i = n; } });
         } catch {
           if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
           powiedz('Nie udało się wczytać pokazu. Sprawdź internet.');
         }
         laduje = false;
       });
-      let x0 = null;
-      ekran.addEventListener('touchstart', (e) => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
-      ekran.addEventListener('touchend', (e) => { const dx = x0 === null ? 0 : e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) krok(dx < 0 ? 1 : -1); x0 = null; });
       $('.lu-zamknij', el).addEventListener('click', zamknijOkno);
-      ekran.addEventListener('click', (e) => { if (e.target === ekran && !pisze) zamknijOkno(); }); // dotknięcie tła obok zdjęcia zamyka
-      // zdjęcie wyrasta ze swojego miejsca na kartce i tam wraca; tylko transform i opacity
-      const skad = (m) => {
-        const r = m.getBoundingClientRect(), d = odbitka.getBoundingClientRect(), s = Math.max(r.width / d.width, r.height / d.height);
-        return `translate(${r.left + r.width / 2 - d.left - d.width / 2}px, ${r.top + r.height / 2 - d.top - d.height / 2}px) scale(${s})`;
+      // ---------- rada przy pierwszych razach, dopóki ktoś nie przybliży ----------
+      const RADA = 'album-rada';
+      let rada = null, ileRad = 0; try { ileRad = Number(localStorage.getItem(RADA)) || 0; } catch { ileRad = 9; }
+      const schowajRade = (naDobre) => {
+        if (naDobre) try { localStorage.setItem(RADA, 9); } catch { /* tryb prywatny */ }
+        if (rada) { const r = rada; rada = null; r.classList.remove('jest'); setTimeout(() => r.remove(), 400); }
       };
-      const naRozmiar = () => { el.classList.toggle('ciasno', el.clientHeight < 430); if (el.isConnected) wymierz(); };
+      if (ileRad < 3) {
+        rada = wezel(`<p class="lu-rada">${matchMedia('(hover: none)').matches ? 'Dotknij zdjęcia, żeby je przybliżyć' : 'Kliknij zdjęcie, żeby je przybliżyć'}</p>`);
+        $('.lu-pole', el).append(rada);
+        setTimeout(() => { if (rada) { rada.classList.add('jest'); try { localStorage.setItem(RADA, ileRad + 1); } catch { /* tryb prywatny */ } } }, 700);
+        setTimeout(schowajRade, 5200);
+      }
+      const naRozmiar = () => { el.classList.toggle('ciasno', el.clientHeight < 430); if (el.isConnected) Z.rozmiar(); };
       addEventListener('resize', naRozmiar);
       // klawiatura iPhone'a zmniejsza okno bez zdarzenia „resize”
       const straznik = window.ResizeObserver && new ResizeObserver(naRozmiar);
-      if (straznik) straznik.observe(ekran);
+      if (straznik) straznik.observe($('.lu-pole', el));
       film = true; // obrót ekranu przebuduje album dopiero po zamknięciu
       otworzOkno(el, async () => {
-        removeEventListener('resize', naRozmiar); clearTimeout(zegar); if (straznik) straznik.disconnect();
+        removeEventListener('resize', naRozmiar); if (straznik) straznik.disconnect();
         ucisz(); zamkniete = true; const poPokazie = !!trwaPokaz; if (trwaPokaz) trwaPokaz.koniec();
         film = false; przebuduj();
         const g = $(`[data-film="${pierwsze.id}"]`, scena); if (g) g.focus({ preventScroll: true });
-        const m = !poPokazie && !bezRuchu.matches && !lekko() && naKartce(L[i]); // po pokazie ekran dopiero wraca do rozmiaru
-        if (m) {
-          const opcje = { duration: 220, easing: 'cubic-bezier(.3,.1,.2,1)', fill: 'forwards' };
-          for (const x of $$('.lu-tlo, .lu-gora, .lu-dol, .lu-strzalka', el)) x.animate([{ opacity: 0 }], opcje);
-          await odbitka.animate([{ transform: 'none' }, { transform: skad(m) }], opcje).finished;
-        } else await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: bezRuchu.matches ? 80 : 140, fill: 'forwards' }).finished;
+        await Z.odloz(!poPokazie); // po pokazie ekran dopiero wraca do rozmiaru
       });
-      document.fonts.load('26px Caveat', 'Zażółć').then(() => { if (el.isConnected) wymierz(); }, () => {});
-      const zrodlo = naKartce(pierwsze);
-      pokaz(bezRuchu.matches ? 0 : 280); $('.lu-zamknij', el).focus({ preventScroll: true });
-      if (bezRuchu.matches || !zrodlo) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
-      else {
-        for (const x of $$('.lu-tlo, .lu-gora, .lu-dol, .lu-strzalka', el)) x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: lekko() ? 120 : 260 });
-        odbitka.animate(lekko() ? [{ opacity: .4, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }] : [{ transform: skad(zrodlo) }, { transform: 'none' }], { duration: lekko() ? 120 : 260, easing: 'cubic-bezier(.2,.75,.25,1)' });
-      }
+      bBlizej.innerHTML = `${IKONY.blizej}<span>Przybliż</span>`; bBlizej.setAttribute('aria-label', 'Przybliż');
+      naRozmiar(); Z.otworz();
+      document.fonts.load('26px Caveat', 'Zażółć').then(() => { if (el.isConnected && !zamkniete && L[i].podpis) Z.opisz(); }, () => {});
+      $('.lu-zamknij', el).focus({ preventScroll: true });
     }
 
     // „Do druku”: tylko na komputerze, przy spisie treści; kod dociągany dopiero po kliknięciu
