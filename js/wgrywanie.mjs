@@ -3,8 +3,8 @@
    o miejscu zrobienia) i szyfrowane własnym losowym kluczem, a dopiero potem wysyłane. Klucze zdjęć leżą w dane.json,
    więc zdjęcia chroni dopiero hasło albumu. Bez hasła też można wgrywać (decyzja właściciela), ale takie zdjęcia da się
    odczytać, także później z historii repozytorium: przy włączaniu hasła potrzebne są dla nich nowe klucze i czysta historia. */
-import { zajete, LIMIT, kluczFotki } from './zloz.mjs?v=59';
-import { Blad, b64u, zB64u, losoweId, wyslijBajty, zapiszPliki, zmienHaslo } from './zapis.mjs?v=59';
+import { zajete, LIMIT, kluczFotki } from './zloz.mjs?v=60';
+import { Blad, b64u, zB64u, losoweId, wyslijBajty, zapiszPliki, zmienHaslo } from './zapis.mjs?v=60';
 
 const DUZA = 2048, MALA = 640, PACZKA = 25, NARAZ = 2;
 const OBRAZ = /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i;
