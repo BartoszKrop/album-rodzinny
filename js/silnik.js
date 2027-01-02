@@ -366,7 +366,7 @@
       }
     }
 
-    // ---------- gdzie jestem: nazwa albumu i numer strony, a po dotknięciu pasek z miniaturami stron ----------
+    // ---------- gdzie jestem: nazwa albumu i rok, a po dotknięciu pasek z miniaturami stron ----------
     const gdzie = wezel('<button type="button" class="gdzie" data-akcja="strony" aria-haspopup="dialog" hidden><span class="gd-nazwa"></span><span class="gd-nr"></span></button>');
     $('#pasek').append(gdzie);
     const stronyTego = (w) => widoki.filter((x) => x.rodzaj === 'album' && x.album === w.album);
@@ -374,8 +374,8 @@
       const S = w.rodzaj === 'album' ? stronyTego(w) : [];
       gdzie.hidden = S.length < 2; if (gdzie.hidden) return;
       const nr = `${S.indexOf(w) + 1} z ${S.length}`;
-      $('.gd-nazwa', gdzie).textContent = w.album.surowaNazwa; $('.gd-nr', gdzie).textContent = nr;
-      gdzie.setAttribute('aria-label', `${w.album.surowaNazwa}, strona ${nr}. Pokaż wszystkie strony`);
+      $('.gd-nazwa', gdzie).textContent = w.album.surowaNazwa; $('.gd-nr', gdzie).textContent = w.album.rok || nr; // bez roku (Ulubione) zostaje numer, żeby przycisk nie był pusty
+      gdzie.setAttribute('aria-label', `${w.album.surowaNazwa}${w.album.rok ? ` ${w.album.rok}` : ''}, strona ${nr}. Pokaż wszystkie strony`);
     }
     // malutka miniatura: dużo mniejszy plik niż na stronie, chyba że ten ze strony już jest
     const adresMaly = (f) => (f.foto && !doczytane.has(f.id) ? `${f.baza}=w200-h200` : adresMini(f));
