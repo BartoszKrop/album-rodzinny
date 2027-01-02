@@ -1,8 +1,8 @@
 /* „Kopia zapasowa” w ukrytych ustawieniach, tylko na komputerze: zdjęcia wszystkich albumów, podpisy, układ stron,
    własne znaczki i nagrania głosu trafiają do jednego folderu (Chrome, Edge) albo do pliku ZIP (pozostałe przeglądarki).
    Zdjęcia idą prosto z Google (albo z wgranych, zaszyfrowanych plików) na dysk tego komputera. Filmy zostają na YouTube, w kopii są ich tytuły i odnośniki. */
-import { zB64 } from './zapis.mjs?v=61';
-import { bajtyNagrania } from './glos.mjs?v=61';
+import { zB64 } from './zapis.mjs?v=62';
+import { bajtyNagrania } from './glos.mjs?v=62';
 
 const NARAZ = 4, CZESC = 3.5e9; // zwykły ZIP kończy się na 4 GB, potem zaczynamy następny plik
 const ROZSZERZENIA = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'heic', 'image/heif': 'heic', 'image/avif': 'avif', 'audio/mp4': 'm4a', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3' };

@@ -1,8 +1,8 @@
 /* „Wyślij” jeden album. Kopia samego albumu, zaszyfrowana osobnym losowym kluczem, leży w wyslane/<id>.json.
    Klucz jest w linku po znaku „#”, więc nie trafia do serwera. Link otwiera tylko ten album, także wtedy,
    gdy cały album ma hasło. Id i klucz zapamiętane w a.link, więc ponowne „Wyślij” daje ten sam link. */
-import { kopiaAlbumu } from './zloz.mjs?v=61';
-import { Blad, b64u, zB64u, losoweId, zamknij, otworz, czytajPlik, wyslijPlik, usunPlik, powtarzaj, poKolei, kopie, najnowsze, zmienDlaWszystkich, zastosuj, nalozKolejke } from './zapis.mjs?v=61';
+import { kopiaAlbumu } from './zloz.mjs?v=62';
+import { Blad, b64u, zB64u, losoweId, zamknij, otworz, czytajPlik, wyslijPlik, usunPlik, powtarzaj, poKolei, kopie, najnowsze, zmienDlaWszystkich, zastosuj, nalozKolejke } from './zapis.mjs?v=62';
 
 const sciezka = (id) => `wyslane/${id}.json`;
 

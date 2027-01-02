@@ -2,7 +2,7 @@
    dane.json prosto z repozytorium, więc dwa urządzenia nie nadpisują sobie nawzajem pracy. Operacje, których nie
    udało się wysłać, czekają na tym urządzeniu (zaszyfrowane) i idą przy następnej okazji.
    Klucz GitHuba leży tylko w pamięci przeglądarki i jest wysyłany wyłącznie do api.github.com. */
-import { porownaj } from './zloz.mjs?v=61';
+import { porownaj } from './zloz.mjs?v=62';
 
 const REPO = 'https://api.github.com/repos/BartoszKrop/album-rodzinny/';
 export const KLUCZ = 'album-token';
@@ -70,7 +70,7 @@ export const poKolei = (robota) => { const w = poprzednia.then(robota); poprzedn
 export function kopie(surowy) {
   try { localStorage.setItem(KOPIE, '1'); } catch { /* tryb prywatny */ }
   return poKolei(async () => {
-    await (await import('./wyslij.mjs?v=61')).odswiezKopie(surowy);
+    await (await import('./wyslij.mjs?v=62')).odswiezKopie(surowy);
     try { localStorage.removeItem(KOPIE); } catch { /* tryb prywatny */ }
   });
 }

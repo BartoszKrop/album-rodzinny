@@ -2,11 +2,11 @@
    Kto ma klucz GitHuba do tego repozytorium, zapisuje zmiany dla całej rodziny. Klucz leży tylko w pamięci
    przeglądarki na jego urządzeniu i jest wysyłany wyłącznie do api.github.com. Bez klucza nic nie da się zmienić
    na stronie; „Odśwież” działa wtedy tylko na tym urządzeniu. */
-import { porownaj, czytajDate, przeniesPola } from './zloz.mjs?v=61';
-import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj, usunPlik, zapiszPliki } from './zapis.mjs?v=61';
-import { sekcjaPlikow, sekcjaHasla, sekcjaGoogle } from './wgrywanie.mjs?v=61';
-import { sekcjaWgran, naLata, rozdziel } from './wgrania.mjs?v=61';
-import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=61';
+import { porownaj, czytajDate, przeniesPola } from './zloz.mjs?v=62';
+import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj, usunPlik, zapiszPliki } from './zapis.mjs?v=62';
+import { sekcjaPlikow, sekcjaHasla, sekcjaGoogle } from './wgrywanie.mjs?v=62';
+import { sekcjaWgran, naLata, rozdziel } from './wgrania.mjs?v=62';
+import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=62';
 
 // ---------- rozpoznawanie linku i łączenie z istniejącym albumem ----------
 export function rozpoznaj(tekst) {
@@ -283,6 +283,6 @@ export function ustawienia(otwarty, zapiszTutaj) {
   $('.zamknij').addEventListener('click', zamknij);
   $('.tlo').addEventListener('click', zamknij);
   // kopia na dysk ma sens tylko na komputerze
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches) import('./kopia.mjs?v=61').then((m) => miejsceKopii.append(m.kopia(() => dane)), () => {});
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) import('./kopia.mjs?v=62').then((m) => miejsceKopii.append(m.kopia(() => dane)), () => {});
   window.Silnik.otworzOkno(okno, poZamknieciu); rysuj(); $('h2').focus();
 }
