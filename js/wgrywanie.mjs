@@ -2,7 +2,7 @@
    Repozytorium jest publiczne, więc zdjęcie najpierw tutaj, w przeglądarce, jest zmniejszane (przy okazji traci dane
    o miejscu zrobienia) i szyfrowane własnym losowym kluczem, a dopiero potem wysyłane. Klucze zdjęć leżą w dane.json,
    dlatego bez hasła albumu wgrywanie jest wyłączone: inaczej każdy mógłby je odczytać, także później, z historii. */
-import { Blad, b64u, losoweId, wyslijBajty, zapiszPliki, zmienHaslo } from './zapis.mjs?v=54';
+import { Blad, b64u, losoweId, wyslijBajty, zapiszPliki, zmienHaslo } from './zapis.mjs?v=55';
 
 const DUZA = 2048, MALA = 640, PACZKA = 25, NARAZ = 2, LIMIT = 950e6; // strona na GitHubie mieści 1 GB, zostawiamy zapas na resztę albumu
 const OBRAZ = /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i;
