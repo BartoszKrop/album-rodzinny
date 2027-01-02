@@ -18,7 +18,7 @@ window.Pliki = (() => {
     } catch (b) {
       if (window.crypto && crypto.subtle && b.name === 'OperationError') throw b; // uszkodzony plik
       // starszy tablet bez crypto.subtle
-      if (!window.Zapas) await new Promise((ok, zle) => { const s = document.createElement('script'); s.src = 'js/krypto.js?v=57'; s.onload = ok; s.onerror = zle; document.body.append(s); });
+      if (!window.Zapas) await new Promise((ok, zle) => { const s = document.createElement('script'); s.src = 'js/krypto.js?v=58'; s.onload = ok; s.onerror = zle; document.body.append(s); });
       return window.Zapas.bajty(k, iv(mala), dane);
     }
   }
