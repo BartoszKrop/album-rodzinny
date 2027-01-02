@@ -4,13 +4,13 @@
    więc zdjęcia chroni dopiero hasło albumu. Bez hasła też można wgrywać (decyzja właściciela), ale takie zdjęcia da się
    odczytać, także później z historii repozytorium: przy włączaniu hasła potrzebne są dla nich nowe klucze i czysta historia. */
 import { zajete, LIMIT, kluczFotki } from './zloz.mjs?v=61';
+import { odmien, dataZdjec, innyRok } from './wgrania.mjs?v=61';
 import { Blad, b64u, zB64u, losoweId, wyslijBajty, zapiszPliki, zmienHaslo } from './zapis.mjs?v=61';
 
 const DUZA = 2048, MALA = 640, PACZKA = 25, NARAZ = 2;
 const OBRAZ = /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i;
 const el = (tag, cechy = {}, ...dzieci) => { const e = Object.assign(document.createElement(tag), cechy); e.append(...dzieci); return e; };
 const czekaj = (ms) => new Promise((r) => setTimeout(r, ms));
-const odmien = (n) => `${n} ${n === 1 ? 'zdjęcie' : n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? 'zdjęcia' : 'zdjęć'}`;
 
 // ---------- pliki z dysku ----------
 // data zrobienia z EXIF jako milisekundy „bez strefy”; 0, gdy jej nie ma
@@ -119,7 +119,7 @@ async function cierpliwie(robota, powiedz, trwa) {
 async function wgraj({ otwarty, dane, wybrane, znajdz, postep, powiedz, trwa, poPaczce }) {
   const cel = znajdz(JSON.parse(JSON.stringify(dane)), losoweId()), jest = cel.pliki.f.filter((z) => z[3]), mam = new Set(jest.map((z) => z[7])), id0 = cel.pliki.id;
   const wynik = { ile: 0, byly: 0, zle: [], pelno: false };
-  let miejsce = LIMIT - zajete(dane), zrobione = 0;
+  let miejsce = LIMIT - zajete(dane), zrobione = 0; const chwila = Date.now(); // wspólna dla całego wgrania, żeby dało się je cofnąć (js/wgrania.mjs)
   for (let i = 0; i < wybrane.length && trwa() && !wynik.pelno; i += PACZKA) {
     const czesc = wybrane.slice(i, i + PACZKA), gotowe = []; let n = 0;
     const praca = async () => {
@@ -135,7 +135,7 @@ async function wgraj({ otwarty, dane, wybrane, znajdz, postep, powiedz, trwa, po
         if (p.razem.length > miejsce) { wynik.pelno = true; break; }
         miejsce -= p.razem.length; mam.add(skrot); jest.push(['', 0, 0, '', 0, 0, czas, skrot, p.slad]);
         const id = losoweId(), sha = await cierpliwie(() => wyslijBajty(p.razem), powiedz, trwa);
-        gotowe.push({ nr, sha, wpis: [id, p.w, p.h, p.k, p.mala, p.duza, czas, skrot, p.slad] });
+        gotowe.push({ nr, sha, wpis: [id, p.w, p.h, p.k, p.mala, p.duza, czas, skrot, p.slad, chwila] });
         postep(++zrobione);
       }
     };
@@ -147,7 +147,7 @@ async function wgraj({ otwarty, dane, wybrane, znajdz, postep, powiedz, trwa, po
         a.pliki.f.push(...gotowe.map((g) => g.wpis).filter((z) => !sa.has(z[0])));
       }), powiedz, () => true);
       wynik.ile += gotowe.length;
-      await poPaczce(w);
+      await poPaczce(w, id0);
     }
     if (blad) throw blad.reason;
   }
@@ -176,7 +176,17 @@ export function sekcjaPlikow(u) {
   const pola = u.polaAlbumu({ nazwa: '', rok: '', miesiac: 0 }), wyslij = el('button', { type: 'submit', className: 'guzik' });
   const pasek = el('progress', { hidden: true, max: 1, value: 0 }), stan = el('p', { className: 'wg-stan' }), stop = el('button', { type: 'button', className: 'odlacz przerwij', textContent: 'Przerwij', hidden: true });
   stan.setAttribute('role', 'status'); pasek.setAttribute('aria-label', 'Postęp wgrywania');
-  const forma = el('form', { noValidate: true, hidden: true }, el('label', {}, el('span', { textContent: 'Do którego albumu' }), dokad), pola.el, wyslij);
+  const pytanie = el('div', { className: 'wg-pytanie', hidden: true }); pytanie.setAttribute('role', 'alert');
+  const forma = el('form', { noValidate: true, hidden: true }, el('label', {}, el('span', { textContent: 'Do którego albumu' }), dokad), pola.el, pytanie, wyslij);
+  // pytanie w miejscu przycisku „Wgraj”; zmiana czegokolwiek w formularzu je odwołuje
+  let odpowiedz = null;
+  const bezPytania = (co = null) => { const f = odpowiedz; odpowiedz = null; pytanie.hidden = true; wyslij.hidden = false; if (f) f(co); };
+  const zapytaj = (tekst, ...wybory) => new Promise((ok) => {
+    bezPytania(); odpowiedz = ok; wyslij.hidden = true; pytanie.hidden = false;
+    pytanie.replaceChildren(el('p', { textContent: tekst }), el('div', { className: 'wg-guziki' }, ...wybory.map(([napis, co], i) => el('button', { type: 'button', className: i ? 'guzik drugi' : 'guzik', textContent: napis, onclick: () => bezPytania(co) }))));
+    pytanie.scrollIntoView({ block: 'nearest' }); pytanie.querySelector('button').focus({ preventScroll: true });
+  });
+  forma.addEventListener('input', () => bezPytania());
   const mb = Math.round(zajete(dane) / 1e6); // niżej 28e6 to sto zdjęć po 280 KB, tyle średnio zajmuje jedno z dużą i małą wersją
   sekcja.append(wybor, el('p', { textContent: `Zdjęcia zmniejszą się na tym urządzeniu, zanim trafią na GitHub. Oryginały zachowaj u siebie. ${dane.haslo ? '' : 'Album nie ma hasła, więc zobaczy je każdy, kto zna jego adres. '}Zajęte: ${mb} MB z ${Math.round(LIMIT / 1e6)} MB, zmieści się jeszcze około ${Math.max(0, Math.floor((LIMIT - zajete(dane)) / 28e6) * 100)} zdjęć.` }), ...rada, pliki, folder, forma, pasek, stan, stop);
   /* Podpowiedź, dokąd: folder o nazwie istniejącego albumu do tego albumu, folder z inną nazwą do nowego,
@@ -185,6 +195,7 @@ export function sekcjaPlikow(u) {
   const podpowiedz = (nazwa) => {
     let i = -1;
     if (doAlbumu) i = dane.albumy.indexOf(doAlbumu); else if (nazwa) { const r = u.rozbierz(nazwa); i = dane.albumy.findIndex((a) => u.pasuje(a, r)); } else try { i = dane.albumy.findIndex((a) => a.pliki && a.pliki.id === localStorage.getItem(OSTATNI)); } catch { /* tryb prywatny */ }
+    if (i >= 0 && !doAlbumu && !nazwa && innyRok(dane.albumy[i], wybrane.map((x) => x.czas))) i = -1; // zdjęcia z innego roku to pewnie inny album
     dokad.value = i < 0 ? '' : String(i); pola.el.hidden = i >= 0;
   };
   dokad.onchange = () => { pola.el.hidden = !!dokad.value; };
@@ -195,7 +206,8 @@ export function sekcjaPlikow(u) {
     if (!obrazy.length) { wybrane = []; forma.hidden = true; stan.textContent = 'Nie ma tu żadnych zdjęć.'; return; }
     stan.textContent = 'Oglądam pliki…';
     wybrane = await ulozone(obrazy);
-    if (nazwa) pola.ustaw(u.rozbierz(nazwa));
+    bezPytania();
+    const n = nazwa ? u.rozbierz(nazwa) : { nazwa: '' }; pola.ustaw(n.rok ? n : { ...n, ...dataZdjec(wybrane.map((x) => x.czas)) });
     podpowiedz(nazwa);
     stan.textContent = ''; forma.hidden = false; wyslij.textContent = `Wgraj ${odmien(wybrane.length)}`;
     forma.scrollIntoView({ block: 'nearest' });
@@ -216,9 +228,17 @@ export function sekcjaPlikow(u) {
     if (trwa || !wybrane.length) return;
     const stary = dokad.value && dane.albumy[+dokad.value]; let nowy = null;
     if (!stary) { try { nowy = { ...u.sprawdz(pola.wartosci()), zdjecia: null, filmy: [], wlasne: true }; } catch (b) { stan.textContent = b.message; pola.el.querySelector('input').focus(); return; } }
+    const czasy = wybrane.map((x) => x.czas), zly = innyRok(stary || nowy, czasy);
+    let doniego = stary, osobny = false;
+    if (nowy) {
+      const jest = dane.albumy.find((a) => u.pasuje(a, nowy));
+      if (jest) { const o = await zapytaj(`Masz już album „${u.opis(jest)}”. Dodać te zdjęcia do niego czy zrobić osobny album?`, ['Dodaj do niego', 'tam'], ['Zrób osobny', 'osobny'], ['Wróć', null]); if (!o) return; if (o === 'tam') doniego = jest; else osobny = true; }
+    }
+    if (zly && !await zapytaj(`Te zdjęcia są z ${zly}, a album jest z ${(stary || nowy).rok}. Wgrać je tam mimo to?`, ['Wróć i popraw', null], ['Wgraj mimo to', 'tak'])) { (stary ? dokad : pola.el.querySelectorAll('input')[1]).focus(); return; }
+    if (trwa) return;
     const znajdz = (d, id) => {
-      let a = d.albumy.find((x) => x.pliki && x.pliki.id === id) || d.albumy.find((x) => (stary ? u.tenSam(x, stary) : u.pasuje(x, nowy)));
-      if (!a) { if (stary) throw new Blad('Tego albumu już nie ma.'); a = JSON.parse(JSON.stringify(nowy)); d.albumy.push(a); }
+      let a = d.albumy.find((x) => x.pliki && x.pliki.id === id) || (doniego ? d.albumy.find((x) => u.tenSam(x, doniego)) : osobny ? null : d.albumy.find((x) => u.pasuje(x, nowy)));
+      if (!a) { if (doniego) throw new Blad('Tego albumu już nie ma.'); a = JSON.parse(JSON.stringify(nowy)); d.albumy.push(a); }
       a.pliki = a.pliki || { id, f: [] };
       return a;
     };
@@ -228,14 +248,14 @@ export function sekcjaPlikow(u) {
       try {
         const w = await wgraj({
           otwarty: u.otwarty, dane: u.dane(), wybrane, znajdz, trwa: () => trwa,
-          poPaczce: async (x) => { await u.przyjmij(x); try { localStorage.setItem(OSTATNI, znajdz(JSON.parse(JSON.stringify(x.dane)), '').pliki.id); } catch { /* tryb prywatny */ } }, powiedz: (t) => { stan.textContent = t; },
+          poPaczce: async (x, id) => { await u.przyjmij(x); try { localStorage.setItem(OSTATNI, id); } catch { /* tryb prywatny */ } }, powiedz: (t) => { stan.textContent = t; },
           postep: (n) => { pasek.value = n; if (trwa) stan.textContent = `Wgrywam ${n} z ${wybrane.length}… Nie zamykaj tej strony.`; }
         });
         const t = [trwa ? `Gotowe, wgrane: ${w.ile}.` : `Przerwane, wgrane: ${w.ile}. Żeby dokończyć, wybierz te same zdjęcia jeszcze raz.`];
         if (w.byly) t.push(`Pominięte, bo już są w tym albumie: ${w.byly}.`);
         if (w.zle.length) t.push(`Nie udało się odczytać: ${w.zle.slice(0, 5).join(', ')}${w.zle.length > 5 ? ` i ${w.zle.length - 5} innych` : ''}.`);
         if (w.pelno) t.push('Skończyło się miejsce na stronie.');
-        if (w.ile) t.push('Tutaj zobaczysz je po zamknięciu ustawień, inni za kilka minut.');
+        if (w.ile) t.push('Tutaj zobaczysz je po zamknięciu ustawień, inni za kilka minut. Pomyłkę cofniesz w „Ostatnie wgrania”.');
         return t.join(' ');
       } finally { trwa = false; stop.hidden = pasek.hidden = true; removeEventListener('beforeunload', pilnuj); if (ekran) ekran.release().catch(() => {}); }
     });

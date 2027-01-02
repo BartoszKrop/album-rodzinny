@@ -5,6 +5,7 @@
 import { porownaj, czytajDate, przeniesPola } from './zloz.mjs?v=61';
 import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj, usunPlik, zapiszPliki } from './zapis.mjs?v=61';
 import { sekcjaPlikow, sekcjaHasla, sekcjaGoogle } from './wgrywanie.mjs?v=61';
+import { sekcjaWgran, naLata, rozdziel } from './wgrania.mjs?v=61';
 import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=61';
 
 // ---------- rozpoznawanie linku i łączenie z istniejącym albumem ----------
@@ -247,6 +248,10 @@ export function ustawienia(otwarty, zapiszTutaj) {
         }, 'odlacz grozny');
         odlaczanie.push(b);
       }
+      const l = naLata(a);
+      if (l.length) odlaczanie.unshift(guzik(`Rozdziel na lata: ${l.map(([r, n]) => `${r} (${n})`).join(', ')}`, async () => {
+        if (await zrob('Rozdzielam…', async () => { let nowe = []; await przyjmij(await zapiszPliki(otwarty.surowy, [], (d) => { nowe = rozdziel(d, a.pliki.id).map(opis); })); return `Rozdzielone. Osobno jest teraz: „${nowe.join('”, „')}”. Inni zobaczą to za kilka minut.`; })) rysuj();
+      }, 'odlacz'));
       spis.append(wiersz);
     }
     if (usuniete.length) {
@@ -269,7 +274,7 @@ export function ustawienia(otwarty, zapiszTutaj) {
     albumy.push(el('div', { className: 'odswiez' }, ...(token()
       ? [el('p', { textContent: 'Sprawdza, czy w playlistach i albumach z linków przybyło coś nowego.' }), guzik('Odśwież albumy', async () => { if (await zrob('Sprawdzam YouTube…', dlaWszystkich((d) => odswiezWszystko(d, odczyt), true))) rysuj(); }, 'guzik drugi')]
       : [el('p', { textContent: 'Sprawdza, czy w playlistach przybyło coś nowego. Zmiana będzie widoczna tylko na tym urządzeniu.' }), guzik('Odśwież filmy', () => zrob('Sprawdzam YouTube…', tylkoTutaj), 'guzik drugi bez-klucza')])));
-    tresc.append(grupa('Dodaj zdjęcia i filmy', wgrywanie.el, zLinku), grupa(`Albumy (${dane.albumy.length})`, ...albumy), grupa('Kopie i hasło', sekcjaGoogle(u), miejsceKopii, sekcjaHasla(u)),
+    tresc.append(grupa('Dodaj zdjęcia i filmy', wgrywanie.el, sekcjaWgran(u), zLinku), grupa(`Albumy (${dane.albumy.length})`, ...albumy), grupa('Kopie i hasło', sekcjaGoogle(u), miejsceKopii, sekcjaHasla(u)),
       grupa('To urządzenie', przewracanie, ...(token() ? [el('div', { className: 'usun-klucz' }, el('p', { textContent: 'Klucz z GitHuba jest zapisany. Bez niego nic tu nie zmienisz.' }), guzik('Usuń klucz', () => { localStorage.removeItem(KLUCZ); stan.textContent = 'Klucz usunięty.'; rysuj(); }, 'odlacz grozny'))] : [])));
   }
 

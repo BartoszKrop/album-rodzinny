@@ -84,3 +84,10 @@
   .ustawienia .wg-guziki .guzik, .ustawienia form > .guzik { flex: 1 1 auto; }
   .ustawienia .panel > ul > li > span { flex-basis: 100%; }
 }
+
+/* ostatnie wgrania i pytanie przed dołożeniem do istniejącego albumu */
+.ustawienia .wgrania li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 0; border-top: 1px solid var(--linia); }
+.ustawienia .wgrania li > span { flex: 1 0 100%; }
+.ustawienia small { display: block; font-size: 15px; font-weight: 400; color: var(--szary); }
+.ustawienia .wg-pytanie { padding: 14px; background: #fff8e6; border: 1px solid #e2c673; border-radius: 8px; }
+.ustawienia .wg-pytanie p { margin: 0 0 12px; color: var(--tekst); }

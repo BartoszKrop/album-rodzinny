@@ -6,7 +6,7 @@ const P = 'album-rodzinny-', SKORUPA = `${P}pliki-${WERSJA}`, DANE = `${P}dane`,
 const LIMIT = { jawne: 1500, zakryte: 400 }; // „zakrytą” odpowiedź (bez zgody Google na odczyt) Chrome liczy po kilka MB, więc trzymamy ich mniej
 const V = `?v=${WERSJA}`;
 const css = ['album', 'ogladanie', 'strona', 'ozdabianie', 'wyslij', 'narzedzia', 'ustawienia'].map((n) => `css/${n}.css${V}`);
-const js = ['brama.js', 'krypto.js', 'pliki.js', 'zblizenie.js', 'silnik.js', 'album.js', 'lupka.js', 'ozdabianie.js', 'narzedzia.js', 'pokaz.js', 'zapis.mjs', 'zloz.mjs', 'glos.mjs', 'ustawienia.mjs', 'odswiez.mjs', 'wyslij.mjs', 'kopia.mjs', 'wgrywanie.mjs'].map((n) => `js/${n}${V}`);
+const js = ['brama.js', 'krypto.js', 'pliki.js', 'zblizenie.js', 'silnik.js', 'album.js', 'lupka.js', 'ozdabianie.js', 'narzedzia.js', 'pokaz.js', 'zapis.mjs', 'zloz.mjs', 'glos.mjs', 'ustawienia.mjs', 'odswiez.mjs', 'wyslij.mjs', 'kopia.mjs', 'wgrywanie.mjs', 'wgrania.mjs'].map((n) => `js/${n}${V}`);
 const czcionki = ['amatic-sc:700', 'caveat:400', 'dancing-script:400', 'mynerve:400', 'oooh-baby:400', 'patrick-hand:400'].flatMap((c) => { const [n, w] = c.split(':'); return ['latin', 'latin-ext'].map((z) => `czcionki/${n}-${z}-${w}-normal.woff2`); });
 const grafika = ['buzki.svg', 'mis.webp', 'okladka-papier.webp', 'papier.webp', 'pergamin.webp', 'pociag.svg', 'prosiaki.svg', 'raczki.svg', 'stol.webp'].map((n) => `grafika/${n}`);
 const ikony = ['ikona/ikona-64.png?v=4', 'ikona/ikona-180.png?v=4', 'ikona/manifest.webmanifest?v=4'];
