@@ -1,4 +1,4 @@
-/* Ukryte ustawienia (trzy dotknięcia napisu „Album rodzinny”): dodawanie i odłączanie albumów oraz odświeżanie.
+/* Ukryte ustawienia (trzy dotknięcia napisu „Album rodzinny” albo przytrzymanie go przez 3 sekundy): dodawanie i odłączanie albumów oraz odświeżanie.
    Kto ma klucz GitHuba do tego repozytorium, zapisuje zmiany dla całej rodziny. Klucz leży tylko w pamięci
    przeglądarki na jego urządzeniu i jest wysyłany wyłącznie do api.github.com. Bez klucza nic nie da się zmienić
    na stronie; „Odśwież” działa wtedy tylko na tym urządzeniu. */
@@ -99,6 +99,9 @@ async function odswiezWszystko(dane, odczyt) {
   return wyniki.some((w) => w.blad) ? 'Część playlist nie odpowiedziała, reszta jest odświeżona.' : 'Odświeżone.';
 }
 
+// uprawnienie „contents” wystarcza do wszystkiego, co robi album; repozytorium GitHub każe wybrać ręcznie
+const NOWY_KLUCZ = 'https://github.com/settings/personal-access-tokens/new?name=Album%20rodzinny&description=Dodawanie%20album%C3%B3w%20i%20zdj%C4%99%C4%87&expires_in=366&contents=write';
+
 // ---------- okno ----------
 let trwa = false, otwarteUsuniete = false;
 export function ustawienia(otwarty, zapiszTutaj) {
@@ -165,7 +168,9 @@ export function ustawienia(otwarty, zapiszTutaj) {
       const pole = el('input', { type: 'password', placeholder: 'Wklej klucz z GitHuba', autocomplete: 'off', spellcheck: false });
       pole.setAttribute('aria-label', 'Klucz z GitHuba');
       tresc.append(guzik('Odśwież filmy', () => zrob('Sprawdzam YouTube…', tylkoTutaj)),
-        el('details', {}, el('summary', { textContent: 'Dodawanie albumów' }), el('p', { textContent: 'Potrzebny jest klucz z GitHuba. Zostanie tylko na tym urządzeniu.' }),
+        el('details', { open: true, className: 'pierwszy-klucz' }, el('summary', { textContent: 'Dodawanie albumów i zdjęć na tym urządzeniu' }), el('p', { textContent: 'Raz na każdym urządzeniu trzeba wkleić klucz z GitHuba. Zostanie tylko tutaj.' }),
+          el('ol', {}, el('li', {}, 'Otwórz ', el('a', { href: NOWY_KLUCZ, target: '_blank', rel: 'noopener noreferrer', textContent: 'nowy klucz na GitHubie' }), '. Nazwa i uprawnienia są już wpisane.'),
+            el('li', { textContent: 'W „Repository access” wybierz „Only select repositories” i zaznacz album-rodzinny.' }), el('li', { textContent: 'Dotknij „Generate token”, skopiuj klucz i wklej go tutaj.' })),
           el('form', { onsubmit: async (e) => { e.preventDefault(); const k = pole.value.trim(); if (!k) return;
             if (await zrob('Sprawdzam klucz…', async () => { const plik = await github({}, k); try { await github({ method: 'PUT', body: JSON.stringify({ message: 'Sprawdzenie klucza', sha: '0'.repeat(40), content: plik.content.replace(/\s/g, '') }) }, k); } catch (b) { if (!/właśnie zmienił|błędem 422/.test(b.message)) throw b; } localStorage.setItem(KLUCZ, k); return 'Klucz zapisany na tym urządzeniu.'; })) rysuj(); } },
           pole, el('button', { type: 'submit', className: 'guzik', textContent: 'Zapisz klucz' }))));
@@ -248,6 +253,8 @@ export function ustawienia(otwarty, zapiszTutaj) {
       guzik('Usuń klucz z tego urządzenia', () => { localStorage.removeItem(KLUCZ); stan.textContent = 'Klucz usunięty.'; rysuj(); }, 'odlacz'));
   }
 
+  // wynik poprzedniej rzeczy znika, gdy zaczyna się następna, żeby nie zasłaniał pól
+  for (const z of ['input', 'change', 'click']) tresc.addEventListener(z, (e) => { if (!zajete && (z !== 'click' || e.target.closest('summary'))) stan.textContent = ''; });
   $('.zamknij').addEventListener('click', zamknij);
   $('.tlo').addEventListener('click', zamknij);
   // działa od razu, tylko na tym urządzeniu; album mógł też sam to włączyć, gdy gubił klatki

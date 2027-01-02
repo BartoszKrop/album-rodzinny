@@ -78,13 +78,36 @@
   };
   addEventListener('online', () => { if (otwarty && maKlucz()) window.ALBUM.zmien(null, () => {}); });
   async function odswiez() { (await import('./ustawienia.mjs?v=56')).ustawienia(otwarty, zapiszNowsze); }
+  // ---------- to samo po przytrzymaniu napisu przez 3 sekundy, wygodniejsze na telefonie ----------
+  let trzymanie = null, polknij = false;
+  const pusc = () => { if (!trzymanie) return; clearTimeout(trzymanie.t); trzymanie.napis.classList.remove('trzymany'); trzymanie = null; };
+  if (!Z_LINKU) {
+    document.addEventListener('pointerdown', (e) => {
+      pusc(); polknij = false;
+      const gdzie = e.isPrimary && !e.button && e.target.closest('.okladka, #brama .okl-w'), napis = gdzie && gdzie.querySelector('.etykieta');
+      if (!napis) return;
+      const r = napis.getBoundingClientRect(), luz = 20; // palec nie musi trafić dokładnie w litery
+      if (e.clientX < r.left - luz || e.clientX > r.right + luz || e.clientY < r.top - luz || e.clientY > r.bottom + luz) return;
+      trzymanie = { napis, x: e.clientX, y: e.clientY, t: setTimeout(() => {
+        pusc(); polknij = true; dotkniec = 0; clearTimeout(zegar); // puszczenie palca nie może już otworzyć okładki
+        const strefa = $('strefa'); if (strefa) strefa.dispatchEvent(new PointerEvent('pointercancel', { pointerId: e.pointerId }));
+        ukryte();
+      }, 3000) };
+      napis.classList.add('trzymany');
+    });
+    document.addEventListener('pointermove', (e) => { if (trzymanie && Math.hypot(e.clientX - trzymanie.x, e.clientY - trzymanie.y) > 12) pusc(); });
+    for (const z of ['pointerup', 'pointercancel']) document.addEventListener(z, (e) => { if (e.isTrusted) pusc(); });
+    document.addEventListener('contextmenu', (e) => { if (trzymanie || polknij) e.preventDefault(); }); // telefon po przytrzymaniu chce pokazać swoje menu
+  }
+  const ukryte = () => { if (otwarty) odswiez(); else { poHasle = true; komunikat.textContent = 'Po wpisaniu hasła pokażę ustawienia.'; } };
   if (!Z_LINKU) document.addEventListener('click', (e) => {
+    if (polknij) { polknij = false; e.stopPropagation(); e.preventDefault(); return; }
     const napis = e.target.closest('.etykieta');
     if (!napis || (!otwarty && !napis.closest('#brama'))) return;
     e.stopPropagation(); clearTimeout(zegar);
     if (++dotkniec >= 3) {
       dotkniec = 0;
-      if (otwarty) odswiez(); else { poHasle = true; komunikat.textContent = 'Po wpisaniu hasła pokażę ustawienia.'; }
+      ukryte();
       return;
     }
     zegar = setTimeout(() => { const raz = dotkniec === 1; dotkniec = 0; if (raz && otwarty) window.__album.idz(1); }, 450); // jedno dotknięcie okładki otwiera album jak zwykle

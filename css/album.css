@@ -198,6 +198,8 @@ img { display: block; }
 .okl-w::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; background: radial-gradient(46% 24% at 80% 86%, rgba(255,255,255,.5), rgba(255,255,255,.18) 45%, rgba(255,255,255,0)), linear-gradient(118deg, rgba(255,255,255,0) 24%, rgba(255,255,255,.17) 37%, rgba(255,255,255,.05) 48%, rgba(255,255,255,0) 49%); } /* połysk folii */
 /* obrazek ma stałe proporcje 25:27 i mieści się między napisem a latami */
 .obrazek { --w: min(var(--cw) * 82, var(--ch) * 63); position: absolute; width: var(--w); height: auto; left: calc(53% - var(--w) / 2); top: calc(54.500% - var(--w) * .54); pointer-events: none; }
+.okl-w { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.etykieta.trzymany { opacity: .35; transition: opacity 2.6s linear .4s; } /* widać, że przytrzymanie działa */
 .okl-w .etykieta { position: absolute; left: 6%; right: 0; top: 11%; transform: translateY(-50%); font-size: min(var(--cw) * 14, var(--ch) * 14); line-height: 1.2; padding: .1em 0; }
 .okl-lata { position: absolute; left: 6%; right: 0; bottom: 3%; text-align: center; color: var(--fiolet); font-size: min(var(--cw) * 9, var(--ch) * 6); line-height: 1.1; }
 
