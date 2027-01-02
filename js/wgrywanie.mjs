@@ -2,8 +2,8 @@
    Repozytorium jest publiczne, więc zdjęcie najpierw tutaj, w przeglądarce, jest zmniejszane (przy okazji traci dane
    o miejscu zrobienia) i szyfrowane własnym losowym kluczem, a dopiero potem wysyłane. Klucze zdjęć leżą w dane.json,
    dlatego bez hasła albumu wgrywanie jest wyłączone: inaczej każdy mógłby je odczytać, także później, z historii. */
-import { zajete, LIMIT, kluczFotki } from './zloz.mjs?v=55';
-import { Blad, b64u, zB64u, losoweId, wyslijBajty, zapiszPliki, zmienHaslo } from './zapis.mjs?v=55';
+import { zajete, LIMIT, kluczFotki } from './zloz.mjs?v=56';
+import { Blad, b64u, zB64u, losoweId, wyslijBajty, zapiszPliki, zmienHaslo } from './zapis.mjs?v=56';
 
 const DUZA = 2048, MALA = 640, PACZKA = 25, NARAZ = 2;
 const OBRAZ = /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i;
