@@ -47,7 +47,7 @@
   // Zwraca klucz i dane albo null, gdy hasło nie pasuje. Gdy crypto przeglądarki zawiedzie z jakiegokolwiek powodu, liczymy sami.
   async function odczytaj(haslo, p) {
     try { const surowy = await wyprowadz(haslo, p); return { surowy, dane: await odszyfruj(surowy, p) }; } catch { /* zaraz drugi sposób */ }
-    if (!window.Zapas) await skrypt('js/krypto.js?v=62');
+    if (!window.Zapas) await skrypt('js/krypto.js?v=63');
     const surowy = window.Zapas.klucz(haslo, bajty(p.sol), p.iteracje);
     try { return { surowy, dane: window.Zapas.odszyfruj(surowy, bajty(p.iv), bajty(p.dane)) }; } catch { return null; }
   }
@@ -69,15 +69,15 @@
   }
   // Zmiany z albumu (np. usunięcie zdjęcia): tylko na urządzeniu z kluczem z ustawień.
   let modulZapisu = null;
-  const zapis = () => (modulZapisu = modulZapisu || import('./zapis.mjs?v=62'));
+  const zapis = () => (modulZapisu = modulZapisu || import('./zapis.mjs?v=63'));
   const maKlucz = () => { try { return !!localStorage.getItem('album-token'); } catch { return false; } };
   window.ALBUM = Z_LINKU ? { link: true, mozeZmieniac: () => false, async zmien() {} } : {
     mozeZmieniac: maKlucz,
     async zmien(op, powiedz) { await (await zapis()).dodaj(otwarty, zapiszNowsze, op, powiedz); },
-    async wyslij(a) { (await import('./wyslij.mjs?v=62')).wyslij(otwarty, zapiszNowsze, a); }
+    async wyslij(a) { (await import('./wyslij.mjs?v=63')).wyslij(otwarty, zapiszNowsze, a); }
   };
   addEventListener('online', () => { if (otwarty && maKlucz()) window.ALBUM.zmien(null, () => {}); });
-  async function odswiez() { (await import('./ustawienia.mjs?v=62')).ustawienia(otwarty, zapiszNowsze); }
+  async function odswiez() { (await import('./ustawienia.mjs?v=63')).ustawienia(otwarty, zapiszNowsze); }
   // ---------- to samo po przytrzymaniu napisu przez 3 sekundy, wygodniejsze na telefonie ----------
   let trzymanie = null, polknij = false;
   const pusc = () => { if (!trzymanie) return; clearTimeout(trzymanie.t); trzymanie.napis.classList.remove('trzymany'); trzymanie = null; };
@@ -122,12 +122,12 @@
     window.DANE = dane;
     await Promise.all(['Oooh Baby', 'Mynerve'].map((k) => document.fonts.load(`20px "${k}"`, 'Zażółć 1'))).catch(() => {}); // układ stron mierzy pismo
     $('album').hidden = false;
-    await skrypt('js/pliki.js?v=62');
-    await skrypt('js/zblizenie.js?v=62');
-    await skrypt('js/silnik.js?v=62');
-    await skrypt('js/album.js?v=62');
-    await skrypt('js/lupka.js?v=62');
-    if (!Z_LINKU) await skrypt('js/ozdabianie.js?v=62');
+    await skrypt('js/pliki.js?v=63');
+    await skrypt('js/zblizenie.js?v=63');
+    await skrypt('js/silnik.js?v=63');
+    await skrypt('js/album.js?v=63');
+    await skrypt('js/lupka.js?v=63');
+    if (!Z_LINKU) await skrypt('js/ozdabianie.js?v=63');
     await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
     const b = $('brama'), scena = $('scena'), karta = formularz.getBoundingClientRect();
     const bezRuchu = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -199,7 +199,7 @@
       }
       let dane = null;
       try { dane = await odszyfruj(klucz, p); } catch {
-        try { if (!window.Zapas) await skrypt('js/krypto.js?v=62'); dane = window.Zapas.odszyfruj(klucz, bajty(p.iv), bajty(p.dane)); } catch { /* zły klucz */ }
+        try { if (!window.Zapas) await skrypt('js/krypto.js?v=63'); dane = window.Zapas.odszyfruj(klucz, bajty(p.iv), bajty(p.dane)); } catch { /* zły klucz */ }
       }
       if (!dane || !dane.albumy || !dane.albumy.length) return powiedz(NIE_DZIALA);
       formularz.classList.add('czeka'); komunikat.textContent = '';
@@ -221,7 +221,7 @@
       const surowy = bajty(z.klucz);
       try { w = { surowy, dane: await odszyfruj(surowy, p) }; } catch {
         // starszy tablet bez crypto.subtle też ma pamiętać hasło
-        if (!window.crypto || !crypto.subtle) try { if (!window.Zapas) await skrypt('js/krypto.js?v=62'); w = { surowy, dane: window.Zapas.odszyfruj(surowy, bajty(p.iv), bajty(p.dane)) }; } catch { /* stary klucz */ }
+        if (!window.crypto || !crypto.subtle) try { if (!window.Zapas) await skrypt('js/krypto.js?v=63'); w = { surowy, dane: window.Zapas.odszyfruj(surowy, bajty(p.iv), bajty(p.dane)) }; } catch { /* stary klucz */ }
       }
     }
     try { w = w || await odczytaj(BEZ_HASLA, p); } catch (b) { return bezPola(b); }
