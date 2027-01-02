@@ -8,7 +8,7 @@ import { readFile, writeFile, readdir, mkdir, unlink, appendFile } from 'node:fs
 import { execFileSync } from 'node:child_process';
 import { webcrypto as krypto } from 'node:crypto';
 import { odszyfruj, zaszyfruj } from './aktualizuj.mjs';
-import { fotkiZdjec, kopiaAlbumu, scalFotki, kluczFotki, zajete, LIMIT } from '../js/zloz.mjs';
+import { fotkiZdjec, kopiaAlbumu, scalFotki, kluczFotki, zajete, LIMIT, porownaj } from '../js/zloz.mjs';
 
 const PLIK = new URL('../dane.json', import.meta.url), WYSLANE = new URL('../wyslane/', import.meta.url), PROBA = process.env.PROBA === 'true';
 const git = (args, input) => execFileSync('git', args, { cwd: new URL('..', import.meta.url), input, encoding: 'utf8', maxBuffer: 1e8 }).trim();
@@ -67,6 +67,13 @@ if (PROBA) {
 }
 
 // ---------- zapis ----------
+// lata, z których są zdjęcia albumu; miesiąc tylko wtedy, gdy wszystkie są z tego samego
+function okres(fotki) {
+  const d = fotki.filter((z) => z[4]).map((z) => new Date(z[4])), lata = d.map((x) => x.getUTCFullYear()).sort((x, y) => x - y), m = new Set(d.map((x) => x.getUTCMonth() + 1));
+  if (!lata.length) return {};
+  const od = lata[0], koniec = lata[lata.length - 1];
+  return { rok: String(od), rokDo: koniec > od ? String(koniec) : '', miesiac: koniec === od && m.size === 1 ? [...m][0] : 0 };
+}
 // nakłada na dane to, co przyszło z Google, i gotowe kopie; zwraca pliki do dopisania i do skasowania
 function naloz(dane, kopie, wynik) {
   const dopisz = [], skasuj = [];
@@ -74,6 +81,7 @@ function naloz(dane, kopie, wynik) {
     const l = a.zdjecia && listy.get(a.zdjecia);
     if (l && l.fotki.length) a.fotki = scalFotki(a, l.fotki);
     if (l && l.dlugi) a.dlugi = l.dlugi;
+    if (a.rokZeZdjec && l && l.fotki.length) { if (!a.rok) Object.assign(a, okres(a.fotki)); delete a.rokZeZdjec; } // rok zamiast wpisanego ręcznie; wpisanego nigdy nie zmieniamy
     for (const x of a.zdjecia ? kopie.filter((y) => y.album === a.zdjecia) : []) if (!(a.kopie || {})[x.klucz]) { a.kopie = { ...a.kopie, [x.klucz]: x.wpis }; dopisz.push(x); }
     if (!a.kopie) continue;
     // skasowane na dobre z albumu albo ukryte i usunięte w Google: kopia nie jest już potrzebna
@@ -81,6 +89,7 @@ function naloz(dane, kopie, wynik) {
     for (const [k, w] of Object.entries(a.kopie)) if (!sa.has(k) || skasowane.has(k)) { skasuj.push(w[0]); delete a.kopie[k]; }
     if (!Object.keys(a.kopie).length) delete a.kopie;
   }
+  dane.albumy.sort(porownaj);
   if (wynik) dane.syncWynik = wynik;
   return { dopisz, skasuj };
 }
