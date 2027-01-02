@@ -5,7 +5,7 @@
 import { porownaj, czytajDate, przeniesPola } from './zloz.mjs?v=62';
 import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj, usunPlik, zapiszPliki } from './zapis.mjs?v=62';
 import { sekcjaPlikow, sekcjaHasla, sekcjaGoogle } from './wgrywanie.mjs?v=62';
-import { sekcjaWgran, naLata, rozdziel } from './wgrania.mjs?v=62';
+import { sekcjaWgran, naLata, rozdziel, pytania, podobny } from './wgrania.mjs?v=62';
 import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=62';
 
 // ---------- rozpoznawanie linku i łączenie z istniejącym albumem ----------
@@ -50,18 +50,20 @@ export function popraw(dane, a0, pola) {
   return `Zapisane: „${opis(a)}”.`;
 }
 
-export function dodajZdjecia(dane, pola, adres) {
+// cel: album wskazany w odpowiedzi na pytanie; bez niego link zawsze zakłada osobny album
+const wskazany = (dane, cel) => { if (!cel) return -1; const i = dane.albumy.findIndex((x) => tenSam(x, cel)); if (i < 0) throw new Blad('Tego albumu już nie ma.'); return i; };
+export function dodajZdjecia(dane, pola, adres, cel) {
   if (dane.albumy.some((a) => a.zdjecia === adres)) throw new Blad('Ten album zdjęć jest już podłączony.');
   const nowy = { ...sprawdz(pola), zdjecia: adres, filmy: [], wlasne: true };
-  const a = dane.albumy.find((x) => !x.zdjecia && pasuje(x, nowy));
+  const a = dane.albumy[wskazany(dane, cel)];
   if (a) { a.zdjecia = adres; delete a.fotki; return `Dodane zdjęcia do albumu „${opis(a)}”. Pojawią się w środku po kilku minutach.`; }
   dane.albumy.push(nowy);
   return `Nowy album „${opis(nowy)}”. Zdjęcia pojawią się w środku po kilku minutach.`;
 }
-export function dodajFilmy(dane, album, pola) {
+export function dodajFilmy(dane, album, pola, cel) {
   if (pola && (pola.nazwa.trim() || pola.rok.trim())) Object.assign(album, sprawdz({ ...pola, nazwa: pola.nazwa.trim() || album.nazwa }), { wlasne: true });
   if (dane.albumy.some((a) => a.lista === album.lista)) throw new Blad('Ta playlista jest już podłączona.');
-  const i = dane.albumy.findIndex((x) => !x.filmy.length && pasuje(x, album));
+  const i = wskazany(dane, cel);
   if (i < 0) { dane.albumy.push(album); return `Nowy album „${opis(album)}”, filmów: ${album.filmy.length}.`; }
   const x = dane.albumy[i];
   dane.albumy[i] = przeniesPola(x, { ...album, zdjecia: x.zdjecia, fotki: x.fotki, rok: album.rok || x.rok, miesiac: album.miesiac || x.miesiac });
@@ -213,8 +215,12 @@ export function ustawienia(otwarty, zapiszTutaj) {
       const r = rozpoznaj(link.value), w = pola.wartosci();
       if (!r) { stan.textContent = 'To nie wygląda na link do playlisty ani do Zdjęć Google.'; return; }
       if (r.zdjecia && !w.nazwa.trim()) { pola.el.hidden = false; pola.el.querySelector('input').focus(); stan.textContent = 'Wpisz nazwę albumu zdjęć. Strona nie może jej sama odczytać.'; return; }
-      if (await zrob('Dodaję…', dlaWszystkich(async (d) => (r.zdjecia ? dodajZdjecia(d, w, r.zdjecia) : dodajFilmy(d, await zPlaylisty(r.lista, odczyt), w))))) rysuj();
-    } }, el('label', { htmlFor: 'nowy-link', textContent: 'Link do Zdjęć Google albo playlisty YouTube' }), link, pola.el, el('button', { type: 'submit', className: 'guzik', textContent: 'Dodaj z linku' }));
+      let n = w, cel = null;
+      if (!w.nazwa.trim()) { const t = await tytul('', `https://www.youtube.com/playlist?list=${r.lista}`); n = { ...rozbierz(t || ''), ...(w.rok.trim() ? { rok: w.rok } : {}) }; }
+      const wolne = dane.albumy.filter((x) => (r.zdjecia ? !x.zdjecia : !x.filmy.length)), jest = podobny({ pasuje }, wolne, { nazwa: n.nazwa, rok: n.rok.trim(), miesiac: Number(n.miesiac) || 0 });
+      if (jest) { const o = await pyt.zapytaj(`Masz już album „${opis(jest)}”. Dodać ${r.zdjecia ? 'te zdjęcia' : 'te filmy'} do niego czy zrobić osobny album?`, ['Dodaj do niego', 'tam'], ['Zrób osobny', 'osobny'], ['Wróć', null]); if (!o) return; if (o === 'tam') cel = jest; }
+      if (await zrob('Dodaję…', dlaWszystkich(async (d) => (r.zdjecia ? dodajZdjecia(d, w, r.zdjecia, cel) : dodajFilmy(d, await zPlaylisty(r.lista, odczyt), w, cel))))) rysuj();
+    } }, el('label', { htmlFor: 'nowy-link', textContent: 'Link do Zdjęć Google albo playlisty YouTube' }), link, pola.el, el('button', { type: 'submit', className: 'guzik', textContent: 'Dodaj z linku' })), pyt = pytania(zLinku, zLinku.lastChild);
     const usuniete = dane.albumy.flatMap((a) => (a.ukryte || []).filter((k) => !(a.skasowane || []).includes(k)).map((k) => ({ a, k, f: (a.fotki || []).find((z) => (z[3] || z[0]) === k), p: ((a.pliki && a.pliki.f) || []).find((z) => z[0] === k && z[3]) }))).filter((x) => x.f || x.p);
     const u = { otwarty, dane: () => dane, zrob, przyjmij, polaAlbumu, rozbierz, sprawdz, pasuje, tenSam, opis, rysuj, mozna };
     wgrywanie = sekcjaPlikow(u);

@@ -7,6 +7,25 @@ export const odmien = (n) => `${n} ${n === 1 ? 'zdjęcie' : n % 10 >= 2 && n % 1
 export const rokZdjecia = (czas) => (czas ? String(new Date(czas).getUTCFullYear()) : ''); // czas jest „bez strefy”, zapisany jako UTC
 export function lata(czasy) { const w = {}; for (const c of czasy) { const r = rokZdjecia(c); if (r) w[r] = (w[r] || 0) + 1; } return w; }
 
+// ---------- kiedy to ten sam album ----------
+/* Ta sama nazwa z inną datą to zawsze osobny album. Pytamy tylko, gdy data też jest ta sama albo której brakuje,
+   i nigdy nie łączymy sami. u.pasuje odrzuca różne daty, tenSamCzas wymaga, żeby były identyczne. */
+export const tenSamCzas = (a, b) => (a.rok || '') === (b.rok || '') && (a.miesiac || 0) === (b.miesiac || 0);
+export const podobny = (u, albumy, n) => { const p = albumy.filter((a) => u.pasuje(a, n)); return p.find((a) => tenSamCzas(a, n)) || p[0]; };
+// pytanie w miejscu przycisku formularza; zmiana czegokolwiek w polach je odwołuje
+export function pytania(forma, wyslij) {
+  const pytanie = el('div', { className: 'wg-pytanie', hidden: true }); pytanie.setAttribute('role', 'alert'); wyslij.before(pytanie);
+  let odpowiedz = null;
+  const bezPytania = (co = null) => { const f = odpowiedz; odpowiedz = null; pytanie.hidden = true; wyslij.hidden = false; if (f) f(co); };
+  const zapytaj = (tekst, ...wybory) => new Promise((ok) => {
+    bezPytania(); odpowiedz = ok; wyslij.hidden = true; pytanie.hidden = false;
+    pytanie.replaceChildren(el('p', { textContent: tekst }), el('div', { className: 'wg-guziki' }, ...wybory.map(([napis, co], i) => el('button', { type: 'button', className: i ? 'guzik drugi' : 'guzik', textContent: napis, onclick: () => bezPytania(co) }))));
+    pytanie.scrollIntoView({ block: 'nearest' }); pytanie.querySelector('button').focus({ preventScroll: true });
+  });
+  forma.addEventListener('input', () => bezPytania());
+  return { zapytaj, bezPytania };
+}
+
 // ---------- zmiany w danych ----------
 // Wyjmuje zdjęcia z albumu razem z tym, co do nich dopisano. Strona ułożona ręcznie idzie z nimi, gdy są na niej tylko one.
 export function wyjmij(a, ids) {
@@ -61,9 +80,9 @@ export function naLata(a) {
 export function rozdziel(dane, id) {
   const a = poId(dane, id), [, ...inne] = naLata(a), nowe = [];
   for (const [rok] of inne) {
-    const z = a.pliki.f.filter((x) => x[3] && rokZdjecia(x[6]) === rok), miesiace = new Set(z.map((x) => new Date(x[6]).getUTCMonth() + 1));
-    let b = dane.albumy.find((x) => x !== a && x.nazwa === a.nazwa && x.rok === rok);
-    if (!b) { b = { nazwa: a.nazwa, rok, miesiac: miesiace.size === 1 ? [...miesiace][0] : 0, rokDo: '', zdjecia: null, filmy: [], wlasne: true }; if (a.papier) b.papier = a.papier; dane.albumy.push(b); }
+    const z = a.pliki.f.filter((x) => x[3] && rokZdjecia(x[6]) === rok), { miesiac } = dataZdjec(z.map((x) => x[6]));
+    let b = dane.albumy.find((x) => x !== a && x.nazwa === a.nazwa && tenSamCzas(x, { rok, miesiac }));
+    if (!b) { b = { nazwa: a.nazwa, rok, miesiac, rokDo: '', zdjecia: null, filmy: [], wlasne: true }; if (a.papier) b.papier = a.papier; dane.albumy.push(b); }
     wloz(b, wyjmij(a, new Set(z.map((x) => x[0])))); nowe.push(b);
   }
   if (!nowe.length) throw new Blad('Tego albumu nie trzeba już rozdzielać.');

@@ -4,7 +4,7 @@
    więc zdjęcia chroni dopiero hasło albumu. Bez hasła też można wgrywać (decyzja właściciela), ale takie zdjęcia da się
    odczytać, także później z historii repozytorium: przy włączaniu hasła potrzebne są dla nich nowe klucze i czysta historia. */
 import { zajete, LIMIT, kluczFotki } from './zloz.mjs?v=62';
-import { odmien, dataZdjec, innyRok } from './wgrania.mjs?v=62';
+import { odmien, dataZdjec, innyRok, pytania, tenSamCzas, podobny } from './wgrania.mjs?v=62';
 import { Blad, b64u, zB64u, losoweId, wyslijBajty, zapiszPliki, zmienHaslo } from './zapis.mjs?v=62';
 
 const DUZA = 2048, MALA = 640, PACZKA = 25, NARAZ = 2;
@@ -176,17 +176,8 @@ export function sekcjaPlikow(u) {
   const pola = u.polaAlbumu({ nazwa: '', rok: '', miesiac: 0 }), wyslij = el('button', { type: 'submit', className: 'guzik' });
   const pasek = el('progress', { hidden: true, max: 1, value: 0 }), stan = el('p', { className: 'wg-stan' }), stop = el('button', { type: 'button', className: 'odlacz przerwij', textContent: 'Przerwij', hidden: true });
   stan.setAttribute('role', 'status'); pasek.setAttribute('aria-label', 'Postęp wgrywania');
-  const pytanie = el('div', { className: 'wg-pytanie', hidden: true }); pytanie.setAttribute('role', 'alert');
-  const forma = el('form', { noValidate: true, hidden: true }, el('label', {}, el('span', { textContent: 'Do którego albumu' }), dokad), pola.el, pytanie, wyslij);
-  // pytanie w miejscu przycisku „Wgraj”; zmiana czegokolwiek w formularzu je odwołuje
-  let odpowiedz = null;
-  const bezPytania = (co = null) => { const f = odpowiedz; odpowiedz = null; pytanie.hidden = true; wyslij.hidden = false; if (f) f(co); };
-  const zapytaj = (tekst, ...wybory) => new Promise((ok) => {
-    bezPytania(); odpowiedz = ok; wyslij.hidden = true; pytanie.hidden = false;
-    pytanie.replaceChildren(el('p', { textContent: tekst }), el('div', { className: 'wg-guziki' }, ...wybory.map(([napis, co], i) => el('button', { type: 'button', className: i ? 'guzik drugi' : 'guzik', textContent: napis, onclick: () => bezPytania(co) }))));
-    pytanie.scrollIntoView({ block: 'nearest' }); pytanie.querySelector('button').focus({ preventScroll: true });
-  });
-  forma.addEventListener('input', () => bezPytania());
+  const forma = el('form', { noValidate: true, hidden: true }, el('label', {}, el('span', { textContent: 'Do którego albumu' }), dokad), pola.el, wyslij);
+  const { zapytaj, bezPytania } = pytania(forma, wyslij);
   const mb = Math.round(zajete(dane) / 1e6); // niżej 28e6 to sto zdjęć po 280 KB, tyle średnio zajmuje jedno z dużą i małą wersją
   sekcja.append(wybor, el('p', { textContent: `Zdjęcia zmniejszą się na tym urządzeniu, zanim trafią na GitHub. Oryginały zachowaj u siebie. ${dane.haslo ? '' : 'Album nie ma hasła, więc zobaczy je każdy, kto zna jego adres. '}Zajęte: ${mb} MB z ${Math.round(LIMIT / 1e6)} MB, zmieści się jeszcze około ${Math.max(0, Math.floor((LIMIT - zajete(dane)) / 28e6) * 100)} zdjęć.` }), ...rada, pliki, folder, forma, pasek, stan, stop);
   /* Podpowiedź, dokąd: folder o nazwie istniejącego albumu do tego albumu, folder z inną nazwą do nowego,
@@ -194,8 +185,9 @@ export function sekcjaPlikow(u) {
   const OSTATNI = 'album-wgrywanie';
   const podpowiedz = (nazwa) => {
     let i = -1;
-    if (doAlbumu) i = dane.albumy.indexOf(doAlbumu); else if (nazwa) { const r = u.rozbierz(nazwa); i = dane.albumy.findIndex((a) => u.pasuje(a, r)); } else try { i = dane.albumy.findIndex((a) => a.pliki && a.pliki.id === localStorage.getItem(OSTATNI)); } catch { /* tryb prywatny */ }
-    if (i >= 0 && !doAlbumu && !nazwa && innyRok(dane.albumy[i], wybrane.map((x) => x.czas))) i = -1; // zdjęcia z innego roku to pewnie inny album
+    if (doAlbumu) i = dane.albumy.indexOf(doAlbumu); else if (nazwa) { const r = u.rozbierz(nazwa); if (!r.rok) Object.assign(r, dataZdjec(wybrane.map((x) => x.czas))); i = dane.albumy.findIndex((a) => u.pasuje(a, r) && tenSamCzas(a, r)); } else try { i = dane.albumy.findIndex((a) => a.pliki && a.pliki.id === localStorage.getItem(OSTATNI)); } catch { /* tryb prywatny */ }
+    const a = dane.albumy[i], czasy = wybrane.map((x) => x.czas), d = dataZdjec(czasy);
+    if (a && !doAlbumu && !nazwa && (innyRok(a, czasy) || (d.miesiac && a.miesiac && !a.rokDo && d.rok === a.rok && d.miesiac !== a.miesiac))) i = -1; // inna data to inny album
     dokad.value = i < 0 ? '' : String(i); pola.el.hidden = i >= 0;
   };
   dokad.onchange = () => { pola.el.hidden = !!dokad.value; };
@@ -229,15 +221,15 @@ export function sekcjaPlikow(u) {
     const stary = dokad.value && dane.albumy[+dokad.value]; let nowy = null;
     if (!stary) { try { nowy = { ...u.sprawdz(pola.wartosci()), zdjecia: null, filmy: [], wlasne: true }; } catch (b) { stan.textContent = b.message; pola.el.querySelector('input').focus(); return; } }
     const czasy = wybrane.map((x) => x.czas), zly = innyRok(stary || nowy, czasy);
-    let doniego = stary, osobny = false;
+    let doniego = stary;
     if (nowy) {
-      const jest = dane.albumy.find((a) => u.pasuje(a, nowy));
-      if (jest) { const o = await zapytaj(`Masz już album „${u.opis(jest)}”. Dodać te zdjęcia do niego czy zrobić osobny album?`, ['Dodaj do niego', 'tam'], ['Zrób osobny', 'osobny'], ['Wróć', null]); if (!o) return; if (o === 'tam') doniego = jest; else osobny = true; }
+      const jest = podobny(u, dane.albumy, nowy); // ta sama nazwa z inną datą to osobny album, bez pytania
+      if (jest) { const o = await zapytaj(`Masz już album „${u.opis(jest)}”. Dodać te zdjęcia do niego czy zrobić osobny album?`, ['Dodaj do niego', 'tam'], ['Zrób osobny', 'osobny'], ['Wróć', null]); if (!o) return; if (o === 'tam') doniego = jest; }
     }
     if (zly && !await zapytaj(`Te zdjęcia są z ${zly}, a album jest z ${(stary || nowy).rok}. Wgrać je tam mimo to?`, ['Wróć i popraw', null], ['Wgraj mimo to', 'tak'])) { (stary ? dokad : pola.el.querySelectorAll('input')[1]).focus(); return; }
     if (trwa) return;
     const znajdz = (d, id) => {
-      let a = d.albumy.find((x) => x.pliki && x.pliki.id === id) || (doniego ? d.albumy.find((x) => u.tenSam(x, doniego)) : osobny ? null : d.albumy.find((x) => u.pasuje(x, nowy)));
+      let a = d.albumy.find((x) => x.pliki && x.pliki.id === id) || (doniego && d.albumy.find((x) => u.tenSam(x, doniego)));
       if (!a) { if (doniego) throw new Blad('Tego albumu już nie ma.'); a = JSON.parse(JSON.stringify(nowy)); d.albumy.push(a); }
       a.pliki = a.pliki || { id, f: [] };
       return a;
