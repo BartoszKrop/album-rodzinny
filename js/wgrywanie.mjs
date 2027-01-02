@@ -3,9 +3,9 @@
    o miejscu zrobienia) i szyfrowane własnym losowym kluczem, a dopiero potem wysyłane. Klucze zdjęć leżą w dane.json,
    więc zdjęcia chroni dopiero hasło albumu. Bez hasła też można wgrywać (decyzja właściciela), ale takie zdjęcia da się
    odczytać, także później z historii repozytorium: przy włączaniu hasła potrzebne są dla nich nowe klucze i czysta historia. */
-import { zajete, LIMIT, kluczFotki } from './zloz.mjs?v=63';
-import { odmien, dataZdjec, innyRok, pytania, tenSamCzas, podobny } from './wgrania.mjs?v=63';
-import { Blad, b64u, zB64u, losoweId, wyslijBajty, zapiszPliki, zmienHaslo } from './zapis.mjs?v=63';
+import { zajete, LIMIT, kluczFotki } from './zloz.mjs?v=64';
+import { odmien, dataZdjec, innyRok, pytania, tenSamCzas, podobny } from './wgrania.mjs?v=64';
+import { Blad, b64u, zB64u, losoweId, wyslijBajty, zapiszPliki, zmienHaslo } from './zapis.mjs?v=64';
 
 const DUZA = 2048, MALA = 640, PACZKA = 25, NARAZ = 2;
 const OBRAZ = /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i;
@@ -55,7 +55,7 @@ async function ulozone(pliki) {
 let samaUmie = true, koder = null;
 function zakoduj(piksele, w, h, jakosc) {
   if (!koder) {
-    const praca = new Worker(new URL('./webp/koduj.mjs?v=63', import.meta.url), { type: 'module' }), czeka = new Map(); let nr = 0;
+    const praca = new Worker(new URL('./webp/koduj.mjs?v=64', import.meta.url), { type: 'module' }), czeka = new Map(); let nr = 0;
     praca.onmessage = ({ data: o }) => { const c = czeka.get(o.nr); czeka.delete(o.nr); if (c) { if (o.b) c.ok(o.b); else c.zle(new Error(o.blad)); } };
     praca.onerror = () => { for (const c of czeka.values()) c.zle(new Error('koder')); czeka.clear(); koder = () => Promise.reject(new Error('koder')); };
     koder = (p, ...r) => new Promise((ok, zle) => { czeka.set(++nr, { ok, zle }); praca.postMessage({ nr, piksele: p, w: r[0], h: r[1], jakosc: r[2] }, [p]); });

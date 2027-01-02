@@ -1,7 +1,7 @@
 /* Album bez internetu i szybszy start. Pliki albumu leżą w pamięci z numerem wersji: nowa wersja pobiera je od nowa
    i kasuje stare. Lista albumów (dane.json) idzie najpierw z sieci, a z pamięci tylko wtedy, gdy sieci nie ma.
    Obejrzane zdjęcia zostają na urządzeniu do limitu, najdawniej oglądane wypadają pierwsze. */
-const WERSJA = 63;
+const WERSJA = 64;
 const P = 'album-rodzinny-', SKORUPA = `${P}pliki-${WERSJA}`, DANE = `${P}dane`, ZDJECIA = `${P}zdjecia`;
 const LIMIT = { jawne: 1500, zakryte: 400 }; // „zakrytą” odpowiedź (bez zgody Google na odczyt) Chrome liczy po kilka MB, więc trzymamy ich mniej
 const V = `?v=${WERSJA}`;
