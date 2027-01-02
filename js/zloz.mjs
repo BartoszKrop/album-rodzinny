@@ -21,8 +21,26 @@ export function zlozAlbum({ nazwa, filmy, lista, zdjecia = null, fotki }) {
 }
 
 // To, co rodzina dopisała do albumu. Musi przetrwać każde składanie albumu od nowa.
-export const POLA = ['strony', 'papier', 'podpisy', 'glosy', 'ukryte', 'skasowane', 'dlugi', 'link', 'ulubione', 'pliki'];
+export const POLA = ['strony', 'papier', 'podpisy', 'glosy', 'ukryte', 'skasowane', 'dlugi', 'link', 'ulubione', 'pliki', 'kopie'];
 export function przeniesPola(z, na) { for (const k of POLA) if (z[k] !== undefined) na[k] = z[k]; return na; }
+
+// ---------- zdjęcia z Google skopiowane na GitHub: a.kopie = { klucz zdjęcia: [id pliku, klucz szyfru, bajty małej, bajty dużej] } ----------
+// ile miejsca zajmują zaszyfrowane zdjęcia; strona na GitHubie mieści 1 GB, zostawiamy zapas na resztę albumu
+export const LIMIT = 950e6;
+export const zajete = (dane) => dane.albumy.reduce((s, a) => s + ((a.pliki && a.pliki.f) || []).reduce((q, z) => q + (z[4] || 0) + (z[5] || 0), 0) + Object.values(a.kopie || {}).reduce((q, z) => q + z[2] + z[3], 0), 0);
+export const kluczFotki = (z) => z[3] || z[0];
+/* Nowa lista zdjęć z Google nałożona na starą. Zdjęcie, które zniknęło z Google, zostaje na swoim miejscu, jeśli ma kopię
+   i nie jest usunięte z albumu. Dzięki temu kopia naprawdę jest zapasem, a nie odbiciem Google. */
+export function scalFotki(a, nowe) {
+  const sa = new Set(nowe.map(kluczFotki)), usuniete = new Set([...(a.ukryte || []), ...(a.skasowane || [])]), wynik = nowe.slice();
+  (a.fotki || []).forEach((z, i, stare) => {
+    const k = kluczFotki(z);
+    if (sa.has(k) || usuniete.has(k) || !(a.kopie || {})[k]) return;
+    const przed = i ? wynik.findIndex((x) => kluczFotki(x) === kluczFotki(stare[i - 1])) : -1;
+    wynik.splice(przed + 1, 0, z);
+  });
+  return wynik;
+}
 
 // ---------- kopia jednego albumu dla linku „Wyślij” (przeglądarka i skrypt muszą budować ją tak samo) ----------
 /* Zawiera tylko ten album. Usunięte zdjęcia zostają jako puste miejsca bez adresu, bo z liczby i kolejności
@@ -51,7 +69,7 @@ export function kopiaAlbumu(dane, a) {
   if (pliki.length) kopia.pliki = { id: 'pliki', f: pliki };
   if (puste.size) kopia.ukryte = [...puste.values()];
   if (a.strony) kopia.strony = a.strony.map((s) => ({ ...s, z: (s.z || []).map(nowy), kot: s.kot && nowy(s.kot), el: s.el && s.el.map((e) => ({ ...e, k: nowy(e.k) })) }));
-  Object.assign(kopia, { podpisy: tylkoWidoczne(a.podpisy), glosy: tylkoWidoczne(a.glosy) });
+  Object.assign(kopia, { podpisy: tylkoWidoczne(a.podpisy), glosy: tylkoWidoczne(a.glosy), kopie: a.zdjecia ? tylkoWidoczne(a.kopie) : undefined });
   const uzyte = new Set((a.strony || []).flatMap((s) => (s.n || []).map((e) => e.n)));
   const znaczki = (dane.znaczki || []).filter((z) => uzyte.has(`moj:${z.id}`));
   // przez JSON, żeby puste pola znikły i porównanie ze starą kopią było dokładne

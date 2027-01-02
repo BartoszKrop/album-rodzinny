@@ -4,7 +4,7 @@
    na stronie; „Odśwież” działa wtedy tylko na tym urządzeniu. */
 import { porownaj, czytajDate, przeniesPola } from './zloz.mjs?v=55';
 import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj, usunPlik, zapiszPliki } from './zapis.mjs?v=55';
-import { sekcjaPlikow, sekcjaHasla } from './wgrywanie.mjs?v=55';
+import { sekcjaPlikow, sekcjaHasla, sekcjaGoogle } from './wgrywanie.mjs?v=55';
 import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=55';
 
 // ---------- rozpoznawanie linku i łączenie z istniejącym albumem ----------
@@ -80,7 +80,7 @@ export function odlacz(dane, a0, co) {
     dane.albumy[i] = { ...reszta, filmy: [] };
   } else if (co === 'pliki') {
     const sa = new Set(a.pliki.f.map((z) => z[0])); bezKotwic((k) => sa.has(k)); delete a.pliki;
-  } else { const sa = new Set(a.pliki ? a.pliki.f.map((z) => z[0]) : []); bezKotwic((k) => !k.startsWith('f:') && !sa.has(k)); a.zdjecia = null; delete a.fotki; delete a.dlugi; }
+  } else { const sa = new Set(a.pliki ? a.pliki.f.map((z) => z[0]) : []); bezKotwic((k) => !k.startsWith('f:') && !sa.has(k)); a.zdjecia = null; delete a.fotki; delete a.dlugi; delete a.kopie; }
   if (!dane.albumy[i].zdjecia && !dane.albumy[i].pliki && !dane.albumy[i].filmy.length) dane.albumy.splice(i, 1);
   return 'Odłączone.';
 }
@@ -195,7 +195,7 @@ export function ustawienia(otwarty, zapiszTutaj) {
     wgrywanie = sekcjaPlikow(u);
     const haslo = sekcjaHasla(u); // gdy hasła jeszcze nie ma, otwarcie jednej części odsłania też drugą
     if (!dane.haslo) wgrywanie.el.addEventListener('toggle', () => { if (wgrywanie.el.open) haslo.open = true; });
-    tresc.append(wgrywanie.el, haslo);
+    tresc.append(wgrywanie.el, sekcjaGoogle(u), haslo);
     const spis = el('ul');
     for (const a of dane.albumy) {
       const wiersz = el('li', {}, el('span', { textContent: opis(a) }));
@@ -213,10 +213,10 @@ export function ustawienia(otwarty, zapiszTutaj) {
       for (const [co, jest, napis] of [['filmy', a.filmy.length, 'Odłącz filmy'], ['zdjecia', a.zdjecia, 'Odłącz zdjęcia'], ['pliki', a.pliki, 'Skasuj wgrane zdjęcia']]) {
         if (!jest) continue;
         const b = guzik(napis, async () => {
-          if (b.textContent === napis) { b.textContent = 'Na pewno?'; setTimeout(() => { b.textContent = napis; }, 4000); return; }
+          if (b.textContent === napis) { b.textContent = co === 'zdjecia' && a.kopie ? 'Na pewno? Kopia też zniknie' : 'Na pewno?'; setTimeout(() => { b.textContent = napis; }, 4000); return; }
           // gdy album znika cały, kasujemy też jego wysłany plik i nagrania
           let zbedne = [];
-          const wgrane = co === 'pliki' ? a.pliki.f.filter((z) => z[3]) : [], zapisz = co === 'pliki' ? (zmiana) => razemZPlikami(wgrane, zmiana) : dlaWszystkich;
+          const wgrane = co === 'pliki' ? a.pliki.f.filter((z) => z[3]) : co === 'zdjecia' ? Object.values(a.kopie || {}) : [], zapisz = wgrane.length || co === 'pliki' ? (zmiana) => razemZPlikami(wgrane, zmiana) : dlaWszystkich;
           if (await zrob('Odłączam…', zapisz((d) => {
             const x = d.albumy.find((y) => tenSam(y, a)), ile = d.albumy.length, wynik = odlacz(d, a, co);
             zbedne = d.albumy.length < ile ? [...(x.link ? [`wyslane/${x.link.id}.json`] : []), ...Object.values(x.glosy || {}).map((g) => `glosy/${g.id}.json`)] : [];

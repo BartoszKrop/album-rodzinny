@@ -36,7 +36,13 @@
     a.zdjecia = /^https:\/\//.test(a.zdjecia || '') ? esc(a.zdjecia) : null;
     // zdjęcia z udostępnionego albumu; kod trafia do adresu, więc przepuszczamy tylko bezpieczne znaki
     // „wszystkie” razem z usuniętymi: podział na strony liczymy z nich, żeby usunięcie nie przetasowało albumu
-    a.wszystkie = (a.zdjecia ? a.fotki || [] : []).filter((z) => /^[\w-]+$/.test(z[0])).map(([kod, w, h, id]) => ({ foto: true, klucz: id || kod, baza: `https://lh3.googleusercontent.com/pw/${kod}`, miniatura: `https://lh3.googleusercontent.com/pw/${kod}=w640`, w: Number(w) || 4, h: Number(h) || 3, tytul: '', surowy: '', czas: '' }));
+    a.wszystkie = (a.zdjecia ? a.fotki || [] : []).filter((z) => /^[\w-]+$/.test(z[0])).map(([kod, w, h, id]) => {
+      // zdjęcie skopiowane na GitHub pokazujemy z kopii, żeby album nie zależał od Google
+      const google = `https://lh3.googleusercontent.com/pw/${kod}`, k = (a.kopie || {})[id || kod], jest = k && /^[\w-]+$/.test(k[0]);
+      if (jest) window.Pliki.dodaj([[k[0], 0, 0, k[1], k[2], k[3]]]);
+      const baza = jest ? `plik:${k[0]}` : google;
+      return { foto: true, plik: !!jest, google, klucz: id || kod, baza, miniatura: `${baza}=w640`, w: Number(w) || 4, h: Number(h) || 3, tytul: '', surowy: '', czas: '' };
+    });
     // zdjęcia wgrane jako pliki, zaszyfrowane (js/pliki.js); stoją za zdjęciami z Google
     const wgrane = ((a.pliki && a.pliki.f) || []).filter((z) => /^[\w-]+$/.test(z[0])); window.Pliki.dodaj(wgrane);
     a.wszystkie.push(...wgrane.map(([id, w, h]) => ({ foto: true, plik: true, klucz: id, baza: `plik:${id}`, miniatura: `plik:${id}=w640`, w: Number(w) || 4, h: Number(h) || 3, tytul: '', surowy: '', czas: '' })));
@@ -986,7 +992,7 @@
         rozmiar = ''; // spis i „Ulubione” przebudują się po zamknięciu powiększenia
         if (!bezRuchu.matches) $('.ik', serce).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' });
       });
-      const opisz = () => { opiszGlos(); opiszSerce(); const wGoogle = !L[i].plik && zr(L[i]).album.zdjecia; linkGoogle.style.display = wGoogle ? '' : 'none'; if (ulub && wGoogle) linkGoogle.href = wGoogle.replace(/&amp;/g, '&').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)); if (pisz) nazwij(pisz, L[i].podpis ? 'Popraw podpis' : 'Dodaj podpis'); };
+      const opisz = () => { opiszGlos(); opiszSerce(); const wGoogle = L[i].google && zr(L[i]).album.zdjecia; linkGoogle.style.display = wGoogle ? '' : 'none'; if (ulub && wGoogle) linkGoogle.href = wGoogle.replace(/&amp;/g, '&').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)); if (pisz) nazwij(pisz, L[i].podpis ? 'Popraw podpis' : 'Dodaj podpis'); };
       const usun = $('.lu-usun', el); if (usun) usun.addEventListener('click', () => zapytajUsun(L[i]));
       // ---------- podpis ----------
       const koniecPisania = () => {

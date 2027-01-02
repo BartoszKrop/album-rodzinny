@@ -4,6 +4,11 @@ on:
     branches: [main]
     paths: [dane.json]
   workflow_dispatch:
+    inputs:
+      proba:
+        description: Tylko sprawdź, czy Google oddaje pliki zdjęć. Niczego nie zapisuje.
+        type: boolean
+        default: false
 permissions:
   contents: write
   pages: write
@@ -19,18 +24,17 @@ jobs:
             js
             skrypt
             wyslane
-      - run: node skrypt/zdjecia.mjs
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - id: skrypt
+        run: node skrypt/zdjecia.mjs
         env:
           HASLO: ${{ secrets.HASLO }}
-      - name: Zapisz i opublikuj
+          PROBA: ${{ inputs.proba }}
+      - name: Opublikuj
+        if: always() && steps.skrypt.outputs.zmiany == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add -A
-          git diff --cached --quiet && exit 0
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -qm "Aktualizacja albumu"
-          git pull -q --rebase   # przeglądarka mogła w tym czasie zapisać wysłany album albo nagranie
-          git push -q
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent

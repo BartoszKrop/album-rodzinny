@@ -69,7 +69,7 @@ function plan(dane) {
     };
     (a.zdjecia ? a.fotki || [] : []).filter((z) => /^[\w-]+$/.test(z[0]) && !ukryte.has(z[3] || z[0])).forEach((z, i) => {
       const nazwa = `${String(i + 1).padStart(3, '0')}${z[4] ? ` ${new Date(z[4]).toISOString().slice(0, 10)}` : ''}`;
-      zdjecia.push({ kod: z[0], kat, nazwa, opis: `${a.nazwa}, zdjęcie ${i + 1}` }); wpis(z[3] || z[0], nazwa);
+      zdjecia.push({ kod: z[0], kopia: (a.kopie || {})[z[3] || z[0]], kat, nazwa, opis: `${a.nazwa}, zdjęcie ${i + 1}` }); wpis(z[3] || z[0], nazwa);
     });
     const zGoogle = a.zdjecia ? (a.fotki || []).length : 0; // wgrane pliki numerujemy dalej
     ((a.pliki && a.pliki.f) || []).filter((z) => z[3] && !ukryte.has(z[0])).forEach((z, i) => {
@@ -96,13 +96,16 @@ async function zrobKopie(dane, cel, { postep, trwa, tylko }) {
       sprawdz();
       if (z.plik) { try { return await window.Pliki.blob(z.plik, false); } catch { /* następna próba */ } }
       // „=d” to oryginalny plik razem z datą i miejscem, „=s0” pełny rozmiar przeliczony przez Google
-      for (const r of z.plik ? [] : ['d', 's0']) {
+      if (google && z.kopia) proba = 2;
+      for (const r of z.plik || google ? [] : ['d', 's0']) {
         try {
           const o = await fetch(`https://lh3.googleusercontent.com/pw/${z.kod}=${r}`, { referrerPolicy: 'no-referrer', credentials: 'omit', cache: 'no-store' });
           const b = o.ok && await o.blob();
           if (b && b.size && /^image\//.test(b.type)) return b;
         } catch { /* następna próba */ }
       }
+      // Google nie oddaje pliku, ale mamy jego kopię na GitHubie
+      if (z.kopia) { const [id, k, m, d] = z.kopia; window.Pliki.dodaj([[id, 0, 0, k, m, d]]); try { const b = await window.Pliki.blob(id, false); z.zKopii = true; return b; } catch { /* następna próba */ } }
       if (proba < 2) await czekaj(1200 * (proba + 1));
     }
     return null;
@@ -124,15 +127,15 @@ async function zrobKopie(dane, cel, { postep, trwa, tylko }) {
   let i = 0, udane = 0, zle = 0;
   await Promise.all(Array.from({ length: NARAZ }, async () => {
     while (i < zdjecia.length) {
-      const z = zdjecia[i++]; if (google && z.kod) continue;
+      const z = zdjecia[i++]; if (google && z.kod && !z.kopia) continue;
       const b = await zdjecie(z);
       sprawdz();
-      if (b) { await cel.zapisz(`${z.kat}/${z.nazwa}.${rozszerzenie(b.type, 'jpg')}`, b); if (z.kod) udane++; ile++; bajty += b.size; } else { nieudane.zdjecia.push(z); if (z.kod) zle++; }
+      if (b) { await cel.zapisz(`${z.kat}/${z.nazwa}.${rozszerzenie(b.type, 'jpg')}`, b); if (z.kod && !z.zKopii) udane++; ile++; bajty += b.size; } else { nieudane.zdjecia.push(z); if (z.kod) zle++; }
       if (!udane && zle >= NARAZ && navigator.onLine) google = true; // ani jedno z pierwszych: dalej nie ma po co
       licz();
     }
   }));
-  if (google) nieudane.zdjecia = zdjecia.filter((z) => z.kod || nieudane.zdjecia.includes(z));
+  if (google) nieudane.zdjecia = zdjecia.filter((z) => (z.kod && !z.kopia) || nieudane.zdjecia.includes(z));
   return { ile, bajty, nieudane, google, gdzie: await cel.koniec() };
 }
 

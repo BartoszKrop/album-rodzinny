@@ -130,13 +130,13 @@
     // Ostrzejsza wersja dopiero, gdy ktoś naprawdę przybliży i zatrzyma obraz. Kładziemy ją na poprzedniej, już rozkodowaną.
     let zegarOstrosci = 0;
     function ostrzej() {
-      if (k.f.plik) return; // wgrane zdjęcie ma jedną dużą wersję i ona już jest
-      const q = k, calosc = Math.max(q.f.w, q.f.h), teraz = q.bok || bok;
+      if (k.f.plik && !k.f.google) return; // wgrane zdjęcie ma jedną dużą wersję i ona już jest
+      const q = k, calosc = Math.max(q.f.w, q.f.h), teraz = q.bok || (q.f.plik ? 2048 : bok);
       const trzeba = Math.max(q.w, q.h) * q.z * (window.devicePixelRatio || 1), gora = lekko() ? 2560 : 4096;
       const nowy = [2048, 2560, 3200, 4096].find((b) => b >= trzeba || b >= gora);
       if (trzeba < teraz * 1.1 || nowy <= teraz || (calosc > 100 && calosc <= teraz)) return;
       q.bok = nowy;
-      const o = obraz('lu-duza lu-ostra', adres(q.f, nowy));
+      const o = obraz('lu-duza lu-ostra', `${q.f.google || q.f.baza}=w${nowy}-h${nowy}`); // ostrzejszą niż kopia ma tylko Google
       const poloz = () => {
         if (koniec || q !== k) return;
         if (palce.size || q.bieg) { setTimeout(poloz, 120); return; } // nie w trakcie ruchu
