@@ -10,6 +10,7 @@
                          przy kartkowaniu przez wiele stron także własne { czas, lagodz, ocen(klatki) }
    tZPalca(droga, x0, wPrzod, a) -> t dla chwytu w x0 i przesunięcia o tyle pikseli
    czas(a, b), lagodz -> długość i krzywa ruchu
+   rozdzial(k)       -> otwiera rozdział spisu ('' to lista rozdziałów), bez argumentu mówi, który jest otwarty
    filtruj(co)        -> co pokazuje spis: wszystko, filmy albo zdjecia */
 (() => {
   const D = window.DANE;
@@ -28,6 +29,7 @@
   D.albumy.forEach((a, i) => {
     a.id = `album${i + 1}`;
     if (/^\d{4}$/.test(a.rok) && /^\d{4}$/.test(a.rokDo || '') && a.rokDo > a.rok) a.rok = `${a.rok}\u2013${a.rokDo.slice(2)}`; // album z kilku lat
+    a.kategoria = String(a.kategoria || '').trim();
     a.surowaNazwa = a.nazwa; a.nazwa = esc(a.nazwa); a.rok = esc(a.rok);
     // miesiąc cyfrą rzymską, jak w papierowym albumie: „II 2006”; czytnikom ekranu i wyszukiwarce podajemy słowo
     const zMies = a.miesiac && a.rok.length === 4; // przy zakresie lat miesiąc się nie mieści
@@ -299,7 +301,12 @@
       if (s && (s.okno || s.ozdabia)) return; // za chwilę samo się cofnie
       clearTimeout(zegarHistorii);
       try {
-        if (!wAlbumie) { if (pietro(s) && !TYLKO) { pomin++; history.back(); } return; }
+        if (!wAlbumie) { // otwarty rozdział spisu ma własną pozycję, więc „wstecz” wraca z niego do listy rozdziałów
+          const r = K.rozdzial();
+          if (TYLKO) return;
+          if (pietro(s) || (!r && s && s.roz)) { pomin++; history.back(); } else if (r && !(s && s.roz)) history.pushState({ roz: r }, ''); else if (r && s.roz !== r) history.replaceState({ roz: r }, '');
+          return;
+        }
         const o = opisMiejsca(w), t = JSON.stringify(o);
         if (!pietro(s) && !TYLKO) { zapisany = t; history.pushState(o, ''); return; }
         if (t !== zapisany) zegarHistorii = setTimeout(() => { if (pietro(history.state) || (TYLKO && !history.state)) try { history.replaceState(o, ''); zapisany = t; } catch { /* Safari liczy zapisy; następna strona spróbuje znowu */ } }, 250);
@@ -309,8 +316,15 @@
       if (s === undefined || edycja) return zgrajHistorie();
       const w = widoki[akt], wAlbumie = w.rodzaj !== 'okladka' && w.rodzaj !== 'spis';
       if (pietro(s)) { const t = JSON.stringify(s); if (wAlbumie && t === zapisany) return; const n = zHistorii(s); zapisany = t; if (n > 0) idz(n); else zgrajHistorie(); return; }
-      if (wAlbumie || ruch) idz(szukajWidoku({ rodzaj: 'spis' }));
+      if (ruch) { setTimeout(() => { if (!pietro(history.state)) poWstecz(history.state); }, 120); return; }
+      const r = (s && s.roz) || '';
+      if (r !== K.rozdzial()) { if (!wAlbumie) return otworzRozdzial(r); K.rozdzial(r); rozmiar = ''; przebuduj(); }
+      if (wAlbumie) idz(szukajWidoku({ rodzaj: 'spis' }));
     };
+    function otworzRozdzial(k) { // tylko, gdy kartki stoją
+      K.rozdzial(k); zbuduj(); akt = szukajWidoku({ rodzaj: 'spis' }); K.ustaw(widoki[akt], widoki); poZmianie({ fokus: true });
+      scena.animate([{ opacity: .2 }, { opacity: 1 }], { duration: bezRuchu.matches ? 1 : 220, easing: 'ease-out' });
+    }
     // po odświeżeniu z otwartym oknem najpierw schodzimy z jego pozycji
     try { const s = history.state; if (s && (s.okno || s.ozdabia)) { pomin++; history.go(-(s.okno || 1)); } } catch { /* bez historii */ }
     // okładka otwiera się od razu na stronie, na której ktoś był przed odświeżeniem
@@ -321,7 +335,7 @@
       if (!cicho) kotwica = { rodzaj: w.rodzaj, czesc: w.rodzaj === 'spis' ? w.czesc / widoki.filter((x) => x.rodzaj === 'spis').length : 0, album: w.album && w.album.id, film: film || (w.filmy && w.filmy[0]) };
       document.body.dataset.widok = w.rodzaj;
       const wl = (akcja, tak) => $$(`[data-akcja="${akcja}"]`).forEach((b) => b.tagName === 'BUTTON' && b.setAttribute('aria-disabled', String(!tak)));
-      wl('poprzednia', akt > 0); wl('nastepna', akt < widoki.length - 1); wl('spis', w.rodzaj !== 'spis');
+      wl('poprzednia', akt > 0); wl('nastepna', akt < widoki.length - 1); wl('spis', w.rodzaj !== 'spis' || !!K.rozdzial());
       if (K.poZmianie) K.poZmianie(w, widoki);
       zapamietaj(w);
       document.dispatchEvent(new CustomEvent('album-widok'));
@@ -331,7 +345,7 @@
       wyslijAlbum.hidden = !(mozeZmieniac() && w.rodzaj === 'album' && !w.czesc && w.album.adres);
       naZapas(akt);
       if (cicho) return;
-      const nazwa = w.rodzaj === 'okladka' ? 'Okładka albumu' : w.rodzaj === 'spis' ? 'Spis treści' : w.rodzaj === 'koniec' ? 'Koniec albumu' : `${w.album.surowaNazwa} ${w.album.dataSlownie}, ${ileW(w.album)}`;
+      const nazwa = w.rodzaj === 'okladka' ? 'Okładka albumu' : w.rodzaj === 'spis' ? K.nazwaRozdzialu() || 'Spis treści' : w.rodzaj === 'koniec' ? 'Koniec albumu' : `${w.album.surowaNazwa} ${w.album.dataSlownie}, ${ileW(w.album)}`;
       glos.textContent = w.rodzaj === 'okladka' ? nazwa : `${nazwa}. Strona ${w.strony[0].nr} z ${widoki.ileStron}`;
       if (film) {
         const b = $(`[data-film="${film}"]`, scena);
@@ -617,7 +631,9 @@
       if (akcja === 'nastepna') idz(cel() + 1);
       if (akcja === 'poprzednia') idz(cel() - 1);
       if (akcja === 'otworz') idz(1, { fokus: true });
-      if (akcja === 'spis') idz(szukajWidoku({ rodzaj: 'spis' }));
+      // z albumu wraca do rozdziału, z którego się przyszło, a drugie dotknięcie do listy rozdziałów
+      if (akcja === 'spis') { if (widoki[akt].rodzaj === 'spis' && K.rozdzial() && !ruch) otworzRozdzial(''); else idz(szukajWidoku({ rodzaj: 'spis' })); }
+      if (akcja.startsWith('rozdzial-') && !ruch) otworzRozdzial(akcja.slice(9));
       if (akcja === 'szukaj' && !TYLKO) szukaj();
       if (akcja === 'strony') pasekStron();
       if (akcja === 'od-poczatku') idz(widoki.findIndex((w) => w.rodzaj === 'album' && w.album === D.albumy[0]), { fokus: true });
@@ -1096,6 +1112,7 @@
     let zegarRozmiaru;
     addEventListener('resize', () => { clearTimeout(zegarRozmiaru); zegarRozmiaru = setTimeout(przebuduj, 90); });
     addEventListener('orientationchange', () => setTimeout(przebuduj, 450)); // iPhone podaje nowy rozmiar z opóźnieniem
+    try { if (history.state && history.state.roz) K.rozdzial(history.state.roz); } catch { /* bez historii */ }
     rozmiar = zmierz(); zbuduj(); K.ustaw(widoki[0], widoki); poZmianie({ cicho: true });
     document.body.focus();
 

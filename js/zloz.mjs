@@ -21,7 +21,7 @@ export function zlozAlbum({ nazwa, filmy, lista, zdjecia = null, fotki }) {
 }
 
 // To, co rodzina dopisała do albumu. Musi przetrwać każde składanie albumu od nowa.
-export const POLA = ['strony', 'papier', 'podpisy', 'glosy', 'ukryte', 'skasowane', 'dlugi', 'link', 'ulubione', 'pliki', 'kopie', 'rokZeZdjec'];
+export const POLA = ['strony', 'papier', 'podpisy', 'glosy', 'ukryte', 'skasowane', 'dlugi', 'link', 'ulubione', 'pliki', 'kopie', 'rokZeZdjec', 'kategoria'];
 export function przeniesPola(z, na) { for (const k of POLA) if (z[k] !== undefined) na[k] = z[k]; return na; }
 
 // ---------- zdjęcia z Google skopiowane na GitHub: a.kopie = { klucz zdjęcia: [id pliku, klucz szyfru, bajty małej, bajty dużej] } ----------

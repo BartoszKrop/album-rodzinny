@@ -33,8 +33,8 @@ export function rozbierz(t) {
   const k = t.match(/^(.*?)[\s,(]+((?:19|20)\d{2})\)?\s*$/s);
   return k ? { nazwa: k[1].trim(), rok: k[2], miesiac: 0 } : { nazwa: t.trim(), rok: '', miesiac: 0 };
 }
-function sprawdz({ nazwa, rok, miesiac, rokDo }) {
-  const w = { nazwa: nazwa.trim(), rok: rok.trim(), miesiac: Number(miesiac) || 0, rokDo: (rokDo || '').trim() };
+function sprawdz({ nazwa, rok, miesiac, rokDo, kategoria }) {
+  const w = { nazwa: nazwa.trim(), rok: rok.trim(), miesiac: Number(miesiac) || 0, rokDo: (rokDo || '').trim(), kategoria: (kategoria || '').replace(/\s+/g, ' ').trim() };
   if (!w.nazwa) throw new Blad('Wpisz nazwę albumu.');
   if (w.rok && !/^(19|20)\d{2}$/.test(w.rok)) throw new Blad('Rok to cztery cyfry, np. 2006.');
   if (w.rokDo && !(/^(19|20)\d{2}$/.test(w.rokDo) && w.rok && w.rokDo >= w.rok)) throw new Blad('Rok końcowy musi być późniejszy niż początkowy.');
@@ -66,7 +66,7 @@ export function dodajFilmy(dane, album, pola, cel) {
     const w = sprawdz({ ...pola, nazwa: pola.nazwa.trim() || album.nazwa });
     if (!w.rok) { delete w.rok; delete w.rokDo; if (!w.miesiac) delete w.miesiac; } // rok z tytułów filmów jest lepszy niż żaden
     Object.assign(album, w, { wlasne: true });
-  }
+  } else if (pola && pola.kategoria) album.kategoria = pola.kategoria;
   if (dane.albumy.some((a) => a.lista === album.lista)) throw new Blad('Ta playlista jest już podłączona.');
   const i = wskazany(dane, cel);
   if (i < 0) { dane.albumy.push(album); return `Nowy album „${opis(album)}”, filmów: ${album.filmy.length}.`; }
@@ -165,9 +165,15 @@ export function ustawienia(otwarty, zapiszTutaj) {
     const nazwa = el('input', { type: 'text', autocomplete: 'off' }), rok = el('input', { type: 'text', inputMode: 'numeric', maxLength: 4, autocomplete: 'off' }), rokDo = el('input', { type: 'text', inputMode: 'numeric', maxLength: 4, autocomplete: 'off' });
     const miesiac = el('select', {}, el('option', { value: '0', textContent: 'brak' }), ...MIESIACE.map((m, i) => el('option', { value: String(i + 1), textContent: m })));
     const pole = (napis, e, klasa = '') => el('label', { className: klasa }, el('span', { textContent: napis }), e);
-    const ustaw = (w) => { nazwa.value = w.nazwa || ''; rok.value = w.rok || ''; miesiac.value = String(w.miesiac || 0); rokDo.value = w.rokDo || ''; };
+    // kategorie już używane, potem podpowiedzi, na końcu własna
+    const sa = [...new Map(dane.albumy.filter((x) => x.kategoria).map((x) => [x.kategoria.toLocaleLowerCase('pl'), x.kategoria])).values()].sort((x, y) => x.localeCompare(y, 'pl'));
+    for (const k of ['Wakacje', 'Święta', 'Rodzina', 'Uroczystości']) if (!sa.some((x) => x.toLocaleLowerCase('pl') === k.toLocaleLowerCase('pl'))) sa.push(k);
+    const NOWA = '+', wlasna = el('input', { type: 'text', autocomplete: 'off', maxLength: 30, placeholder: 'Nazwa kategorii' }); wlasna.setAttribute('aria-label', 'Nazwa nowej kategorii');
+    const kategoria = el('select', { onchange: () => { nowaKat.hidden = kategoria.value !== NOWA; if (!nowaKat.hidden) wlasna.focus(); } }, el('option', { value: '', textContent: 'bez kategorii' }), ...sa.map((k) => el('option', { value: k, textContent: k })), el('option', { value: NOWA, textContent: 'Nowa kategoria…' }));
+    const nowaKat = el('div', { className: 'cala', hidden: true }, wlasna);
+    const ustaw = (w) => { if (w.kategoria !== undefined) { kategoria.value = sa.find((x) => x.toLocaleLowerCase('pl') === w.kategoria.toLocaleLowerCase('pl')) || ''; nowaKat.hidden = true; } nazwa.value = w.nazwa || ''; rok.value = w.rok || ''; miesiac.value = String(w.miesiac || 0); rokDo.value = w.rokDo || ''; };
     ustaw(a);
-    return { ustaw, wartosci: () => ({ nazwa: nazwa.value, rok: rok.value, miesiac: miesiac.value, rokDo: rokDo.value }), el: el('div', { className: 'pola' }, pole('Nazwa', nazwa, 'cala'), pole('Rok', rok), pole('Miesiąc', miesiac), pole('Do roku', rokDo)) };
+    return { ustaw, wartosci: () => ({ nazwa: nazwa.value, rok: rok.value, miesiac: miesiac.value, rokDo: rokDo.value, kategoria: kategoria.value === NOWA ? wlasna.value : kategoria.value }), el: el('div', { className: 'pola' }, pole('Nazwa', nazwa, 'cala'), pole('Rok', rok), pole('Miesiąc', miesiac), pole('Do roku', rokDo), pole('Kategoria w spisie treści', kategoria, 'cala'), nowaKat) };
   }
 
   // bez klucza na tym urządzeniu nic się nie zmieni, więc każda opcja prowadzi najpierw do niego
@@ -239,11 +245,11 @@ export function ustawienia(otwarty, zapiszTutaj) {
     wgrywanie = sekcjaPlikow(u);
     const spis = el('ul'), albumy = [spis];
     for (const a of dane.albumy) {
-      const wiersz = el('li', {}, el('span', { textContent: opis(a) }));
+      const wiersz = el('li', {}, el('span', { textContent: opis(a) }, el('small', { textContent: a.kategoria || 'bez kategorii' })));
       const edytuj = guzik('Edytuj', () => {
         const stare = wiersz.querySelector('.edycja'); edytuj.setAttribute('aria-expanded', String(!stare)); if (stare) { stare.remove(); return; }
         const od = /\u2013/.test(a.rok) ? '' : a.rok, p0 = a.wlasne || od ? { nazwa: a.nazwa, rok: od, miesiac: a.miesiac, rokDo: a.rokDo } : rozbierz(a.nazwa);
-        const pola = polaAlbumu(p0.rok ? p0 : { ...p0, ...rozbierz(a.nazwa) });
+        const pola = polaAlbumu({ ...(p0.rok ? p0 : { ...p0, ...rozbierz(a.nazwa) }), kategoria: a.kategoria || '' });
         wiersz.append(el('div', { className: 'edycja' }, el('form', { noValidate: true, onsubmit: async (e) => {
           e.preventDefault();
           if (await zrob('Zapisuję…', dlaWszystkich((d) => popraw(d, a, pola.wartosci())))) rysuj();

@@ -82,7 +82,7 @@ export function rozdziel(dane, id) {
   for (const [rok] of inne) {
     const z = a.pliki.f.filter((x) => x[3] && rokZdjecia(x[6]) === rok), { miesiac } = dataZdjec(z.map((x) => x[6]));
     let b = dane.albumy.find((x) => x !== a && x.nazwa === a.nazwa && tenSamCzas(x, { rok, miesiac }));
-    if (!b) { b = { nazwa: a.nazwa, rok, miesiac, rokDo: '', zdjecia: null, filmy: [], wlasne: true }; if (a.papier) b.papier = a.papier; dane.albumy.push(b); }
+    if (!b) { b = { nazwa: a.nazwa, rok, miesiac, rokDo: '', zdjecia: null, filmy: [], wlasne: true }; if (a.papier) b.papier = a.papier; if (a.kategoria) b.kategoria = a.kategoria; dane.albumy.push(b); }
     wloz(b, wyjmij(a, new Set(z.map((x) => x[0])))); nowe.push(b);
   }
   if (!nowe.length) throw new Blad('Tego albumu nie trzeba już rozdzielać.');
@@ -112,7 +112,7 @@ export function sekcjaWgran(u) {
     const ruszaj = el('button', { type: 'button', className: 'odlacz', textContent: 'Przenieś', onclick: () => {
       const stare = li.querySelector('.edycja'); ruszaj.setAttribute('aria-expanded', String(!stare)); if (stare) { stare.remove(); return; }
       const inne = dane.albumy.filter((x) => x !== a), dokad = el('select', {}, el('option', { value: '', textContent: 'Nowy album' }), ...inne.map((x, i) => el('option', { value: String(i), textContent: u.opis(x) })));
-      const pola = u.polaAlbumu({ nazwa: a.nazwa, ...dataZdjec(f.map((z) => z[6])) });
+      const pola = u.polaAlbumu({ nazwa: a.nazwa, kategoria: a.kategoria, ...dataZdjec(f.map((z) => z[6])) });
       dokad.onchange = () => { pola.el.hidden = !!dokad.value; };
       li.append(el('div', { className: 'edycja' }, el('form', { noValidate: true, onsubmit: async (e) => {
         e.preventDefault();

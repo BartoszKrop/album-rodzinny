@@ -184,3 +184,10 @@ body:not(.ozdabia) .slot .naklejka > [data-zn] { pointer-events: auto; cursor: p
 .lupa.pisze .lu-serce { display: none; }
 .sp-serce { display: inline-block; width: 24px; height: 24px; vertical-align: middle; }
 .wpis { position: relative; } .wpis.dwa .sp-serce { position: absolute; right: 8px; top: 50%; width: 32px; height: 32px; margin-top: -16px; }
+
+/* ---------- rozdziały w spisie: powrót do kategorii na górze listy ---------- */
+.wpis.wroc { flex-wrap: nowrap; gap: 4px; }
+.wpis.wroc .ik { flex: none; width: 26px; height: 26px; margin-left: -6px; color: var(--zielen); -webkit-text-stroke: 0; }
+.wpis.wroc .nazwa { color: var(--zielen); }
+.wpis.wroc .rok, .wpis.wroc .ile, .wpis.wroc .ma-zdjecia { display: none; }
+.spis .pusto { padding-top: 12px; }

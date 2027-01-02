@@ -923,6 +923,25 @@
   const roczniki = [...new Set(D.albumy.flatMap(lataAlbumu))].sort();
   const wyborLat = roczniki.length >= 3;
   const wSpisie = () => D.albumy.filter((a) => (filtr === 'wszystko' || (filtr === 'filmy' ? a.filmy.length : a.zdjecia || a.fotki.length)) && (!rok || lataAlbumu(a).includes(rok)));
+  /* Rozdziały: albumy z tą samą kategorią. Spis zaczyna się od nich, gdy choć jeden album ma kategorię.
+     rozdzial: '' to lista rozdziałów, WSZYSTKIE to dawna lista po kolei, RESZTA to albumy bez kategorii. */
+  const WSZYSTKIE = '*', RESZTA = '-';
+  let rozdzial = '';
+  const kluczRozdzialu = (a) => (a.kategoria ? `k:${a.kategoria.toLocaleLowerCase('pl')}` : RESZTA);
+  const sRozdzialy = (() => {
+    const m = new Map();
+    for (const a of D.albumy) if (a.kategoria && !m.has(kluczRozdzialu(a))) m.set(kluczRozdzialu(a), a.kategoria);
+    if (!m.size) return m;
+    const w = new Map([...m].sort((a, b) => a[1].localeCompare(b[1], 'pl')));
+    if (D.albumy.some((a) => !a.kategoria)) w.set(RESZTA, 'Pozostałe');
+    return w.set(WSZYSTKIE, 'Wszystkie po kolei');
+  })();
+  const wRozdziale = (k, L) => (k === WSZYSTKIE || !k ? L : L.filter((a) => kluczRozdzialu(a) === k));
+  function wierszRozdzialu([k, nazwa]) { // wiersz spisu udający album: zamiast daty zakres lat, zamiast liczby zdjęć liczba albumów
+    const L = wRozdziale(k, wSpisie()), l = L.flatMap(lataAlbumu).sort(), lat = l.length ? (l[0] === l[l.length - 1] ? l[0] : `${l[0]}\u2013${l[l.length - 1]}`) : '';
+    return { rozdzial: k, surowaNazwa: nazwa, rok: lat, data: lat, dataSlownie: lat, filmy: [], fotki: [], albumow: L.length };
+  }
+  const WROC = { wroc: true, surowaNazwa: 'Kategorie', rok: '', data: '', dataSlownie: '', filmy: [], fotki: [] };
   const lista = (wszystkie) => (wyborLat ? `<select class="lata" data-nic aria-label="Rok"><option value="">${wszystkie}</option>${roczniki.map((x) => `<option${x === rok ? ' selected' : ''}>${x}</option>`).join('')}</select>` : '');
   const SERDUSZKO_SPISU = '<svg class="sp-serce" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 15 2 11 2.500 7 3 2 9 1.500 12 6c3-4.500 9-4 9.500 1 .5 4-2.500 8-9.500 14z" fill="#d9364d"/></svg>';
   const CO = [['wszystko', 'Wszystko'], ['filmy', 'Filmy'], ['zdjecia', 'Zdjęcia']];
@@ -938,11 +957,13 @@
     }
     return `<div class="filtr waski" role="group" aria-label="Co pokazać" style="--pf:18px;width:${px(miejsce)}px"><select class="co-pokazac" data-nic aria-label="Co pokazać">${CO.map(([k, n]) => `<option value="${k}"${k === filtr ? ' selected' : ''}>${n}</option>`).join('')}</select>${lista('Lata')}</div>`;
   }
-  const wpis = (a, kl) => (filtr === 'zdjecia' && !a.fotki.length ? `a class="${kl}" href="${a.zdjecia}" target="_blank" rel="noopener noreferrer" draggable="false" data-nic` : `button type="button" class="${kl}" data-idz="${a.id}"`);
+  const ileWiersza = (a) => (a.wroc ? '' : a.rozdzial ? odmien(a.albumow, 'album', 'albumy', 'albumów') : ileW(a));
+  const wpis = (a, kl) => (a.wroc || a.rozdzial ? `button type="button" class="${kl}${a.wroc ? ' wroc' : ''}" data-akcja="rozdzial-${a.wroc ? '' : esc(a.rozdzial)}"${a.wroc ? ' aria-label="Wróć do kategorii"' : ''}` : filtr === 'zdjecia' && !a.fotki.length ? `a class="${kl}" href="${a.zdjecia}" target="_blank" rel="noopener noreferrer" draggable="false" data-nic` : `button type="button" class="${kl}" data-idz="${a.id}"`);
   function spisy(u) { // zwarta lista: jeden wiersz na album, bez zdjęć, bo albumów będzie dużo
-    const stol = u.tryb === 'stol', L = [...(D.ulubione.fotki.length && filtr !== 'filmy' && !rok ? [D.ulubione] : []), ...wSpisie()], dod = zeZdjeciami || wyborLat ? (u.poziomo ? 52 : 60) : 0;
+    const stol = u.tryb === 'stol', srodek = sRozdzialy.size && rozdzial, kategorie = sRozdzialy.size && !rozdzial && !rok, // po wybraniu roku od razu widać albumy
+      L = [...(srodek ? [WROC] : []), ...(D.ulubione.fotki.length && filtr !== 'filmy' && !rok && (!srodek || rozdzial === WSZYSTKIE) ? [D.ulubione] : []), ...(kategorie ? [...sRozdzialy].map(wierszRozdzialu).filter((a) => a.albumow) : wRozdziale(rozdzial, wSpisie()))], dod = zeZdjeciami || wyborLat ? (u.poziomo ? 52 : 60) : 0;
     const tyt0 = u.poziomo ? 58 : stol ? 100 : 80, tyt = tyt0 + dod, miejsce = u.H - tyt - (u.poziomo ? 8 : stol ? 34 : 18);
-    const strony = [], duze = stol ? 31 : 29, mal = u.poziomo ? 20 : stol ? 24 : u.W < 365 ? 19 : 22, sIle = Math.max(...L.map((a) => szerokosc(ileW(a), mal, 0))) + 5;
+    const strony = [], duze = stol ? 31 : 29, mal = u.poziomo ? 20 : stol ? 24 : u.W < 365 ? 19 : 22, sIle = Math.max(...L.map((a) => szerokosc(ileWiersza(a), mal, 0))) + 5;
     const sRok = Math.max(...L.map((a) => szerokosc(a.data, mal, 0))) + 6;
     // na wąskiej kartce (telefon) nazwa obok roku i liczby się nie mieści, więc dostaje własny wiersz
     const obok = (u.W - (stol ? u.W * .13 : 43)) - sRok - sIle - 28 - (zeZdjeciami ? 28 : 0), dwa = obok < 170;
@@ -950,15 +971,20 @@
     // wstążka-zakładka stoi obok tytułu i nie może go dotknąć; silnik.js wpisuje nazwę albumu i ją pokazuje
     const obokTytulu = u.W - (stol ? u.W * .075 : 28) - szerokosc('Spis treści', tyt0 * .54, .03) - 26;
     const zakladka = `<button type="button" class="zakladka" data-akcja="zakladka" style="max-width:${px(Math.min(obokTytulu, 300))}px;--zk:${tyt0 - 2}px" hidden><span class="zk-karta"><small>Wróć, gdzie skończyłeś</small><span class="zk-nazwa"></span></span><i class="zk-wstazka" aria-hidden="true"></i></button>`;
-    if (!L.length) strony.push(strona(`<div class="spis" style="--tyt:${tyt0}px;--dod:${dod}px"><h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>${zakladka}${przelacznik(u)}<ul><li>Nic z tego roku.</li></ul></div>`));
+    // w rozdziale tytułem jest jego nazwa, a zakładka zostaje na pierwszej stronie spisu
+    const poleTytulu = u.W - (stol ? u.W * .13 : 43) - 8, nazwaR = srodek ? sRozdzialy.get(rozdzial) : '', wTyt = Math.min(tyt0 * .54, tyt0 * .54 * poleTytulu / szerokosc(nazwaR || 'Spis', tyt0 * .54, .03));
+    const gora = (srodek ? `<h2 class="tytul" style="font-size:${px(wTyt)}px;white-space:nowrap" data-naglowek tabindex="-1">${esc(nazwaR)}</h2>` : `<h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>${zakladka}`) + przelacznik(u);
+    const naklejkaZ = wRozdziale(rozdzial, wSpisie())[0] || D.albumy[0];
+    if (L.length === (srodek ? 1 : 0)) L.push({ pusto: true, surowaNazwa: '', data: '', filmy: [], fotki: [] });
     for (let i = 0, nr = 0; i < L.length; i += ile, nr++) {
       const cz = L.slice(i, i + ile), r = los('spis' + nr);
       const wpisy = cz.map((a) => {
+        if (a.pusto) return `<li class="pusto">${rok ? 'Nic z tego roku.' : 'Nic tu nie ma.'}</li>`;
         const d = dopasuj(a.surowaNazwa, pole, dwa ? wys - mal - 4 : wys - 2, dwa ? Math.min(duze, 25) : duze, u.poziomo ? 18 : u.W < 365 ? 17 : 21);
-        return `<li><${wpis(a, dwa ? 'wpis dwa' : 'wpis')}><span class="nazwa" style="font-size:${d.w}px">${pisz(d, pole, () => 0)}</span> <span class="rok" style="width:${px(sRok)}px">${dwa ? `${a.dataSlownie}${a.dataSlownie ? ' ·' : ''}` : a === D.ulubione ? SERDUSZKO_SPISU : a.data !== a.rok ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span>${dwa && a === D.ulubione ? SERDUSZKO_SPISU : ''} <span class="ile" style="width:${px(sIle)}px">${filtr !== 'zdjecia' || a.fotki.length ? ileW(filtr === 'zdjecia' ? { filmy: [], fotki: a.fotki } : a) : 'zdjęcia'}</span>${zeZdjeciami ? `<span class="ma-zdjecia">${a.zdjecia && a.filmy.length && filtr === 'wszystko' ? `${IKONY.zdjecia}<span class="ukryte">i zdjęcia</span>` : ''}</span>` : ''}</${filtr === 'zdjecia' && !a.fotki.length ? 'a' : 'button'}></li>`;
+        return `<li><${wpis(a, dwa ? 'wpis dwa' : 'wpis')}>${a.wroc ? IKONY.lewo : ''}<span class="nazwa" style="font-size:${d.w}px">${pisz(d, pole, () => 0)}</span> <span class="rok" style="width:${px(sRok)}px">${dwa ? `${a.dataSlownie}${a.dataSlownie ? ' ·' : ''}` : a === D.ulubione ? SERDUSZKO_SPISU : a.data !== a.rok ? `<span aria-hidden="true">${a.data}</span><span class="ukryte">${a.dataSlownie}</span>` : a.rok}</span>${dwa && a === D.ulubione ? SERDUSZKO_SPISU : ''} <span class="ile" style="width:${px(sIle)}px">${a.wroc || a.rozdzial ? ileWiersza(a) : filtr !== 'zdjecia' || a.fotki.length ? ileW(filtr === 'zdjecia' ? { filmy: [], fotki: a.fotki } : a) : 'zdjęcia'}</span>${zeZdjeciami ? `<span class="ma-zdjecia">${a.zdjecia && a.filmy.length && filtr === 'wszystko' ? `${IKONY.zdjecia}<span class="ukryte">i zdjęcia</span>` : ''}</span>` : ''}</${filtr === 'zdjecia' && !a.fotki.length && !a.wroc && !a.rozdzial ? 'a' : 'button'}></li>`;
       }).join('');
       const zajete = tyt + wys * cz.length, wolne = u.H - zajete, s = Math.min(stol ? 96 : 76, wolne - 40);
-      strony.push(strona(`<div class="spis" style="--wys:${wys}px;--mal:${mal}px;--tyt:${tyt0}px;--dod:${dod}px">${nr === 0 ? '<h2 class="tytul" data-naglowek tabindex="-1">Spis treści</h2>' + zakladka + przelacznik(u) : ''}<ul>${wpisy}</ul></div>${s > 50 ? `<i class="naklejka" style="${naStrone({ x: u.W * .68, y: u.H - s - 26 - Math.max(0, wolne - 160) * .4, w: s, h: s })};--o:8deg" aria-hidden="true">${naklejka(L.find((a) => a !== D.ulubione) || L[0], 1)}</i>` : ''}`));
+      strony.push(strona(`<div class="spis" style="--wys:${wys}px;--mal:${mal}px;--tyt:${tyt0}px;--dod:${dod}px">${nr === 0 ? gora : ''}<ul>${wpisy}</ul></div>${s > 50 ? `<i class="naklejka" style="${naStrone({ x: u.W * .68, y: u.H - s - 26 - Math.max(0, wolne - 160) * .4, w: s, h: s })};--o:8deg" aria-hidden="true">${naklejka(naklejkaZ, 1)}</i>` : ''}`));
     }
     return { rodzaj: 'spis', strony };
   }
@@ -1295,6 +1321,9 @@
   Silnik.uruchom({
     filtruj(co) { filtr = co; },
     filtrujRok(x) { rok = x; },
+    // bez argumentu mówi, który rozdział spisu jest otwarty; nieznany klucz wraca do listy rozdziałów
+    rozdzial(k) { if (k !== undefined) rozdzial = sRozdzialy.has(k) ? k : ''; return rozdzial; },
+    nazwaRozdzialu: () => sRozdzialy.get(rozdzial) || '',
     uklad, rozdzialy: podzial, ustaw,
     pusta,
     przejscie(a, b, widoki) {
