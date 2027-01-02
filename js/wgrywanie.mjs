@@ -1,7 +1,8 @@
 /* Zdjęcia z plików i hasło albumu: dwie części ukrytych ustawień.
    Repozytorium jest publiczne, więc zdjęcie najpierw tutaj, w przeglądarce, jest zmniejszane (przy okazji traci dane
    o miejscu zrobienia) i szyfrowane własnym losowym kluczem, a dopiero potem wysyłane. Klucze zdjęć leżą w dane.json,
-   dlatego bez hasła albumu wgrywanie jest wyłączone: inaczej każdy mógłby je odczytać, także później, z historii. */
+   więc zdjęcia chroni dopiero hasło albumu. Bez hasła też można wgrywać (decyzja właściciela), ale takie zdjęcia da się
+   odczytać, także później z historii repozytorium: przy włączaniu hasła potrzebne są dla nich nowe klucze i czysta historia. */
 import { zajete, LIMIT, kluczFotki } from './zloz.mjs?v=58';
 import { Blad, b64u, zB64u, losoweId, wyslijBajty, zapiszPliki, zmienHaslo } from './zapis.mjs?v=58';
 
@@ -154,8 +155,8 @@ export function sekcjaPlikow(u) {
   let doAlbumu = null; // album wybrany przyciskiem „Dodaj zdjęcia” przy jego nazwie
   const mysz = matchMedia('(hover: hover) and (pointer: fine)').matches, komputer = mysz && 'webkitdirectory' in folder;
   const iphone = /iPhone|iPad/.test(navigator.userAgent), foldery = 'webkitdirectory' in folder; // iPhone umie wybrać folder z Plików od iOS 18.4
-  const wybor = el('div', { className: 'wg-miejsce' }, el('div', { className: 'wg-guziki' }, el('button', { type: 'button', className: 'guzik', textContent: 'Wybierz zdjęcia', onclick: () => { doAlbumu = null; if (u.mozna(true)) pliki.click(); } }),
-    ...(foldery ? [el('button', { type: 'button', className: 'guzik', textContent: 'Wybierz folder', onclick: () => { doAlbumu = null; if (u.mozna(true)) folder.click(); } })] : [])), ...(komputer ? [el('p', { textContent: 'albo przeciągnij tu folder lub zdjęcia' })] : []));
+  const wybor = el('div', { className: 'wg-miejsce' }, el('div', { className: 'wg-guziki' }, el('button', { type: 'button', className: 'guzik', textContent: 'Wybierz zdjęcia', onclick: () => { doAlbumu = null; if (u.mozna()) pliki.click(); } }),
+    ...(foldery ? [el('button', { type: 'button', className: 'guzik', textContent: 'Wybierz folder', onclick: () => { doAlbumu = null; if (u.mozna()) folder.click(); } })] : [])), ...(komputer ? [el('p', { textContent: 'albo przeciągnij tu folder lub zdjęcia' })] : []));
   const rada = iphone ? [RADA_IPHONE()] : [];
   const dokad = el('select', {}, el('option', { value: '', textContent: 'Nowy album' }), ...dane.albumy.map((a, i) => el('option', { value: String(i), textContent: u.opis(a) })));
   const pola = u.polaAlbumu({ nazwa: '', rok: '', miesiac: 0 }), wyslij = el('button', { type: 'submit', className: 'guzik' });
@@ -163,8 +164,7 @@ export function sekcjaPlikow(u) {
   stan.setAttribute('role', 'status'); pasek.setAttribute('aria-label', 'Postęp wgrywania');
   const forma = el('form', { noValidate: true, hidden: true }, el('label', {}, el('span', { textContent: 'Do którego albumu' }), dokad), pola.el, wyslij);
   const mb = Math.round(zajete(dane) / 1e6);
-  sekcja.append(wybor, el('p', { textContent: dane.haslo ? `Zdjęcia zmniejszą się i zaszyfrują na tym urządzeniu, zanim trafią na GitHub. Oryginały zachowaj u siebie. Zajęte: ${mb} MB z ${Math.round(LIMIT / 1e6)} MB.`
-    : 'Za pierwszym razem ustawisz hasło albumu, bo zdjęcia trafiają na GitHub zaszyfrowane.' }), ...rada, pliki, folder, forma, pasek, stan, stop);
+  sekcja.append(wybor, el('p', { textContent: `Zdjęcia zmniejszą się na tym urządzeniu, zanim trafią na GitHub. Oryginały zachowaj u siebie. ${dane.haslo ? '' : 'Album nie ma hasła, więc zobaczy je każdy, kto zna jego adres. '}Zajęte: ${mb} MB z ${Math.round(LIMIT / 1e6)} MB.` }), ...rada, pliki, folder, forma, pasek, stan, stop);
   /* Podpowiedź, dokąd: folder o nazwie istniejącego albumu do tego albumu, folder z inną nazwą do nowego,
      a same zdjęcia tam, gdzie ostatnio z tego urządzenia, bo najczęściej się je dosyła. */
   const OSTATNI = 'album-wgrywanie';
@@ -191,7 +191,7 @@ export function sekcjaPlikow(u) {
   if (komputer) {
     for (const z of ['dragenter', 'dragover']) wybor.addEventListener(z, (e) => { e.preventDefault(); wybor.classList.add('nad'); });
     wybor.addEventListener('dragleave', (e) => { if (!wybor.contains(e.relatedTarget)) wybor.classList.remove('nad'); });
-    wybor.addEventListener('drop', async (e) => { e.preventDefault(); wybor.classList.remove('nad'); if (trwa || !u.mozna(true)) return; doAlbumu = null; try { const w = await zUpuszczonych(e.dataTransfer); await przyjmijPliki(w.pliki, w.folder); } catch { stan.textContent = 'Nie mogę odczytać tego folderu. Użyj przycisku „Wybierz folder”.'; } });
+    wybor.addEventListener('drop', async (e) => { e.preventDefault(); wybor.classList.remove('nad'); if (trwa || !u.mozna()) return; doAlbumu = null; try { const w = await zUpuszczonych(e.dataTransfer); await przyjmijPliki(w.pliki, w.folder); } catch { stan.textContent = 'Nie mogę odczytać tego folderu. Użyj przycisku „Wybierz folder”.'; } });
   }
   const przerwij = () => { if (trwa) { trwa = false; stan.textContent = 'Kończę zaczęte zdjęcia…'; } };
   stop.onclick = przerwij;
@@ -227,7 +227,7 @@ export function sekcjaPlikow(u) {
     });
     u.rysuj();
   };
-  const dla = (a) => { if (!u.mozna(true)) return; sekcja.open = true; doAlbumu = a; pliki.click(); };
+  const dla = (a) => { if (!u.mozna()) return; sekcja.open = true; doAlbumu = a; pliki.click(); };
   return { el: sekcja, przerwij, dla };
 }
 
@@ -241,12 +241,12 @@ export function sekcjaGoogle(u) {
   for (const a of z) { const bez = new Set([...(a.ukryte || []), ...(a.skasowane || [])]); for (const f of a.fotki || []) if (!bez.has(kluczFotki(f))) { razem++; if ((a.kopie || {})[kluczFotki(f)]) mam++; } }
   const w = dane.syncWynik, czeka = dane.sync && (!w || w.t < dane.sync), kiedy = (t) => new Date(t).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' });
   const stan = [`Skopiowane: ${mam} z ${razem}.`];
-  if (czeka) stan.push(`Zlecone ${kiedy(dane.sync)}, GitHub jeszcze nie skończył. Jeśli trwa to dłużej niż pół godziny, sprawdź, czy hasło w sekrecie HASLO jest takie samo.`);
+  if (czeka) stan.push(`Zlecone ${kiedy(dane.sync)}, GitHub jeszcze nie skończył.${dane.haslo ? ' Jeśli trwa to dłużej niż pół godziny, sprawdź, czy hasło w sekrecie HASLO jest takie samo.' : ''}`);
   else if (w) stan.push(`Ostatnio ${kiedy(w.t)}, nowych: ${w.nowe}.${w.zle ? ` Nie udało się: ${w.zle}, spróbuj jeszcze raz.` : ''}${w.pelno ? ' Skończyło się miejsce.' : ''}`);
-  sekcja.append(el('p', { textContent: 'GitHub pobierze zdjęcia z Twoich linków Google, zaszyfruje je i zapisze przy tych samych albumach. Bierze tylko te, których jeszcze nie ma. Układ stron i podpisy zostają, a zdjęcie skasowane potem w Google nie zniknie z albumu.' }),
+  sekcja.append(el('p', { textContent: 'GitHub pobierze zdjęcia z Twoich linków Google i zapisze je przy tych samych albumach. Bierze tylko te, których jeszcze nie ma. Układ stron i podpisy zostają, a zdjęcie skasowane potem w Google nie zniknie z albumu.' }),
     el('p', { className: 'wg-stan', textContent: stan.join(' ') }),
     el('button', { type: 'button', className: 'guzik', textContent: 'Synchronizuj', onclick: async () => {
-      if (!u.mozna(true)) return;
+      if (!u.mozna()) return;
       if (await u.zrob('Zlecam…', async () => { await u.przyjmij(await zapiszPliki(u.otwarty.surowy, [], (d) => { d.sync = Date.now(); })); return 'Zlecone. GitHub kopiuje w tle, zwykle kilka minut. Możesz zamknąć tę stronę.'; })) u.rysuj();
     } }));
   return sekcja;
@@ -261,6 +261,7 @@ export function sekcjaHasla(u) {
   return el('details', { className: 'haslo-albumu' }, el('summary', { textContent: ma ? 'Hasło albumu (włączone)' : 'Hasło albumu (wyłączone)' }),
     el('p', { textContent: ma ? 'Po zmianie każdy wpisze nowe hasło raz na swoim urządzeniu.' : 'Cały album będzie prosił o hasło, raz na każdym urządzeniu. Wysłane linki do pojedynczych albumów działają dalej bez hasła.' }),
     el('p', { textContent: 'Najlepsze są trzy albo cztery przypadkowe słowa. Zapisz je w bezpiecznym miejscu: bez hasła nikt nie odzyska albumu ani wgranych zdjęć.' }),
+    ...(!ma && zajete(u.dane()) ? [el('p', { textContent: 'Zdjęcia wgrane przed ustawieniem hasła trzeba potem zabezpieczyć osobno. Samo hasło nie ukryje ich przed kimś, kto wcześniej zajrzał do repozytorium.' })] : []),
     el('form', { noValidate: true, onsubmit: async (e) => {
       e.preventDefault();
       const h = a.value.trim().replace(/！/g, '!');

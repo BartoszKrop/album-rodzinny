@@ -162,15 +162,14 @@ export function ustawienia(otwarty, zapiszTutaj) {
     return { ustaw, wartosci: () => ({ nazwa: nazwa.value, rok: rok.value, miesiac: miesiac.value, rokDo: rokDo.value }), el: el('div', { className: 'pola' }, pole('Nazwa', nazwa, 'cala'), pole('Rok', rok), pole('Miesiąc', miesiac), pole('Do roku', rokDo)) };
   }
 
-  // czego brakuje, żeby coś zmienić: najpierw klucza na tym urządzeniu, a do zdjęć także hasła albumu
+  // bez klucza na tym urządzeniu nic się nie zmieni, więc każda opcja prowadzi najpierw do niego
   function odslon(klasa, tekst) {
     const d = $(klasa); d.open = true; stan.textContent = tekst;
     d.scrollIntoView({ block: 'start' }); okno.querySelector('.karta-szukaj').scrollTop -= 115; // pod przyklejonym komunikatem
     const p = d.querySelector('input'); if (p) p.focus({ preventScroll: true });
     return false;
   }
-  const mozna = (zHaslem) => (!token() ? odslon('.pierwszy-klucz', 'Najpierw wklej klucz z GitHuba. Wystarczy raz na tym urządzeniu.')
-    : zHaslem && !dane.haslo ? odslon('.haslo-albumu', 'Najpierw ustaw hasło albumu. Bez niego każdy mógłby odczytać te zdjęcia.') : true);
+  const mozna = () => !!token() || odslon('.pierwszy-klucz', 'Najpierw wklej klucz z GitHuba. Wystarczy raz na tym urządzeniu.');
   for (const z of ['click', 'submit']) tresc.addEventListener(z, (e) => {
     if (token() || !e.target.closest(z === 'click' ? 'button' : 'form') || e.target.closest('.pierwszy-klucz, .bez-klucza')) return;
     e.preventDefault(); e.stopPropagation(); mozna();

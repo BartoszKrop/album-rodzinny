@@ -124,7 +124,7 @@ async function zapisz(kopie, wynik) {
 }
 
 let dane = await zapisz([], null);
-if (dane.haslo && dane.sync) {
+if (dane.sync) {
   const brakujace = [];
   for (const a of dane.albumy.filter((x) => x.zdjecia)) {
     const bez = new Set([...(a.ukryte || []), ...(a.skasowane || [])]);
