@@ -148,7 +148,7 @@ const RADA_IPHONE = () => el('details', { className: 'wg-rada' }, el('summary', 
 // ---------- „Wgraj zdjęcia z tego urządzenia” ----------
 /* u: { otwarty, dane(), zrob, przyjmij(w), polaAlbumu, rozbierz, sprawdz, pasuje, tenSam, opis, rysuj } z ustawienia.mjs */
 export function sekcjaPlikow(u) {
-  const dane = u.dane(), sekcja = el('details', { className: 'wgrywanie', open: true }, el('summary', { textContent: 'Wgraj zdjęcia z tego urządzenia' }));
+  const dane = u.dane(), sekcja = el('details', { className: 'wgrywanie', open: true }, el('summary', { textContent: 'Zdjęcia z tego urządzenia' }));
   const TYPY = 'image/jpeg,image/png,image/webp'; // z taką listą iPhone sam zamienia HEIC na JPEG
   const pliki = el('input', { type: 'file', multiple: true, accept: TYPY, hidden: true }), folder = el('input', { type: 'file', multiple: true, hidden: true });
   folder.webkitdirectory = true;
@@ -235,7 +235,7 @@ export function sekcjaPlikow(u) {
 /* Przeglądarce Google nie daje plików zdjęć, więc kopiuje je skrypt na GitHubie (skrypt/zdjecia.mjs). Przycisk tylko zapisuje
    zlecenie w dane.json: taki zapis i tak uruchamia skrypt, więc klucz nie potrzebuje żadnych nowych uprawnień. */
 export function sekcjaGoogle(u) {
-  const dane = u.dane(), z = dane.albumy.filter((a) => a.zdjecia), sekcja = el('details', { className: 'synchronizacja' }, el('summary', { textContent: 'Kopia zdjęć z Google na GitHubie' }));
+  const dane = u.dane(), z = dane.albumy.filter((a) => a.zdjecia), sekcja = el('details', { className: 'synchronizacja' }, el('summary', { textContent: 'Zapas zdjęć z Google na GitHubie' }));
   if (!z.length) return '';
   let razem = 0, mam = 0;
   for (const a of z) { const bez = new Set([...(a.ukryte || []), ...(a.skasowane || [])]); for (const f of a.fotki || []) if (!bez.has(kluczFotki(f))) { razem++; if ((a.kopie || {})[kluczFotki(f)]) mam++; } }

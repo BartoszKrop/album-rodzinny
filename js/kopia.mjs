@@ -144,7 +144,7 @@ export function kopia(wezDane) {
   const el = (tag, cechy = {}, ...dzieci) => { const e = Object.assign(document.createElement(tag), cechy); e.append(...dzieci); return e; };
   const stan = el('p', { className: 'kz-stan' }), pasek = el('progress', { hidden: true, max: 1, value: 0 }), wynik = el('div', { className: 'kz-wynik' }), start = el('button', { type: 'button', className: 'guzik', textContent: 'Zrób kopię zapasową' }), stop = el('button', { type: 'button', className: 'odlacz', textContent: 'Przerwij', hidden: true });
   stan.setAttribute('role', 'status'); pasek.setAttribute('aria-label', 'Postęp kopii');
-  const sekcja = el('details', { className: 'kopia' }, el('summary', { textContent: 'Kopia zapasowa' }),
+  const sekcja = el('details', { className: 'kopia' }, el('summary', { textContent: 'Kopia zapasowa na tym komputerze' }),
     el('p', { textContent: `Zdjęcia wszystkich albumów, podpisy, układ stron, znaczki i nagrania zapiszą się na tym komputerze${window.showDirectoryPicker ? ', w folderze, który wskażesz' : ', w pliku ZIP'}. Przy kilkuset zdjęciach może to potrwać. Nie zamykaj w tym czasie tego okna.` }), start, pasek, stan, stop, wynik);
   let trwa = false;
   const pilnuj = (e) => { e.preventDefault(); e.returnValue = ''; };

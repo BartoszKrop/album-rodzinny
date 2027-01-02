@@ -1,0 +1,86 @@
+/* Ukryte ustawienia: celowo bez odręcznego pisma i papieru. Zwykła czcionka urządzenia, spokojne kolory, jedna kolumna. */
+.ustawienia { --tekst: #1d2125; --szary: #59626b; --linia: #dfe3e6; --akcent: #226329; --grozny: #a11d14; --gora: calc(64px + env(safe-area-inset-top, 0px)); z-index: 60; }
+.ustawienia .karta-szukaj { width: min(640px, calc(100vw - 24px)); max-height: min(820px, calc(100vh - 24px)); max-height: min(820px, calc(100dvh - 24px)); padding: 0; overflow-y: auto; overscroll-behavior: contain; background: #f3f4f5; border-radius: 12px; color: var(--tekst); font: 400 17px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+.ustawienia .karta-szukaj > * { flex: none; }
+.ustawienia p { color: var(--szary); font-size: 16px; }
+.ustawienia a { color: var(--akcent); }
+
+/* nagłówek z „Zamknij” i wynik ostatniej rzeczy zostają na górze także po przewinięciu */
+.ustawienia .szukaj-gora { position: sticky; top: 0; z-index: 3; min-height: var(--gora); margin: 0; padding: env(safe-area-inset-top, 0px) 16px 0 20px; background: #fff; border-bottom: 1px solid var(--linia); }
+.ustawienia h2 { font-family: inherit; font-size: 22px; font-weight: 600; line-height: 1.2; color: var(--tekst); -webkit-text-stroke: 0; outline: none; }
+.ustawienia .stan { margin: 0; }
+.ustawienia .stan:not(:empty) { position: sticky; top: calc(var(--gora) + 8px); z-index: 2; margin: 12px 16px 0; padding: 12px 14px; background: #fff; color: var(--tekst); border: 1px solid #b9c0c6; border-left: 4px solid var(--akcent); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+
+/* grupy */
+.ustawienia .tresc { padding: 4px 16px max(24px, env(safe-area-inset-bottom, 0px)); }
+.ustawienia h3 { margin: 22px 4px 8px; font-size: 18px; font-weight: 600; line-height: 1.3; }
+.ustawienia .panel, .ustawienia .pierwszy-klucz { padding: 0 16px; background: #fff; border: 1px solid var(--linia); border-radius: 10px; }
+.ustawienia .pierwszy-klucz { margin-top: 16px; }
+.ustawienia .panel > * + *:not(:empty) { border-top: 1px solid var(--linia); }
+.ustawienia .miejsce-kopii:empty { display: none; }
+.ustawienia .z-linku, .ustawienia .odswiez, .ustawienia .spokojne, .ustawienia .usun-klucz { padding: 14px 0 16px; }
+.ustawienia details, .ustawienia form { scroll-margin-top: 170px; }
+.ustawienia details[open] { padding-bottom: 16px; }
+.ustawienia details details[open] { padding-bottom: 0; }
+.ustawienia details p { margin-bottom: 10px; }
+.ustawienia details form ~ p { margin-top: 12px; }
+.ustawienia summary { padding: 8px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; cursor: pointer; font-weight: 500; list-style: none; }
+.ustawienia summary::-webkit-details-marker { display: none; }
+.ustawienia summary::after { content: ''; flex: none; width: 9px; height: 9px; margin: -4px 4px 0 0; border: solid var(--szary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ustawienia details[open] > summary::after { margin-top: 5px; transform: rotate(-135deg); }
+
+/* pola */
+.ustawienia form { display: flex; flex-direction: column; gap: 10px; }
+.ustawienia form[hidden], .ustawienia .pola[hidden] { display: none; }
+.ustawienia label { font-size: 16px; }
+.ustawienia .z-linku > label { font-size: 17px; font-weight: 500; }
+.ustawienia input:not([type="checkbox"]), .ustawienia select { width: 100%; height: 48px; padding: 0 12px; font: inherit; font-size: 17px; color: var(--tekst); background: #fff; border: 1px solid #8b959e; border-radius: 8px; }
+.ustawienia input::placeholder { color: #6b747c; opacity: 1; }
+.ustawienia .pola { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ustawienia .pola label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ustawienia .pola .cala { grid-column: 1 / -1; }
+.ustawienia .spokojne label, .ustawienia .wg-pokaz { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.ustawienia .spokojne label { font-size: 17px; font-weight: 500; }
+.ustawienia input[type="checkbox"] { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--akcent); }
+.ustawienia .spokojne p { padding-left: 36px; }
+
+/* przyciski: zielony robi główną rzecz w grupie, biały resztę, czerwony napis coś odłącza albo kasuje */
+.ustawienia .karta-szukaj .guzik, .ustawienia .odlacz, .ustawienia .us-rzad a, .ustawienia .us-guzik { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 14px; font: inherit; font-size: 16px; font-weight: 500; line-height: 1.2; text-decoration: none; border: 1px solid #b9c0c6; border-radius: 8px; background: #fff; color: var(--tekst); }
+.ustawienia .karta-szukaj .guzik { min-height: 48px; padding: 0 18px; font-size: 17px; background: var(--akcent); border-color: var(--akcent); color: #fff; }
+.ustawienia .karta-szukaj .guzik.zamknij, .ustawienia .karta-szukaj .guzik.drugi { background: #fff; border-color: #b9c0c6; color: var(--tekst); }
+.ustawienia .karta-szukaj .guzik.zamknij { min-height: 44px; }
+.ustawienia .odlacz.grozny { color: var(--grozny); }
+.ustawienia button:disabled { opacity: .45; cursor: default; }
+@media (hover: hover) { .ustawienia button:not(:disabled):hover, .ustawienia .us-rzad a:hover { filter: brightness(.94); } }
+.ustawienia .odswiez p, .ustawienia .usun-klucz p { margin-bottom: 10px; }
+
+/* lista albumów */
+.ustawienia .panel > ul > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; }
+.ustawienia .panel > ul > li + li { border-top: 1px solid var(--linia); }
+.ustawienia .panel > ul > li > span { flex: 1 1 210px; font-weight: 500; overflow-wrap: anywhere; }
+.ustawienia .edycja { flex: 1 0 100%; margin: 4px 0 6px; padding: 14px; background: #f3f4f5; border-radius: 8px; }
+.ustawienia .odlaczanie { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--linia); }
+.usuniete figure { display: flex; gap: 12px; margin: 0; padding: 12px 0; border-top: 1px solid var(--linia); }
+.usuniete img { width: 92px; height: 80px; flex: none; object-fit: cover; background: #ddd; border-radius: 6px; }
+.usuniete figcaption { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.us-rzad { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* wgrywanie, kopie i hasło */
+.ustawienia .wg-miejsce { margin-bottom: 12px; padding: 16px; border: 2px dashed #b9c0c6; border-radius: 8px; text-align: center; }
+.ustawienia .wg-miejsce.nad { border-color: var(--akcent); background: #eaf3eb; }
+.ustawienia .wg-miejsce p { margin: 10px 0 0; }
+.ustawienia .wg-guziki { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ustawienia .wgrywanie form { margin-top: 12px; }
+.ustawienia progress { display: block; width: 100%; height: 12px; margin: 12px 0 6px; accent-color: var(--akcent); }
+.ustawienia .wg-stan, .ustawienia .kz-stan { margin: 10px 0; color: var(--tekst); }
+.ustawienia .wg-stan:empty, .ustawienia .kz-stan:empty { display: none; }
+.ustawienia ol { margin: 0 0 10px; padding-left: 1.4em; font-size: 16px; }
+.ustawienia ol li { padding: 3px 0; }
+.kopia ul { max-height: 180px; overflow-y: auto; margin-bottom: 10px; } .kopia ul li { padding: 3px 0; }
+
+/* telefon: ustawienia na całym ekranie */
+@media (max-width: 600px) {
+  .ustawienia .karta-szukaj { width: 100vw; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; }
+  .ustawienia .wg-guziki .guzik, .ustawienia form > .guzik { flex: 1 1 auto; }
+  .ustawienia .panel > ul > li > span { flex-basis: 100%; }
+}

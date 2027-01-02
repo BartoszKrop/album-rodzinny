@@ -111,7 +111,7 @@ export function ustawienia(otwarty, zapiszTutaj) {
   let dane = JSON.parse(JSON.stringify(otwarty.dane)), zmienione = false, zajete = false;
   const okno = document.createElement('div');
   okno.className = 'okno ustawienia'; okno.setAttribute('role', 'dialog'); okno.setAttribute('aria-modal', 'true'); okno.setAttribute('aria-label', 'Ustawienia albumu');
-  okno.innerHTML = '<div class="tlo"></div><div class="karta-szukaj"><div class="odczyt" aria-hidden="true" inert></div><div class="szukaj-gora"><h2>Ustawienia</h2><button type="button" class="guzik zamknij">Zamknij</button></div><p class="stan" role="status"></p><div class="tresc"></div></div>';
+  okno.innerHTML = '<div class="tlo"></div><div class="karta-szukaj"><div class="odczyt" aria-hidden="true" inert></div><div class="szukaj-gora"><h2 tabindex="-1">Ustawienia</h2><button type="button" class="guzik zamknij">Zamknij</button></div><p class="stan" role="status"></p><div class="tresc"></div></div>';
   const $ = (s) => okno.querySelector(s), stan = $('.stan'), tresc = $('.tresc'), odczyt = $('.odczyt');
   const el = (tag, cechy = {}, ...dzieci) => { const e = Object.assign(document.createElement(tag), cechy); e.append(...dzieci); return e; };
   const guzik = (napis, klik, klasa = 'guzik') => el('button', { type: 'button', className: klasa, textContent: napis, onclick: klik });
@@ -165,15 +165,23 @@ export function ustawienia(otwarty, zapiszTutaj) {
   // bez klucza na tym urządzeniu nic się nie zmieni, więc każda opcja prowadzi najpierw do niego
   function odslon(klasa, tekst) {
     const d = $(klasa); d.open = true; stan.textContent = tekst;
-    d.scrollIntoView({ block: 'start' }); okno.querySelector('.karta-szukaj').scrollTop -= 115; // pod przyklejonym komunikatem
+    d.scrollIntoView({ block: 'start' }); // zapas na przyklejony nagłówek i komunikat daje scroll-margin w css
     const p = d.querySelector('input'); if (p) p.focus({ preventScroll: true });
     return false;
   }
   const mozna = () => !!token() || odslon('.pierwszy-klucz', 'Najpierw wklej klucz z GitHuba. Wystarczy raz na tym urządzeniu.');
   for (const z of ['click', 'submit']) tresc.addEventListener(z, (e) => {
-    if (token() || !e.target.closest(z === 'click' ? 'button' : 'form') || e.target.closest('.pierwszy-klucz, .bez-klucza')) return;
+    if (token() || !e.target.closest(z === 'click' ? 'button' : 'form') || e.target.closest('.pierwszy-klucz, .bez-klucza, .kopia')) return;
     e.preventDefault(); e.stopPropagation(); mozna();
   }, true);
+
+  // ustawienia idą grupami: dodawanie, albumy, kopie i hasło, to urządzenie
+  const grupa = (nazwa, ...dzieci) => el('section', { className: 'grupa' }, el('h3', { textContent: nazwa }), el('div', { className: 'panel' }, ...dzieci));
+  const miejsceKopii = el('div', { className: 'miejsce-kopii' }); // ten sam element po każdym rysowaniu, więc odświeżenie listy nie przerywa kopii
+  // działa od razu, tylko na tym urządzeniu; album mógł też sam to włączyć, gdy gubił klatki
+  const spokojne = el('input', { type: 'checkbox', id: 'spokojne', checked: document.body.classList.contains('lekki'), onchange: () => window.__album.lekko(spokojne.checked) });
+  spokojne.setAttribute('role', 'switch'); spokojne.setAttribute('aria-describedby', 'spokojne-opis');
+  const przewracanie = el('div', { className: 'spokojne' }, el('label', {}, spokojne, el('span', { textContent: 'Spokojne przewracanie' })), el('p', { id: 'spokojne-opis', textContent: 'Prostszy ruch kartek, płynniejszy na starszym komputerze.' }));
 
   function rysuj() {
     tresc.textContent = '';
@@ -188,8 +196,7 @@ export function ustawienia(otwarty, zapiszTutaj) {
             if (await zrob('Sprawdzam klucz…', async () => { const plik = await github({}, k); try { await github({ method: 'PUT', body: JSON.stringify({ message: 'Sprawdzenie klucza', sha: '0'.repeat(40), content: plik.content.replace(/\s/g, '') }) }, k); } catch (b) { if (!/właśnie zmienił|błędem 422/.test(b.message)) throw b; } localStorage.setItem(KLUCZ, k); return 'Klucz zapisany na tym urządzeniu.'; })) rysuj(); } },
           pole, el('button', { type: 'submit', className: 'guzik', textContent: 'Zapisz klucz' }))));
     }
-    const link = el('input', { type: 'url', placeholder: 'Link do playlisty albo do Zdjęć Google', autocomplete: 'off', spellcheck: false });
-    link.setAttribute('aria-label', 'Link');
+    const link = el('input', { type: 'url', placeholder: 'https://', id: 'nowy-link', autocomplete: 'off', spellcheck: false });
     const pola = polaAlbumu({ nazwa: '', rok: '', miesiac: 0 });
     pola.el.hidden = true;
     let pytane = '';
@@ -200,31 +207,31 @@ export function ustawienia(otwarty, zapiszTutaj) {
       const n = await tytul('', `https://www.youtube.com/playlist?list=${r.lista}`);
       if (n && !pola.wartosci().nazwa && rozpoznaj(link.value)?.lista === r.lista) pola.ustaw(rozbierz(n));
     };
-    tresc.append(el('form', { noValidate: true, onsubmit: async (e) => {
+    const zLinku = el('form', { className: 'z-linku', noValidate: true, onsubmit: async (e) => {
       e.preventDefault();
       const r = rozpoznaj(link.value), w = pola.wartosci();
       if (!r) { stan.textContent = 'To nie wygląda na link do playlisty ani do Zdjęć Google.'; return; }
       if (r.zdjecia && !w.nazwa.trim()) { pola.el.hidden = false; pola.el.querySelector('input').focus(); stan.textContent = 'Wpisz nazwę albumu zdjęć. Strona nie może jej sama odczytać.'; return; }
       if (await zrob('Dodaję…', dlaWszystkich(async (d) => (r.zdjecia ? dodajZdjecia(d, w, r.zdjecia) : dodajFilmy(d, await zPlaylisty(r.lista, odczyt), w))))) rysuj();
-    } }, link, pola.el, el('button', { type: 'submit', className: 'guzik', textContent: 'Dodaj' })));
+    } }, el('label', { htmlFor: 'nowy-link', textContent: 'Link do Zdjęć Google albo playlisty YouTube' }), link, pola.el, el('button', { type: 'submit', className: 'guzik', textContent: 'Dodaj z linku' }));
     const usuniete = dane.albumy.flatMap((a) => (a.ukryte || []).filter((k) => !(a.skasowane || []).includes(k)).map((k) => ({ a, k, f: (a.fotki || []).find((z) => (z[3] || z[0]) === k), p: ((a.pliki && a.pliki.f) || []).find((z) => z[0] === k && z[3]) }))).filter((x) => x.f || x.p);
     const u = { otwarty, dane: () => dane, zrob, przyjmij, polaAlbumu, rozbierz, sprawdz, pasuje, tenSam, opis, rysuj, mozna };
     wgrywanie = sekcjaPlikow(u);
-    tresc.append(wgrywanie.el, sekcjaGoogle(u), sekcjaHasla(u));
-    const spis = el('ul');
+    const spis = el('ul'), albumy = [spis];
     for (const a of dane.albumy) {
       const wiersz = el('li', {}, el('span', { textContent: opis(a) }));
       const edytuj = guzik('Edytuj', () => {
-        const stare = wiersz.querySelector('form'); if (stare) { stare.remove(); return; }
+        const stare = wiersz.querySelector('.edycja'); edytuj.setAttribute('aria-expanded', String(!stare)); if (stare) { stare.remove(); return; }
         const od = /\u2013/.test(a.rok) ? '' : a.rok, p0 = a.wlasne || od ? { nazwa: a.nazwa, rok: od, miesiac: a.miesiac, rokDo: a.rokDo } : rozbierz(a.nazwa);
         const pola = polaAlbumu(p0.rok ? p0 : { ...p0, ...rozbierz(a.nazwa) });
-        wiersz.append(el('form', { noValidate: true, onsubmit: async (e) => {
+        wiersz.append(el('div', { className: 'edycja' }, el('form', { noValidate: true, onsubmit: async (e) => {
           e.preventDefault();
           if (await zrob('Zapisuję…', dlaWszystkich((d) => popraw(d, a, pola.wartosci())))) rysuj();
-        } }, pola.el, el('button', { type: 'submit', className: 'guzik', textContent: 'Zapisz' })));
+        } }, pola.el, el('button', { type: 'submit', className: 'guzik', textContent: 'Zapisz' })), el('div', { className: 'odlaczanie' }, ...odlaczanie)));
         pola.el.querySelector('input').focus();
-      }, 'odlacz');
-      wiersz.append(edytuj, guzik('Dodaj zdjęcia', () => wgrywanie.dla(a), 'odlacz'));
+      }, 'odlacz'), odlaczanie = []; // rzadkie i nieodwracalne rzeczy dopiero po wejściu w „Edytuj”
+      edytuj.setAttribute('aria-expanded', 'false');
+      wiersz.append(guzik('Dodaj zdjęcia', () => wgrywanie.dla(a), 'odlacz'), edytuj);
       for (const [co, jest, napis] of [['filmy', a.filmy.length, 'Odłącz filmy'], ['zdjecia', a.zdjecia, 'Odłącz zdjęcia'], ['pliki', a.pliki, 'Skasuj wgrane zdjęcia']]) {
         if (!jest) continue;
         const b = guzik(napis, async () => {
@@ -237,8 +244,8 @@ export function ustawienia(otwarty, zapiszTutaj) {
             zbedne = d.albumy.length < ile ? [...(x.link ? [`wyslane/${x.link.id}.json`] : []), ...Object.values(x.glosy || {}).map((g) => `glosy/${g.id}.json`)] : [];
             return wynik;
           }))) { rysuj(); for (const plik of zbedne) await usunPlik(plik).catch(() => {}); }
-        }, 'odlacz');
-        wiersz.append(b);
+        }, 'odlacz grozny');
+        odlaczanie.push(b);
       }
       spis.append(wiersz);
     }
@@ -249,7 +256,7 @@ export function ustawienia(otwarty, zapiszTutaj) {
       const zmien = (co, a, k, napis) => async () => { if (await zrob('Zapisuję…', dlaWszystkich((d) => { zastosuj(d, { co, album: a.zdjecia || a.lista || idPlikow(a), zdjecie: k }); return napis; }))) rysuj(); };
       const skasuj = (a, p) => async () => { if (await zrob('Kasuję…', razemZPlikami([p], (d) => { zastosuj(d, { co: 'skasowane', album: a.zdjecia || a.lista || idPlikow(a), zdjecie: p[0] }); return 'Skasowane.'; }))) rysuj(); };
       const podglad = (p) => { const o = el('img', { alt: '' }); window.Pliki.dodaj([p]); window.Pliki.ustaw(o, `plik:${p[0]}=w640`); return o; };
-      tresc.append(el('details', { open: otwarteUsuniete, ontoggle: (e) => { otwarteUsuniete = e.target.open; } }, el('summary', { textContent: `Usunięte zdjęcia (${usuniete.length})` }),
+      albumy.push(el('details', { open: otwarteUsuniete, ontoggle: (e) => { otwarteUsuniete = e.target.open; } }, el('summary', { textContent: `Usunięte zdjęcia (${usuniete.length})` }),
         el('p', { textContent: 'W albumie już ich nie ma. Żeby skasować któreś także w Google, otwórz je i usuń tam. „Usuń z tej listy” niczego nie kasuje w Google, a zdjęcie nadal nie wróci do albumu.' }),
         el('div', { className: 'usuniete' }, ...usuniete.map(({ a, k, f, p }) => (p ? el('figure', {}, podglad(p),
           el('figcaption', {}, el('span', { textContent: `${a.nazwa}, ${zrobione(p[6])}` }), el('div', { className: 'us-rzad' },
@@ -259,21 +266,18 @@ export function ustawienia(otwarty, zapiszTutaj) {
             el('div', { className: 'us-rzad' }, el('a', { href: wGoogle(a, f), target: '_blank', rel: 'noopener noreferrer', textContent: 'Otwórz w Google, żeby skasować' }),
               guzik('Przywróć do albumu', zmien('pokaz', a, k, 'Przywrócone.'), 'us-guzik'), guzik('Usuń z tej listy', zmien('skasowane', a, k, 'Zdjęte z listy.'), 'us-guzik')))))))));
     }
-    tresc.append(spis);
-    if (!token()) { tresc.append(guzik('Odśwież filmy', () => zrob('Sprawdzam YouTube…', tylkoTutaj), 'guzik bez-klucza')); return; }
-    tresc.append(guzik('Odśwież wszystko', async () => { if (await zrob('Sprawdzam YouTube…', dlaWszystkich((d) => odswiezWszystko(d, odczyt), true))) rysuj(); }),
-      guzik('Usuń klucz z tego urządzenia', () => { localStorage.removeItem(KLUCZ); stan.textContent = 'Klucz usunięty.'; rysuj(); }, 'odlacz'));
+    albumy.push(el('div', { className: 'odswiez' }, ...(token()
+      ? [el('p', { textContent: 'Sprawdza, czy w playlistach i albumach z linków przybyło coś nowego.' }), guzik('Odśwież albumy', async () => { if (await zrob('Sprawdzam YouTube…', dlaWszystkich((d) => odswiezWszystko(d, odczyt), true))) rysuj(); }, 'guzik drugi')]
+      : [el('p', { textContent: 'Sprawdza, czy w playlistach przybyło coś nowego. Zmiana będzie widoczna tylko na tym urządzeniu.' }), guzik('Odśwież filmy', () => zrob('Sprawdzam YouTube…', tylkoTutaj), 'guzik drugi bez-klucza')])));
+    tresc.append(grupa('Dodaj zdjęcia i filmy', wgrywanie.el, zLinku), grupa(`Albumy (${dane.albumy.length})`, ...albumy), grupa('Kopie i hasło', sekcjaGoogle(u), miejsceKopii, sekcjaHasla(u)),
+      grupa('To urządzenie', przewracanie, ...(token() ? [el('div', { className: 'usun-klucz' }, el('p', { textContent: 'Klucz z GitHuba jest zapisany. Bez niego nic tu nie zmienisz.' }), guzik('Usuń klucz', () => { localStorage.removeItem(KLUCZ); stan.textContent = 'Klucz usunięty.'; rysuj(); }, 'odlacz grozny'))] : [])));
   }
 
   // wynik poprzedniej rzeczy znika, gdy zaczyna się następna, żeby nie zasłaniał pól
   for (const z of ['input', 'change', 'click']) tresc.addEventListener(z, (e) => { if (!zajete && (z !== 'click' || e.target.closest('summary'))) stan.textContent = ''; });
   $('.zamknij').addEventListener('click', zamknij);
   $('.tlo').addEventListener('click', zamknij);
-  // działa od razu, tylko na tym urządzeniu; album mógł też sam to włączyć, gdy gubił klatki
-  const spokojne = el('input', { type: 'checkbox', id: 'spokojne', checked: document.body.classList.contains('lekki'), onchange: () => window.__album.lekko(spokojne.checked) });
-  spokojne.setAttribute('role', 'switch'); spokojne.setAttribute('aria-describedby', 'spokojne-opis');
-  tresc.before(el('div', { className: 'spokojne' }, el('label', {}, spokojne, el('span', { textContent: 'Spokojne przewracanie' })), el('p', { id: 'spokojne-opis', textContent: 'Prostszy ruch kartek, płynniejszy na starszym komputerze.' })));
-  // kopia na dysk ma sens tylko na komputerze; stoi poza .tresc, żeby odświeżenie listy albumów jej nie przerwało
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches) import('./kopia.mjs?v=59').then((m) => tresc.after(m.kopia(() => dane)), () => {});
-  window.Silnik.otworzOkno(okno, poZamknieciu); rysuj(); $('.zamknij').focus();
+  // kopia na dysk ma sens tylko na komputerze
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) import('./kopia.mjs?v=59').then((m) => miejsceKopii.append(m.kopia(() => dane)), () => {});
+  window.Silnik.otworzOkno(okno, poZamknieciu); rysuj(); $('h2').focus();
 }
