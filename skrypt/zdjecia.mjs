@@ -7,8 +7,11 @@ import { webcrypto as krypto } from 'node:crypto';
 import { odszyfruj, zaszyfruj } from './aktualizuj.mjs';
 import { fotkiZdjec, kopiaAlbumu } from '../js/zloz.mjs';
 
-const PLIK = new URL('../dane.json', import.meta.url), haslo = process.env.HASLO || ' ';
-const paczka = JSON.parse(await readFile(PLIK, 'utf8')), dane = await odszyfruj(paczka, haslo), przed = JSON.stringify(dane);
+const PLIK = new URL('../dane.json', import.meta.url), paczka = JSON.parse(await readFile(PLIK, 'utf8'));
+let haslo, dane = null; // sekret można ustawić przed włączeniem hasła w albumie albo po nim
+for (haslo of [process.env.HASLO, ' ']) if (haslo) { try { dane = await odszyfruj(paczka, haslo); break; } catch { /* następne */ } }
+if (!dane) { console.log('::warning::Album ma hasło, a sekretu HASLO brakuje albo jest inny. Zdjęcia z linków Google nie są dociągane.'); process.exit(0); }
+const przed = JSON.stringify(dane);
 let bledy = 0;
 for (const a of dane.albumy.filter((x) => x.zdjecia)) {
   try {

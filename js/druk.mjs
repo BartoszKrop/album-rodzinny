@@ -89,7 +89,7 @@ async function podglad(albumy, [, , mmW, mmH], qr) {
         if (f.foto) {
           const zdj = f.w / f.h, naPapierze = Math.max(szer, wys * zdj) * zoom, px = Math.ceil(naPapierze / 25.4 * DPI / 100) * 100;
           if (f.w > 10 && f.w / (naPapierze / 25.4) < 150) male.add(f.id);
-          o.src = `${f.baza}=w${Math.min(px, zoom > 1 ? 4000 : 3000)}`;
+          window.Pliki.ustaw(o, `${f.baza}=w${Math.min(px, zoom > 1 ? 4000 : 3000)}`);
         } else {
           o.referrerPolicy = '';
           o.src = `https://i.ytimg.com/vi/${encodeURIComponent(f.yt)}/maxresdefault.jpg`;

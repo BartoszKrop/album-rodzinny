@@ -4,12 +4,12 @@
    Klucz GitHuba leży tylko w pamięci przeglądarki i jest wysyłany wyłącznie do api.github.com. */
 import { porownaj } from './zloz.mjs?v=54';
 
-const REPO = 'https://api.github.com/repos/BartoszKrop/album-rodzinny/contents/';
+const REPO = 'https://api.github.com/repos/BartoszKrop/album-rodzinny/';
 export const KLUCZ = 'album-token';
 const KOLEJKA = 'album-kolejka', KOPIE = 'album-kopie'; // KOPIE: wysłane albumy czekają na odświeżenie
 export class Blad extends Error {}
 export const token = () => { try { return localStorage.getItem(KLUCZ) || ''; } catch { return ''; } };
-export const b64 = (b) => btoa(Array.from(new Uint8Array(b), (z) => String.fromCharCode(z)).join(''));
+export const b64 = (b) => { const u = new Uint8Array(b); let t = ''; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(t); };
 export const zB64 = (t) => Uint8Array.from(atob(t.replace(/\s/g, '')), (z) => z.charCodeAt(0));
 // postać do adresów i nazw plików
 export const b64u = (b) => b64(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -24,10 +24,14 @@ export const otworz = async (surowy, p) => JSON.parse(new TextDecoder().decode(a
 
 export async function github({ surowy, brak, ...opcje } = {}, klucz = token(), sciezka = 'dane.json') {
   let o;
-  try { o = await fetch(REPO + sciezka + (opcje.method ? '' : `?t=${Date.now()}`), { ...opcje, cache: 'no-store', headers: { Accept: surowy ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', Authorization: `Bearer ${klucz}` } }); }
-  catch { throw new Blad('Nie udało się połączyć z GitHubem. Sprawdź internet.'); }
+  const adres = REPO + (/^git\//.test(sciezka) ? '' : 'contents/') + sciezka;
+  try { o = await fetch(adres + (opcje.method ? '' : `${adres.includes('?') ? '&' : '?'}t=${Date.now()}`), { ...opcje, cache: 'no-store', headers: { Accept: surowy ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', Authorization: `Bearer ${klucz}` } }); }
+  catch { throw Object.assign(new Blad('Nie udało się połączyć z GitHubem. Sprawdź internet.'), { siec: true }); }
   if (brak && o.status === 404) return null;
   if (o.status === 401) throw new Blad('GitHub nie przyjął klucza. Mógł wygasnąć, wtedy zrób nowy.');
+  if (o.status === 429 || (o.status === 403 && /rate limit/i.test(await o.clone().text().catch(() => '')))) {
+    throw Object.assign(new Blad('GitHub prosi o przerwę. Spróbuj za kilka minut.'), { przerwa: Number(o.headers.get('retry-after')) || 60 });
+  }
   if (o.status === 403 || o.status === 404) throw new Blad('Ten klucz nie ma prawa zapisu do albumu (Contents: Read and write).');
   if (o.status === 409) throw Object.assign(new Blad('Ktoś właśnie zmienił album. Spróbuj jeszcze raz.'), { konflikt: true });
   if (!o.ok) throw Object.assign(new Blad(`GitHub odpowiedział błędem ${o.status}.`), { status: o.status });
@@ -89,6 +93,41 @@ export async function zmienDlaWszystkich(surowy, zmiana, zawsze) {
   }
 }
 
+/* Kilka plików i zmiana w dane.json w jednym zapisie: albo wchodzi wszystko, albo nic. pliki: [{ path, sha }], gdzie sha
+   to wysłany wcześniej plik, a null kasuje. nowy(dane, p) zwraca cały plik dane.json. */
+const poczta = (sciezka, tresc, method = 'POST') => github({ method, body: JSON.stringify(tresc) }, token(), sciezka);
+async function zatwierdz(surowy, pliki, zmiana, nowy) {
+  for (let proba = 1; ; proba++) {
+    const czubek = (await github({}, token(), 'git/ref/heads/main')).object.sha, { tree } = await github({}, token(), `git/commits/${czubek}`);
+    const plik = await github({}, token(), `dane.json?ref=${czubek}`), p = plik.content ? JSON.parse(new TextDecoder().decode(zB64(plik.content))) : await github({ surowy: true }, token(), `dane.json?ref=${czubek}`);
+    let dane; try { dane = await otworz(surowy, p); } catch { throw new Blad('Hasło albumu się zmieniło. Odśwież stronę i spróbuj jeszcze raz.'); }
+    const komunikat = await zmiana(dane); dane.albumy.sort(porownaj);
+    const tresc = await nowy(dane, p);
+    const drzewo = await poczta('git/trees', { base_tree: tree.sha, tree: [{ path: 'dane.json', content: `${JSON.stringify(tresc)}\n` }, ...pliki].map((x) => ({ mode: '100644', type: 'blob', ...x })) });
+    const zapis = await poczta('git/commits', { message: 'Aktualizacja albumu', tree: drzewo.sha, parents: [czubek] });
+    try { await poczta('git/refs/heads/main', { sha: zapis.sha, force: false }, 'PATCH'); } catch (b) { if ((b.konflikt || b.status === 422) && proba < 5) continue; throw b; } // ktoś zapisał w międzyczasie
+    return { komunikat, dane, p: tresc, zapisane: true };
+  }
+}
+export async function zapiszPliki(surowy, pliki, zmiana) {
+  const w = await zatwierdz(surowy, pliki, zmiana, async (dane, p) => ({ v: p.v, iteracje: p.iteracje, sol: p.sol, ...await zamknij(surowy, dane) }));
+  if (w.dane.albumy.some((a) => a.link)) kopie(surowy).catch(() => {});
+  return w;
+}
+export const wyslijBajty = async (bajty) => (await poczta('git/blobs', { encoding: 'base64', content: b64(bajty) })).sha;
+/* Nowe hasło: dane.json zaszyfrowany od nowa, z nową solą. Zdjęcia zostają, bo ich klucze są w środku dane.json. */
+export async function zmienHaslo(otwarty, haslo) {
+  const stary = otwarty.surowy, sol = crypto.getRandomValues(new Uint8Array(16)), iteracje = 600000;
+  const m = await crypto.subtle.importKey('raw', new TextEncoder().encode(haslo.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+  const surowy = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: sol, iterations: iteracje }, m, 256);
+  const w = await zatwierdz(stary, [], (d) => { d.haslo = 1; }, async (d) => ({ v: 1, iteracje, sol: b64(sol), ...await zamknij(surowy, d) }));
+  const reszta = await czytajKolejke(stary); // niewysłane zmiany przechodzą pod nowy klucz
+  Object.assign(otwarty, { surowy, p: w.p, dane: w.dane });
+  await piszKolejke(surowy, reszta);
+  try { localStorage.setItem('album-klucz', JSON.stringify({ sol: w.p.sol, klucz: b64(surowy) })); } catch { /* tryb prywatny */ }
+  return w;
+}
+
 // ---------- operacje ----------
 export function zastosuj(dane, op) {
   // zestaw własnych znaczków; usunięty, ale użyty na którejś stronie, zostaje ukryty, żeby strona się nie zmieniła
@@ -97,7 +136,7 @@ export function zastosuj(dane, op) {
     return sprzatnij(dane);
   }
   // klucz albumu to adres zdjęć albo playlisty; szukamy po obu, bo starsza zmiana mogła czekać, aż albumowi dodano zdjęcia
-  const a = op.album && (dane.albumy.find((x) => x.zdjecia === op.album) || dane.albumy.find((x) => x.lista === op.album));
+  const a = op.album && (dane.albumy.find((x) => x.zdjecia === op.album) || dane.albumy.find((x) => x.lista === op.album) || dane.albumy.find((x) => x.pliki && x.pliki.id === op.album));
   if (!a) return;
   if (op.co === 'serce') {
     const u = new Set(a.ulubione || []);
@@ -120,6 +159,8 @@ export function zastosuj(dane, op) {
     if (!a.strony.length) delete a.strony;
     return sprzatnij(dane);
   }
+  // wgrane zdjęcie skasowane na dobre: klucz znika, puste miejsce zostaje, żeby strony się nie przetasowały
+  if (op.co === 'skasowane' && a.pliki) a.pliki.f = a.pliki.f.map((z) => (z[0] === op.zdjecie ? [z[0], z[1], z[2], '', 0, 0] : z));
   if (op.co === 'skasowane') a.skasowane = [...new Set([...(a.skasowane || []), op.zdjecie])]; // zniknęło z listy, nadal się nie pokazuje
   if (op.co === 'ukryj' || op.co === 'pokaz') {
     const u = new Set(a.ukryte || []);

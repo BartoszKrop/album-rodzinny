@@ -22,7 +22,7 @@ export function pokaz({ el, fotki, od, adres, ikony, zamknij, zmiana }) {
   // obraz jest gotowy dopiero po zdekodowaniu, więc przenikanie nigdy nie pokazuje pustej ramki
   const wczytaj = (n) => {
     const o = new Image(); o.referrerPolicy = 'no-referrer';
-    return new Promise((ok, zle) => { o.onload = () => (o.decode ? o.decode() : Promise.resolve()).then(() => ok(o), () => ok(o)); o.onerror = zle; o.src = adres(fotki[n]); });
+    return new Promise((ok, zle) => { o.onload = () => (o.decode ? o.decode() : Promise.resolve()).then(() => ok(o), () => ok(o)); o.onerror = zle; window.Pliki.ustaw(o, adres(fotki[n])); });
   };
   const naZapas = (n) => {
     if (!fotki[n]) return Promise.reject(new Error('koniec'));

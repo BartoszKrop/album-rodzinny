@@ -241,7 +241,7 @@
       $$('.mini:not(.gotowa)', el).forEach((x) => {
         const f = FILMY.get(x.dataset.mini), o = new Image();
         if (x.querySelector('img') || x.classList.contains('wdrodze')) return;
-        o.alt = ''; o.referrerPolicy = 'no-referrer'; o.draggable = false; o.src = f.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(f.yt)}/hqdefault.jpg`; x.append(o); x.classList.add('gotowa');
+        o.alt = ''; o.referrerPolicy = 'no-referrer'; o.draggable = false; window.Pliki.ustaw(o, x.dataset.duza || f.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(f.yt)}/hqdefault.jpg`); x.append(o); x.classList.add('gotowa');
       });
     }
     function opiszElementy(el) {

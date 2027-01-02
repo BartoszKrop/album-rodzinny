@@ -22,7 +22,7 @@ export async function odswiezKopie(surowy) {
   }
 }
 
-const znajdz = (dane, adres) => dane.albumy.find((x) => x.zdjecia === adres) || dane.albumy.find((x) => x.lista === adres);
+const znajdz = (dane, adres) => dane.albumy.find((x) => x.zdjecia === adres) || dane.albumy.find((x) => x.lista === adres) || dane.albumy.find((x) => x.pliki && x.pliki.id === adres);
 async function zapiszLink(otwarty, zapiszTutaj, adres, link) {
   const w = await zmienDlaWszystkich(otwarty.surowy, async (d) => { zastosuj(d, { co: 'link', album: adres, link }); return 'Zapisane.'; });
   otwarty.dane = await nalozKolejke(otwarty.surowy, w.dane);
@@ -45,6 +45,7 @@ export function wyslij(otwarty, zapiszTutaj, a) {
     <p class="wy-kto"></p><p class="wy-stan" role="status"></p><div class="wy-link"></div>
     <details class="wy-caly"><summary>Cały album</summary><p>Zwykły adres strony, ze wszystkimi albumami.</p><div></div></details>
     <div class="wy-wylacz"></div></div></div>`);
+  if (otwarty.dane.haslo) el.querySelector('.wy-caly p').textContent = 'Zwykły adres strony, ze wszystkimi albumami. Zapyta o hasło.';
   const $ = (s) => el.querySelector(s), stan = $('.wy-stan'), miejsce = $('.wy-link'), wylacz = $('.wy-wylacz');
   $('h2').textContent = `Wyślij „${a.surowaNazwa}”`;
   $('.wy-kto').textContent = `Kto ma ten link, zobaczy tylko ten album: ${a.surowaNazwa}.`;

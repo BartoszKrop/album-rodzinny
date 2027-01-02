@@ -32,11 +32,14 @@
     // miesiąc cyfrą rzymską, jak w papierowym albumie: „II 2006”; czytnikom ekranu i wyszukiwarce podajemy słowo
     const zMies = a.miesiac && a.rok.length === 4; // przy zakresie lat miesiąc się nie mieści
     a.data = zMies ? `${RZYMSKIE[a.miesiac - 1]} ${a.rok}` : a.rok; a.dataSlownie = zMies ? `${MIESIACE[a.miesiac - 1]} ${a.rok}` : a.rok;
-    a.adres = a.zdjecia || a.lista; // klucz albumu w zapisywanych zmianach
+    a.adres = a.zdjecia || a.lista || (a.pliki && a.pliki.id); // klucz albumu w zapisywanych zmianach
     a.zdjecia = /^https:\/\//.test(a.zdjecia || '') ? esc(a.zdjecia) : null;
     // zdjęcia z udostępnionego albumu; kod trafia do adresu, więc przepuszczamy tylko bezpieczne znaki
     // „wszystkie” razem z usuniętymi: podział na strony liczymy z nich, żeby usunięcie nie przetasowało albumu
     a.wszystkie = (a.zdjecia ? a.fotki || [] : []).filter((z) => /^[\w-]+$/.test(z[0])).map(([kod, w, h, id]) => ({ foto: true, klucz: id || kod, baza: `https://lh3.googleusercontent.com/pw/${kod}`, miniatura: `https://lh3.googleusercontent.com/pw/${kod}=w640`, w: Number(w) || 4, h: Number(h) || 3, tytul: '', surowy: '', czas: '' }));
+    // zdjęcia wgrane jako pliki, zaszyfrowane (js/pliki.js); stoją za zdjęciami z Google
+    const wgrane = ((a.pliki && a.pliki.f) || []).filter((z) => /^[\w-]+$/.test(z[0])); window.Pliki.dodaj(wgrane);
+    a.wszystkie.push(...wgrane.map(([id, w, h]) => ({ foto: true, plik: true, klucz: id, baza: `plik:${id}`, miniatura: `plik:${id}=w640`, w: Number(w) || 4, h: Number(h) || 3, tytul: '', surowy: '', czas: '' })));
     a.wszystkie.forEach((f) => ustawPodpis(f, (a.podpisy || {})[f.klucz]));
     a.filmy.forEach((f) => { f.surowy = f.tytul; f.tytul = esc(f.tytul); f.czas = esc(f.czas || ''); });
   });
@@ -97,7 +100,7 @@
   function czytajZakladke() {
     let z = null; try { z = JSON.parse(localStorage.getItem(ZAKLADKA)); } catch { /* brak albo tryb prywatny */ }
     // po dołączeniu zdjęć do filmów adres albumu się zmienia, dlatego sprawdzamy też playlistę
-    const a = z && D.albumy.find((x) => [x.adres, x.lista].some((v) => v && skrot(v) === z.a));
+    const a = z && D.albumy.find((x) => [x.adres, x.lista, x.pliki && x.pliki.id].some((v) => v && skrot(v) === z.a));
     return a ? { a, f: rzecz(a, [z.k]) } : null;
   }
 
@@ -118,20 +121,20 @@
   // dopisek zmienia się razem z miniaturą (m) albo po ukrytym odświeżeniu, żeby pamięć przeglądarki nie oddała starej
   let swieze = ''; try { swieze = localStorage.getItem('album-mini') || ''; } catch { /* tryb prywatny */ }
   const adresMini = (f) => f.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(f.yt)}/hqdefault.jpg?n=${f.m || ''}${swieze}`;
-  const mini = (f) => doczytane.has(f.id)
-    ? `<span class="mini gotowa" data-mini="${f.id}"><img src="${adresMini(f)}" alt="" draggable="false"${f.foto ? ' referrerpolicy="no-referrer"' : ''}></span>`
+  const mini = (f) => doczytane.has(f.id) && window.Pliki.teraz(adresMini(f))
+    ? `<span class="mini gotowa" data-mini="${f.id}"><img src="${window.Pliki.teraz(adresMini(f))}"${f.plik ? ` data-plik="${adresMini(f)}"` : ''} alt="" draggable="false"${f.foto ? ' referrerpolicy="no-referrer"' : ''}></span>`
     : `<span class="mini" data-mini="${f.id}"></span>`;
   function doczytaj(korzen, wZapasie) {
     return Promise.all($$('.mini:not(.gotowa):not(.wdrodze)', korzen).map(async (m) => {
-      const f = FILMY.get(m.dataset.mini);
+      const f = FILMY.get(m.dataset.mini), adr = m.dataset.duza || adresMini(f); // data-duza: mocno przybliżony kadr
       m.classList.add('wdrodze');
       const dlugo = setTimeout(() => m.classList.add('czeka'), 5000); // słaby internet: napis zamiast szarej plamy
-      const o = new Image(); o.alt = ''; o.draggable = false; if (f.foto) o.referrerPolicy = 'no-referrer'; if (wZapasie) o.fetchPriority = 'low'; o.src = adresMini(f);
-      try { await o.decode(); } catch { clearTimeout(dlugo); m.classList.remove('wdrodze'); m.classList.add('czeka'); window.zapomnijZdjecie(adresMini(f)); ponow(m); return; }
+      const o = new Image(); o.alt = ''; o.draggable = false; if (f.foto) o.referrerPolicy = 'no-referrer'; if (wZapasie) o.fetchPriority = 'low';
+      try { await window.Pliki.dekoduj(o, adr); } catch { clearTimeout(dlugo); m.classList.remove('wdrodze'); m.classList.add('czeka'); window.zapomnijZdjecie(adresMini(f)); ponow(m); return; }
       clearTimeout(dlugo); m.classList.remove('czeka');
       m.append(o);
       void m.offsetWidth;
-      m.classList.add('gotowa'); doczytane.add(f.id);
+      m.classList.add('gotowa'); if (!m.dataset.duza) doczytane.add(f.id);
     }));
   }
 
@@ -383,7 +386,7 @@
         b.addEventListener('click', () => { wybrany = x; zamknijOkno(); });
         rzad.append(b);
       });
-      const wczytaj = (b) => { const x = S[[...rzad.children].indexOf(b)]; $$('i', b).forEach((m, i) => { const f = FILMY.get(x.filmy[i]), o = new Image(); o.alt = ''; o.draggable = false; if (f.foto) o.referrerPolicy = 'no-referrer'; o.onload = () => o.classList.add('jest'); o.src = adresMaly(f); m.append(o); }); };
+      const wczytaj = (b) => { const x = S[[...rzad.children].indexOf(b)]; $$('i', b).forEach((m, i) => { const f = FILMY.get(x.filmy[i]), o = new Image(); o.alt = ''; o.draggable = false; if (f.foto) o.referrerPolicy = 'no-referrer'; o.onload = () => o.classList.add('jest'); window.Pliki.ustaw(o, adresMaly(f)); m.append(o); }); };
       let straznik = null;
       const obserwuj = () => {
         if (!window.IntersectionObserver) { [...rzad.children].slice(Math.max(0, teraz - 6), teraz + 7).forEach(wczytaj); return; }
@@ -935,7 +938,7 @@
         ${klucz ? `<form class="lu-forma" hidden><label for="lu-pole">Kto, gdzie, kiedy</label><textarea id="lu-pole" maxlength="200" rows="2" enterkeyhint="done"></textarea>
           <div class="lu-rzad"><label class="lu-na"><input type="checkbox"><span>Pokaż też na stronie albumu</span></label><span class="lu-przyciski"><button type="button" class="guzik lu-anuluj">Anuluj</button><button type="submit" class="guzik lu-zapisz">Zapisz</button></span></div></form>` : ''}
         <div class="lu-glos" hidden></div>
-        <div class="lu-dol">${L.length > 1 ? `<button type="button" class="guzik lu-pokaz">${IKONY.graj}<span>Pokaz</span></button>` : ''}${klucz ? `<button type="button" class="guzik lu-pisz">${IKONY.pisak}${dwaNapisy('', 'Podpis')}</button><button type="button" class="guzik lu-nagraj">${IKONY.mikrofon}${dwaNapisy('', 'Głos')}</button>` : ''}<a href="${zr(pierwsze).album.zdjecia}" target="_blank" rel="noopener noreferrer">${IKONY.zdjecia}${dwaNapisy('Otwórz w Zdjęciach Google', 'Google')}</a>${klucz && !ulub ? `<button type="button" class="lu-usun">${IKONY.kosz}${dwaNapisy('Usuń zdjęcie', 'Usuń')}</button>` : ''}</div></div>`);
+        <div class="lu-dol">${L.length > 1 ? `<button type="button" class="guzik lu-pokaz">${IKONY.graj}<span>Pokaz</span></button>` : ''}${klucz ? `<button type="button" class="guzik lu-pisz">${IKONY.pisak}${dwaNapisy('', 'Podpis')}</button><button type="button" class="guzik lu-nagraj">${IKONY.mikrofon}${dwaNapisy('', 'Głos')}</button>` : ''}<a href="${zr(pierwsze).album.zdjecia || '#'}" target="_blank" rel="noopener noreferrer">${IKONY.zdjecia}${dwaNapisy('Otwórz w Zdjęciach Google', 'Google')}</a>${klucz && !ulub ? `<button type="button" class="lu-usun">${IKONY.kosz}${dwaNapisy('Usuń zdjęcie', 'Usuń')}</button>` : ''}</div></div>`);
       const nazwij = (b, t) => { $('.dl', b).textContent = t; b.setAttribute('aria-label', t); };
       const licznik = $('.lu-kroki p', el), bBlizej = $('.lu-blizej', el), forma = $('.lu-forma', el), pisz = $('.lu-pisz', el);
       kotwica = { ...kotwica, film: pierwsze.id }; // po obrocie i zamknięciu wraca strona z tym zdjęciem
@@ -983,7 +986,7 @@
         rozmiar = ''; // spis i „Ulubione” przebudują się po zamknięciu powiększenia
         if (!bezRuchu.matches) $('.ik', serce).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' });
       });
-      const opisz = () => { opiszGlos(); opiszSerce(); if (ulub) linkGoogle.href = zr(L[i]).album.zdjecia.replace(/&amp;/g, '&').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)); if (pisz) nazwij(pisz, L[i].podpis ? 'Popraw podpis' : 'Dodaj podpis'); };
+      const opisz = () => { opiszGlos(); opiszSerce(); const wGoogle = !L[i].plik && zr(L[i]).album.zdjecia; linkGoogle.style.display = wGoogle ? '' : 'none'; if (ulub && wGoogle) linkGoogle.href = wGoogle.replace(/&amp;/g, '&').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)); if (pisz) nazwij(pisz, L[i].podpis ? 'Popraw podpis' : 'Dodaj podpis'); };
       const usun = $('.lu-usun', el); if (usun) usun.addEventListener('click', () => zapytajUsun(L[i]));
       // ---------- podpis ----------
       const koniecPisania = () => {

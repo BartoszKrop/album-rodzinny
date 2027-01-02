@@ -150,7 +150,7 @@ async function main() {
   await Promise.all(albumy.flatMap((a) => a.filmy).map(async (f) => { f.m = await odciskMiniatury(f.yt); }));
   polaczZdjecia(albumy, osobne);
   albumy.sort(porownaj);
-  const dane = { tytul: 'Album rodzinny', albumy };
+  const dane = { tytul: 'Album rodzinny', haslo: haslo === ' ' ? undefined : 1, albumy };
 
   // Ta sama sól przy tym samym haśle: zapamiętane urządzenia rodziny nie muszą go wpisywać ponownie.
   let sol;
@@ -161,6 +161,9 @@ async function main() {
     catch { d = await odszyfruj(stare, ' '); } // właśnie włączane hasło: dopiski i wysłane linki nie mogą przepaść
     // to, co rodzina dopisała w albumie (strony, podpisy, usunięte zdjęcia), przechodzi do nowo złożonych albumów
     for (const a of albumy) { const s = d.albumy.find((x) => (a.lista && x.lista === a.lista) || (a.zdjecia && x.zdjecia === a.zdjecia)); if (s) przeniesPola(s, a); }
+    // albumy z samych wgranych plików nie mają linku na liście
+    for (const s of d.albumy) if (s.pliki && !albumy.some((a) => a.pliki && a.pliki.id === s.pliki.id)) albumy.push(s);
+    albumy.sort(porownaj);
     if (d.znaczki) dane.znaczki = d.znaczki;
     if (JSON.stringify(d) === JSON.stringify(dane)) { console.log('Bez zmian, album jest aktualny.'); return; }
   } catch { /* pierwszy raz albo nowe hasło */ }

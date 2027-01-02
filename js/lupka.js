@@ -14,6 +14,7 @@
   // większe miniatury dopiero, gdy ktoś naprawdę przybliży
   function ostrzej() {
     for (const o of scena.querySelectorAll('img[src*="=w640"]')) o.src = o.src.replace('=w640', '=w1600');
+    for (const o of scena.querySelectorAll('img[data-plik$="=w640"]')) window.Pliki.ustaw(o, o.dataset.plik.replace('=w640', '=w2048'));
   }
   function ustaw() {
     const w = strefa.clientWidth, h = strefa.clientHeight;

@@ -99,6 +99,7 @@
     window.DANE = dane;
     await Promise.all(['Oooh Baby', 'Mynerve'].map((k) => document.fonts.load(`20px "${k}"`, 'Zażółć 1'))).catch(() => {}); // układ stron mierzy pismo
     $('album').hidden = false;
+    await skrypt('js/pliki.js?v=54');
     await skrypt('js/zblizenie.js?v=54');
     await skrypt('js/silnik.js?v=54');
     await skrypt('js/album.js?v=54');
@@ -193,7 +194,13 @@
     z = z || pamiec.czytaj();
     let p, w = null;
     try { p = await paczka; } catch (b) { return bezPola(b); }
-    if (z && z.sol === p.sol) try { w = { surowy: bajty(z.klucz), dane: await odszyfruj(bajty(z.klucz), p) }; } catch { /* stary klucz */ }
+    if (z && z.sol === p.sol) {
+      const surowy = bajty(z.klucz);
+      try { w = { surowy, dane: await odszyfruj(surowy, p) }; } catch {
+        // starszy tablet bez crypto.subtle też ma pamiętać hasło
+        if (!window.crypto || !crypto.subtle) try { if (!window.Zapas) await skrypt('js/krypto.js?v=54'); w = { surowy, dane: window.Zapas.odszyfruj(surowy, bajty(p.iv), bajty(p.dane)) }; } catch { /* stary klucz */ }
+      }
+    }
     try { w = w || await odczytaj(BEZ_HASLA, p); } catch (b) { return bezPola(b); }
     if (w) return wejdz(w, p);
     formularz.classList.remove('czeka');

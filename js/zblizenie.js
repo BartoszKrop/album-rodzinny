@@ -19,7 +19,7 @@
     // ---------- odbitka ----------
     const zapas = new Map(); // sąsiednie zdjęcia czekają już wczytane
     const adres = (f, b) => `${f.baza}=w${b}-h${b}`;
-    const obraz = (klasa, src) => { const o = new Image(); o.className = klasa; o.alt = ''; o.draggable = false; o.referrerPolicy = 'no-referrer'; if (src) o.src = src; return o; };
+    const obraz = (klasa, src) => { const o = new Image(); o.className = klasa; o.alt = ''; o.draggable = false; o.referrerPolicy = 'no-referrer'; if (src) o.wczytane = window.Pliki.ustaw(o, src); return o; };
     function nowa(n) {
       const f = fotki[n], e = document.createElement('figure');
       e.className = 'lu-odbitka';
@@ -27,7 +27,7 @@
       const m = naKartce(f), z = m && m.querySelector('img');
       const q = { n, f, el: e, foto: $('.lu-foto', e), papier: $('.lu-papier', e), a: f.w / f.h || 4 / 3, x: 0, y: 0, z: 1, r: 0, o: 1, bieg: 0 };
       // miniatura z kartki jest już wczytana, więc widać ją od razu
-      const mala = obraz('lu-mala'); mala.decoding = 'sync'; mala.src = z ? z.currentSrc || z.src : `${f.baza}=w640`;
+      const mala = obraz('lu-mala'); mala.decoding = 'sync'; if (z && z.src) mala.src = z.currentSrc || z.src; else window.Pliki.ustaw(mala, `${f.baza}=w640`);
       q.foto.append(mala);
       const gotowe = zapas.get(n);
       if (gotowe && gotowe.complete && gotowe.naturalWidth) { zapas.delete(n); gotowe.className = 'lu-duza jest'; wstaw(q, gotowe); }
@@ -54,11 +54,11 @@
         (o.decode ? o.decode() : Promise.resolve()).catch(() => {}).then(() => { o.classList.add('jest'); if (q === k) sasiedzi(); });
         const a = o.naturalWidth / o.naturalHeight; if (Math.abs(a / q.a - 1) > .02) { q.a = a; wymierz(q); }
       });
-      o.src = adres(q.f, bok);
+      window.Pliki.ustaw(o, adres(q.f, bok));
     }
     function sasiedzi() {
       for (const n of zapas.keys()) if (Math.abs(n - i) > 1) zapas.delete(n);
-      for (const n of [i + 1, i - 1]) if (fotki[n] && !zapas.has(n)) { const o = obraz('lu-duza', adres(fotki[n], bok)); zapas.set(n, o); if (o.decode) o.decode().catch(() => {}); }
+      for (const n of [i + 1, i - 1]) if (fotki[n] && !zapas.has(n)) { const o = obraz('lu-duza', adres(fotki[n], bok)); zapas.set(n, o); o.wczytane.then(() => o.decode && o.decode()).catch(() => {}); }
     }
 
     /* Całe zdjęcie, tak duże, jak się da. Na telefonie pionowo sięga od brzegu do brzegu ekranu. */
@@ -130,6 +130,7 @@
     // Ostrzejsza wersja dopiero, gdy ktoś naprawdę przybliży i zatrzyma obraz. Kładziemy ją na poprzedniej, już rozkodowaną.
     let zegarOstrosci = 0;
     function ostrzej() {
+      if (k.f.plik) return; // wgrane zdjęcie ma jedną dużą wersję i ona już jest
       const q = k, calosc = Math.max(q.f.w, q.f.h), teraz = q.bok || bok;
       const trzeba = Math.max(q.w, q.h) * q.z * (window.devicePixelRatio || 1), gora = lekko() ? 2560 : 4096;
       const nowy = [2048, 2560, 3200, 4096].find((b) => b >= trzeba || b >= gora);

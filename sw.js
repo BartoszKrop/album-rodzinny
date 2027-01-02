@@ -6,7 +6,7 @@ const P = 'album-rodzinny-', SKORUPA = `${P}pliki-${WERSJA}`, DANE = `${P}dane`,
 const LIMIT = { jawne: 1500, zakryte: 400 }; // „zakrytą” odpowiedź (bez zgody Google na odczyt) Chrome liczy po kilka MB, więc trzymamy ich mniej
 const V = `?v=${WERSJA}`;
 const css = ['album', 'ogladanie', 'strona', 'ozdabianie', 'wyslij', 'narzedzia'].map((n) => `css/${n}.css${V}`);
-const js = ['brama.js', 'krypto.js', 'zblizenie.js', 'silnik.js', 'album.js', 'lupka.js', 'ozdabianie.js', 'narzedzia.js', 'pokaz.js', 'zapis.mjs', 'zloz.mjs', 'glos.mjs', 'ustawienia.mjs', 'odswiez.mjs', 'wyslij.mjs', 'kopia.mjs'].map((n) => `js/${n}${V}`);
+const js = ['brama.js', 'krypto.js', 'pliki.js', 'zblizenie.js', 'silnik.js', 'album.js', 'lupka.js', 'ozdabianie.js', 'narzedzia.js', 'pokaz.js', 'zapis.mjs', 'zloz.mjs', 'glos.mjs', 'ustawienia.mjs', 'odswiez.mjs', 'wyslij.mjs', 'kopia.mjs', 'wgrywanie.mjs'].map((n) => `js/${n}${V}`);
 const czcionki = ['amatic-sc:700', 'caveat:400', 'dancing-script:400', 'mynerve:400', 'oooh-baby:400', 'patrick-hand:400'].flatMap((c) => { const [n, w] = c.split(':'); return ['latin', 'latin-ext'].map((z) => `czcionki/${n}-${z}-${w}-normal.woff2`); });
 const grafika = ['buzki.svg', 'mis.webp', 'okladka-papier.webp', 'papier.webp', 'pergamin.webp', 'pociag.svg', 'prosiaki.svg', 'raczki.svg', 'stol.webp'].map((n) => `grafika/${n}`);
 const ikony = ['ikona/ikona-64.png?v=4', 'ikona/ikona-180.png?v=4', 'ikona/manifest.webmanifest?v=4'];
@@ -41,7 +41,10 @@ async function plik(r) {
 
 // ---------- zdjęcia ----------
 let jawnie = null, ruszone = new Set(), sprzatam = null, nowych = 0; // jawnie: czy serwer pozwala czytać odpowiedź
-async function zSieci(adres) {
+async function zSieci(adres, r) {
+  if (r.url.startsWith(self.location.origin)) { // kawałek zaszyfrowanego zdjęcia: odpowiedzi częściowej (206) pamięć nie przyjmuje
+    const o = await fetch(r); return o.ok ? new Response(await o.arrayBuffer()) : o;
+  }
   const host = new URL(adres).host, opcje = { referrerPolicy: 'no-referrer', credentials: 'omit' }, c = await caches.open(DANE);
   if (!jawnie) jawnie = (async () => { const o = await c.match('./serwery-zdjec'); return o ? o.json() : {}; })().catch(() => ({}));
   const zna = await jawnie;
@@ -63,7 +66,7 @@ async function zdjecie(e) {
     return jest;
   }
   try {
-    const o = await zSieci(adres);
+    const o = await zSieci(adres, e.request);
     if (o.ok || o.type === 'opaque') {
       const kopia = o.clone(), czas = nowych++ % 15 === 0; ruszone.add(adres);
       e.waitUntil((async () => {
@@ -98,5 +101,6 @@ self.addEventListener('fetch', (e) => {
   if (r.mode === 'navigate') { if (!s || s === 'index.html') e.respondWith(najpierwSiec(e, SKORUPA, './', 2500, false)); return; }
   if (s === 'dane.json') return e.respondWith(najpierwSiec(e, DANE, 'dane.json', 5000, true));
   if (/^wyslane\/[\w-]+\.json$/.test(s)) return e.respondWith(najpierwSiec(e, DANE, s, 8000, true));
+  if (/^zdjecia\/[\w-]+\.bin$/.test(s)) return e.respondWith(zdjecie(e));
   if (/^(css|js|czcionki|grafika|ikona)\//.test(s)) e.respondWith(plik(r));
 });

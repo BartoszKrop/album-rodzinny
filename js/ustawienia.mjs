@@ -3,7 +3,8 @@
    przeglądarki na jego urządzeniu i jest wysyłany wyłącznie do api.github.com. Bez klucza nic nie da się zmienić
    na stronie; „Odśwież” działa wtedy tylko na tym urządzeniu. */
 import { porownaj, czytajDate, przeniesPola } from './zloz.mjs?v=54';
-import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj, usunPlik } from './zapis.mjs?v=54';
+import { KLUCZ, Blad, token, github, zmienDlaWszystkich, zastosuj, usunPlik, zapiszPliki } from './zapis.mjs?v=54';
+import { sekcjaPlikow, sekcjaHasla } from './wgrywanie.mjs?v=54';
 import { wczytajApi, nowyAlbum, tytul } from './odswiez.mjs?v=54';
 
 // ---------- rozpoznawanie linku i łączenie z istniejącym albumem ----------
@@ -19,6 +20,8 @@ export function rozpoznaj(tekst) {
 const uprosc = (t) => t.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 // Ten sam album: ta sama nazwa, a rok i miesiąc zgodne wszędzie tam, gdzie obie strony je znają.
 const pasuje = (a, n) => uprosc(a.nazwa) === uprosc(n.nazwa) && !(a.rok && n.rok && a.rok !== n.rok) && !(a.miesiac && n.miesiac && a.miesiac !== n.miesiac);
+const idPlikow = (a) => (a.pliki ? a.pliki.id : '');
+const tenSam = (x, a) => x.nazwa === a.nazwa && x.lista === a.lista && x.zdjecia === a.zdjecia && idPlikow(x) === idPlikow(a);
 const opis = (a) => `${a.nazwa}${a.miesiac ? `, ${String(a.miesiac).padStart(2, '0')}/${a.rok}` : a.rok ? `, ${a.rok}` : ''}${a.rokDo ? `\u2013${a.rokDo}` : ''}`;
 
 const MIESIACE = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
@@ -38,7 +41,7 @@ function sprawdz({ nazwa, rok, miesiac, rokDo }) {
   return w;
 }
 export function popraw(dane, a0, pola) {
-  const a = dane.albumy.find((x) => x.nazwa === a0.nazwa && x.lista === a0.lista && x.zdjecia === a0.zdjecia);
+  const a = dane.albumy.find((x) => tenSam(x, a0));
   if (!a) throw new Blad('Tego albumu już nie ma.');
   const w = sprawdz(pola);
   if (/\u2013/.test(a.rok) && !w.rok) w.rok = a.rok; // zakres odczytany z filmów zostaje, gdy rok zostawiono pusty
@@ -65,7 +68,7 @@ export function dodajFilmy(dane, album, pola) {
   return `Dodane filmy do albumu „${opis(dane.albumy[i])}”, filmów: ${album.filmy.length}.`;
 }
 export function odlacz(dane, a0, co) {
-  const i = dane.albumy.findIndex((a) => a.nazwa === a0.nazwa && a.lista === a0.lista && a.zdjecia === a0.zdjecia);
+  const i = dane.albumy.findIndex((a) => tenSam(a, a0));
   if (i < 0) throw new Blad('Tego albumu już nie ma.');
   const a = dane.albumy[i];
   // Strony, podpisy, nagrania i usunięte zdjęcia zostają przy albumie: czego w nim nie ma, to się nie pokazuje,
@@ -75,8 +78,10 @@ export function odlacz(dane, a0, co) {
     bezKotwic((k) => k.startsWith('f:'));
     const { lista, playlista, ...reszta } = a;
     dane.albumy[i] = { ...reszta, filmy: [] };
-  } else { bezKotwic((k) => !k.startsWith('f:')); a.zdjecia = null; delete a.fotki; delete a.dlugi; }
-  if (!dane.albumy[i].zdjecia && !dane.albumy[i].filmy.length) dane.albumy.splice(i, 1);
+  } else if (co === 'pliki') {
+    const sa = new Set(a.pliki.f.map((z) => z[0])); bezKotwic((k) => sa.has(k)); delete a.pliki;
+  } else { const sa = new Set(a.pliki ? a.pliki.f.map((z) => z[0]) : []); bezKotwic((k) => !k.startsWith('f:') && !sa.has(k)); a.zdjecia = null; delete a.fotki; delete a.dlugi; }
+  if (!dane.albumy[i].zdjecia && !dane.albumy[i].pliki && !dane.albumy[i].filmy.length) dane.albumy.splice(i, 1);
   return 'Odłączone.';
 }
 
@@ -110,24 +115,31 @@ export function ustawienia(otwarty, zapiszTutaj) {
 
   // Zamknąć można zawsze, także w trakcie zapisu: zapis dokończy się sam.
   const zamknij = () => window.Silnik.zamknijOkno();
-  function poZamknieciu() {
+  let wgrywanie = null; // sekcja „Zdjęcia z plików”
+  async function poZamknieciu() {
     trwa = false;
+    if (wgrywanie && zajete) { wgrywanie.przerwij(); window.__album.powiedz('Kończę wgrywanie zaczętych zdjęć…'); while (zajete) await new Promise((r) => setTimeout(r, 200)); }
     if (zmienione) setTimeout(() => location.reload(), 150); else if (wroc && wroc.isConnected) wroc.focus({ preventScroll: true });
   }
   async function zrob(napis, robota) {
     if (zajete) return false;
-    zajete = true; stan.textContent = napis; okno.querySelectorAll('button:not(.zamknij):not(.kopia *), input').forEach((e) => { e.disabled = true; });
+    zajete = true; stan.textContent = napis; okno.querySelectorAll('button:not(.zamknij):not(.przerwij):not(.kopia *), input, select').forEach((e) => { e.disabled = true; });
     let ok = false;
     try { stan.textContent = await robota(); ok = true; } catch (b) { stan.textContent = b instanceof Blad ? b.message : 'Nie udało się. Spróbuj za chwilę.'; }
-    zajete = false; okno.querySelectorAll('button:not(.kopia *), input').forEach((e) => { e.disabled = false; });
+    zajete = false; okno.querySelectorAll('button:not(.kopia *), input, select').forEach((e) => { e.disabled = false; });
     return ok;
   }
+  async function przyjmij(w) {
+    dane = w.dane; zmienione = true;
+    try { await zapiszTutaj(w.dane); } catch { /* bez pamięci przeglądarki zmiana pokaże się po chwili */ }
+  }
+  // zmiana, przy której znikają też wgrane pliki: wszystko w jednym zapisie
+  const razemZPlikami = (pliki, zmiana) => async () => { const w = await zapiszPliki(otwarty.surowy, pliki.map((z) => ({ path: `zdjecia/${z[0]}.bin`, sha: null })), zmiana); await przyjmij(w); return `${w.komunikat} Inni zobaczą to za kilka minut.`; };
   // zmiana dla całej rodziny; to urządzenie widzi ją od razu, pozostałe po kilku minutach
   const dlaWszystkich = (zmiana, zawsze) => async () => {
     const w = await zmienDlaWszystkich(otwarty.surowy, zmiana, zawsze);
     if (!w.dane) return w.komunikat;
-    dane = w.dane; zmienione = true;
-    try { await zapiszTutaj(w.dane); } catch { /* bez pamięci przeglądarki zmiana pokaże się po chwili */ }
+    await przyjmij(w);
     return `${w.komunikat} Inni zobaczą to za kilka minut.`;
   };
   const tylkoTutaj = async () => {
@@ -178,7 +190,12 @@ export function ustawienia(otwarty, zapiszTutaj) {
       if (r.zdjecia && !w.nazwa.trim()) { pola.el.hidden = false; pola.el.querySelector('input').focus(); stan.textContent = 'Wpisz nazwę albumu zdjęć. Strona nie może jej sama odczytać.'; return; }
       if (await zrob('Dodaję…', dlaWszystkich(async (d) => (r.zdjecia ? dodajZdjecia(d, w, r.zdjecia) : dodajFilmy(d, await zPlaylisty(r.lista, odczyt), w))))) rysuj();
     } }, link, pola.el, el('button', { type: 'submit', className: 'guzik', textContent: 'Dodaj' })));
-    const usuniete = dane.albumy.flatMap((a) => (a.ukryte || []).filter((k) => !(a.skasowane || []).includes(k)).map((k) => ({ a, k, f: (a.fotki || []).find((z) => (z[3] || z[0]) === k) }))).filter((x) => x.f);
+    const usuniete = dane.albumy.flatMap((a) => (a.ukryte || []).filter((k) => !(a.skasowane || []).includes(k)).map((k) => ({ a, k, f: (a.fotki || []).find((z) => (z[3] || z[0]) === k), p: ((a.pliki && a.pliki.f) || []).find((z) => z[0] === k && z[3]) }))).filter((x) => x.f || x.p);
+    const u = { otwarty, dane: () => dane, zrob, przyjmij, polaAlbumu, rozbierz, sprawdz, pasuje, tenSam, opis, rysuj };
+    wgrywanie = sekcjaPlikow(u);
+    const haslo = sekcjaHasla(u); // gdy hasła jeszcze nie ma, otwarcie jednej części odsłania też drugą
+    if (!dane.haslo) wgrywanie.el.addEventListener('toggle', () => { if (wgrywanie.el.open) haslo.open = true; });
+    tresc.append(wgrywanie.el, haslo);
     const spis = el('ul');
     for (const a of dane.albumy) {
       const wiersz = el('li', {}, el('span', { textContent: opis(a) }));
@@ -193,14 +210,15 @@ export function ustawienia(otwarty, zapiszTutaj) {
         pola.el.querySelector('input').focus();
       }, 'odlacz');
       wiersz.append(edytuj);
-      for (const [co, jest, napis] of [['filmy', a.filmy.length, 'Odłącz filmy'], ['zdjecia', a.zdjecia, 'Odłącz zdjęcia']]) {
+      for (const [co, jest, napis] of [['filmy', a.filmy.length, 'Odłącz filmy'], ['zdjecia', a.zdjecia, 'Odłącz zdjęcia'], ['pliki', a.pliki, 'Skasuj wgrane zdjęcia']]) {
         if (!jest) continue;
         const b = guzik(napis, async () => {
           if (b.textContent === napis) { b.textContent = 'Na pewno?'; setTimeout(() => { b.textContent = napis; }, 4000); return; }
           // gdy album znika cały, kasujemy też jego wysłany plik i nagrania
           let zbedne = [];
-          if (await zrob('Odłączam…', dlaWszystkich((d) => {
-            const x = d.albumy.find((y) => y.nazwa === a.nazwa && y.lista === a.lista && y.zdjecia === a.zdjecia), ile = d.albumy.length, wynik = odlacz(d, a, co);
+          const wgrane = co === 'pliki' ? a.pliki.f.filter((z) => z[3]) : [], zapisz = co === 'pliki' ? (zmiana) => razemZPlikami(wgrane, zmiana) : dlaWszystkich;
+          if (await zrob('Odłączam…', zapisz((d) => {
+            const x = d.albumy.find((y) => tenSam(y, a)), ile = d.albumy.length, wynik = odlacz(d, a, co);
             zbedne = d.albumy.length < ile ? [...(x.link ? [`wyslane/${x.link.id}.json`] : []), ...Object.values(x.glosy || {}).map((g) => `glosy/${g.id}.json`)] : [];
             return wynik;
           }))) { rysuj(); for (const plik of zbedne) await usunPlik(plik).catch(() => {}); }
@@ -213,14 +231,18 @@ export function ustawienia(otwarty, zapiszTutaj) {
       const zrobione = (t) => (t ? new Date(t).toLocaleString('pl-PL', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' }) : 'bez daty');
       // wprost do zdjęcia, gdy znamy długi adres albumu; inaczej do całego albumu
       const wGoogle = (a, f) => { if (!a.dlugi || !f[3]) return a.zdjecia; const [adres, reszta] = a.dlugi.split('?'); return `${adres}/photo/${f[3]}${reszta ? `?${reszta}` : ''}`; };
-      const zmien = (co, a, k, napis) => async () => { if (await zrob('Zapisuję…', dlaWszystkich((d) => { zastosuj(d, { co, album: a.zdjecia || a.lista, zdjecie: k }); return napis; }))) rysuj(); };
+      const zmien = (co, a, k, napis) => async () => { if (await zrob('Zapisuję…', dlaWszystkich((d) => { zastosuj(d, { co, album: a.zdjecia || a.lista || idPlikow(a), zdjecie: k }); return napis; }))) rysuj(); };
+      const skasuj = (a, p) => async () => { if (await zrob('Kasuję…', razemZPlikami([p], (d) => { zastosuj(d, { co: 'skasowane', album: a.zdjecia || a.lista || idPlikow(a), zdjecie: p[0] }); return 'Skasowane.'; }))) rysuj(); };
+      const podglad = (p) => { const o = el('img', { alt: '' }); window.Pliki.dodaj([p]); window.Pliki.ustaw(o, `plik:${p[0]}=w640`); return o; };
       tresc.append(el('details', { open: otwarteUsuniete, ontoggle: (e) => { otwarteUsuniete = e.target.open; } }, el('summary', { textContent: `Usunięte zdjęcia (${usuniete.length})` }),
         el('p', { textContent: 'W albumie już ich nie ma. Żeby skasować któreś także w Google, otwórz je i usuń tam. „Usuń z tej listy” niczego nie kasuje w Google, a zdjęcie nadal nie wróci do albumu.' }),
-        el('div', { className: 'usuniete' }, ...usuniete.map(({ a, k, f }) => el('figure', {},
+        el('div', { className: 'usuniete' }, ...usuniete.map(({ a, k, f, p }) => (p ? el('figure', {}, podglad(p),
+          el('figcaption', {}, el('span', { textContent: `${a.nazwa}, ${zrobione(p[6])}` }), el('div', { className: 'us-rzad' },
+            guzik('Przywróć do albumu', zmien('pokaz', a, k, 'Przywrócone.'), 'us-guzik'), guzik('Skasuj na dobre', skasuj(a, p), 'us-guzik')))) : el('figure', {},
           el('img', { src: `https://lh3.googleusercontent.com/pw/${f[0]}=w200`, alt: '', referrerPolicy: 'no-referrer', loading: 'lazy' }),
           el('figcaption', {}, el('span', { textContent: `${a.nazwa}, ${zrobione(f[4])}` }),
             el('div', { className: 'us-rzad' }, el('a', { href: wGoogle(a, f), target: '_blank', rel: 'noopener noreferrer', textContent: 'Otwórz w Google, żeby skasować' }),
-              guzik('Przywróć do albumu', zmien('pokaz', a, k, 'Przywrócone.'), 'us-guzik'), guzik('Usuń z tej listy', zmien('skasowane', a, k, 'Zdjęte z listy.'), 'us-guzik'))))))));
+              guzik('Przywróć do albumu', zmien('pokaz', a, k, 'Przywrócone.'), 'us-guzik'), guzik('Usuń z tej listy', zmien('skasowane', a, k, 'Zdjęte z listy.'), 'us-guzik')))))))));
     }
     tresc.append(spis, guzik('Odśwież wszystko', async () => { if (await zrob('Sprawdzam YouTube…', dlaWszystkich((d) => odswiezWszystko(d, odczyt), true))) rysuj(); }),
       guzik('Usuń klucz z tego urządzenia', () => { localStorage.removeItem(KLUCZ); stan.textContent = 'Klucz usunięty.'; rysuj(); }, 'odlacz'));

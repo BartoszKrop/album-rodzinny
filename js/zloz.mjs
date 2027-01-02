@@ -21,7 +21,7 @@ export function zlozAlbum({ nazwa, filmy, lista, zdjecia = null, fotki }) {
 }
 
 // To, co rodzina dopisała do albumu. Musi przetrwać każde składanie albumu od nowa.
-export const POLA = ['strony', 'papier', 'podpisy', 'glosy', 'ukryte', 'skasowane', 'dlugi', 'link', 'ulubione'];
+export const POLA = ['strony', 'papier', 'podpisy', 'glosy', 'ukryte', 'skasowane', 'dlugi', 'link', 'ulubione', 'pliki'];
 export function przeniesPola(z, na) { for (const k of POLA) if (z[k] !== undefined) na[k] = z[k]; return na; }
 
 // ---------- kopia jednego albumu dla linku „Wyślij” (przeglądarka i skrypt muszą budować ją tak samo) ----------
@@ -35,12 +35,21 @@ export function kopiaAlbumu(dane, a) {
     puste.set(k, `-${i}`);
     return ['_', 1, 1, `-${i}`];
   });
-  const widac = new Set([...fotki.map((z) => z[3] || z[0]), ...a.filmy.map((f) => `f:${f.yt}`)]);
+  const zGoogle = puste.size;
+  // wgrane pliki idą z własnymi kluczami; skrót i czas oryginału są tylko dla właściciela
+  const pliki = ((a.pliki && a.pliki.f) || []).map(([id, w, h, k, mala, duza], i) => {
+    if (k && !schowane.has(id)) return [id, w, h, k, mala, duza];
+    puste.set(id, `-p${i}`);
+    return [`-p${i}`, 1, 1, '', 0, 0];
+  });
+  const widac = new Set([...fotki.map((z) => z[3] || z[0]), ...pliki.map((z) => z[0]), ...a.filmy.map((f) => `f:${f.yt}`)]);
   for (const k of puste.values()) widac.delete(k);
   const nowy = (k) => (widac.has(k) ? k : puste.get(k) || '-');
   const tylkoWidoczne = (o) => { const w = Object.fromEntries(Object.entries(o || {}).filter(([k]) => widac.has(k))); return Object.keys(w).length ? w : undefined; };
   const kopia = { nazwa: a.nazwa, rok: a.rok, miesiac: a.miesiac, rokDo: a.rokDo, papier: a.papier, zdjecia: null, filmy: a.filmy.map(({ yt, tytul, czas, m }) => ({ yt, tytul, czas, m })) };
-  if (a.zdjecia) Object.assign(kopia, { zdjecia: puste.size ? 'https://photos.google.com/' : a.zdjecia, bezGoogle: puste.size ? 1 : undefined, fotki, ukryte: puste.size ? [...puste.values()] : undefined });
+  if (a.zdjecia) Object.assign(kopia, { zdjecia: zGoogle ? 'https://photos.google.com/' : a.zdjecia, bezGoogle: zGoogle ? 1 : undefined, fotki });
+  if (pliki.length) kopia.pliki = { id: 'pliki', f: pliki };
+  if (puste.size) kopia.ukryte = [...puste.values()];
   if (a.strony) kopia.strony = a.strony.map((s) => ({ ...s, z: (s.z || []).map(nowy), kot: s.kot && nowy(s.kot), el: s.el && s.el.map((e) => ({ ...e, k: nowy(e.k) })) }));
   Object.assign(kopia, { podpisy: tylkoWidoczne(a.podpisy), glosy: tylkoWidoczne(a.glosy) });
   const uzyte = new Set((a.strony || []).flatMap((s) => (s.n || []).map((e) => e.n)));

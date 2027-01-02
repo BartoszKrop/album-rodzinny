@@ -58,12 +58,16 @@ window.Zapas = (() => {
     }
     return s;
   }
-  // Zwraca obiekt z dane.json; przy złym haśle powstaje bełkot, na którym zatrzyma się JSON.parse.
-  function odszyfruj(k, iv, dane) {
+  function bajty(k, iv, dane) {
     const w = rozwin(k), licznik = new Uint8Array(16), n = dane.length - 16, wy = new Uint8Array(n); licznik.set(iv);
     for (let i = 0, nr = 2; i < n; i += 16, nr++) { new DataView(licznik.buffer).setUint32(12, nr); const g = aes(w, licznik); for (let j = 0; j < 16 && i + j < n; j++) wy[i + j] = dane[i + j] ^ g[j]; }
+    return wy;
+  }
+  // Zwraca obiekt z dane.json; przy złym haśle powstaje bełkot, na którym zatrzyma się JSON.parse.
+  function odszyfruj(k, iv, dane) {
+    const wy = bajty(k, iv, dane), n = wy.length;
     let t = ''; for (let i = 0; i < n; i++) t += String.fromCharCode(wy[i]);
     return JSON.parse(decodeURIComponent(escape(t)));
   }
-  return { klucz, odszyfruj };
+  return { klucz, odszyfruj, bajty };
 })();

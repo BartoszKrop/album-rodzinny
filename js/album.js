@@ -229,7 +229,7 @@
   const kadr = (e) => ({ '--kx': `${f1(liczba(e.kx, 0, 1, .5) * 100)}%`, '--ky': `${f1(liczba(e.ky, 0, 1, .36) * 100)}%`, '--kz': String(+liczba(e.kz, 1, 4, 1).toFixed(3)) });
   const stylKadru = (e) => (e.kx === undefined && e.ky === undefined && e.kz === undefined ? '' : Object.entries(kadr(e)).map(([k, v]) => `;${k}:${v}`).join(''));
   // mocno przybliżone zdjęcie potrzebuje większego obrazka niż miniatura, inaczej byłoby mydło
-  const miniKadr = (f, e) => { const z = liczba(e.kz, 1, 4, 1); return f.foto && z > 1.5 ? `<span class="mini gotowa" data-mini="${f.id}"><img src="${f.baza}=w${Math.min(1920, Math.ceil(z * 2) * 320)}" alt="" draggable="false" referrerpolicy="no-referrer"></span>` : mini(f); };
+  const miniKadr = (f, e) => { const z = liczba(e.kz, 1, 4, 1); const duza = f.plik && z > 1.5 && `${f.baza}=w2048`; if (duza) return `<span class="mini${window.Pliki.teraz(duza) ? ' gotowa' : ''}" data-mini="${f.id}" data-duza="${duza}">${window.Pliki.teraz(duza) ? `<img src="${window.Pliki.teraz(duza)}" alt="" draggable="false">` : ''}</span>`; return f.foto && z > 1.5 ? `<span class="mini gotowa" data-mini="${f.id}"><img src="${f.baza}=w${Math.min(1920, Math.ceil(z * 2) * 320)}" alt="" draggable="false" referrerpolicy="no-referrer"></span>` : mini(f); };
 
   const ROZEK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M0 0H20L13.500 6.500L6.500 13.500L0 20Z" fill="#3f342b"/><path d="M20 0L0 20" stroke="#8a7866" stroke-width="1.400" fill="none"/><path d="M2 2H13" stroke="#fff" stroke-opacity=".22" fill="none"/></svg>';
   const tasma = (x, y, dl, kat) => `<i class="tasma" style="left:${px(x - dl / 2)}px;top:${px(y - dl * .17)}px;width:${px(dl)}px;height:${px(dl * .34)}px;transform:rotate(${kat}deg)"></i>`;
@@ -916,13 +916,13 @@
 
   // ---------- spis i przełącznik Wszystko / Filmy / Zdjęcia (widoczny, gdy są jakieś zdjęcia) ----------
   let filtr = 'wszystko';
-  const zeZdjeciami = D.albumy.some((a) => a.zdjecia) && D.albumy.some((a) => a.filmy.length);
+  const zeZdjeciami = D.albumy.some((a) => a.zdjecia || a.fotki.length) && D.albumy.some((a) => a.filmy.length);
   // wybór roku pokazujemy dopiero, gdy albumy są z co najmniej trzech lat
   let rok = '';
   const lataAlbumu = (a) => { const od = +a.rok.slice(0, 4), doRoku = a.rok.length > 4 ? Math.floor(od / 100) * 100 + +a.rok.slice(5) : od; return od ? Array.from({ length: Math.max(1, doRoku - od + 1) }, (_, i) => String(od + i)) : []; };
   const roczniki = [...new Set(D.albumy.flatMap(lataAlbumu))].sort();
   const wyborLat = roczniki.length >= 3;
-  const wSpisie = () => D.albumy.filter((a) => (filtr === 'wszystko' || (filtr === 'filmy' ? a.filmy.length : a.zdjecia)) && (!rok || lataAlbumu(a).includes(rok)));
+  const wSpisie = () => D.albumy.filter((a) => (filtr === 'wszystko' || (filtr === 'filmy' ? a.filmy.length : a.zdjecia || a.fotki.length)) && (!rok || lataAlbumu(a).includes(rok)));
   const lista = (wszystkie) => (wyborLat ? `<select class="lata" data-nic aria-label="Rok"><option value="">${wszystkie}</option>${roczniki.map((x) => `<option${x === rok ? ' selected' : ''}>${x}</option>`).join('')}</select>` : '');
   const SERDUSZKO_SPISU = '<svg class="sp-serce" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 15 2 11 2.500 7 3 2 9 1.500 12 6c3-4.500 9-4 9.500 1 .5 4-2.500 8-9.500 14z" fill="#d9364d"/></svg>';
   const CO = [['wszystko', 'Wszystko'], ['filmy', 'Filmy'], ['zdjecia', 'Zdjęcia']];

@@ -1,6 +1,6 @@
 /* „Kopia zapasowa” w ukrytych ustawieniach, tylko na komputerze: zdjęcia wszystkich albumów, podpisy, układ stron,
    własne znaczki i nagrania głosu trafiają do jednego folderu (Chrome, Edge) albo do pliku ZIP (pozostałe przeglądarki).
-   Zdjęcia idą prosto z Google na dysk tego komputera. Filmy zostają na YouTube, w kopii są ich tytuły i odnośniki. */
+   Zdjęcia idą prosto z Google (albo z wgranych, zaszyfrowanych plików) na dysk tego komputera. Filmy zostają na YouTube, w kopii są ich tytuły i odnośniki. */
 import { zB64 } from './zapis.mjs?v=54';
 import { bajtyNagrania } from './glos.mjs?v=54';
 
@@ -71,6 +71,11 @@ function plan(dane) {
       const nazwa = `${String(i + 1).padStart(3, '0')}${z[4] ? ` ${new Date(z[4]).toISOString().slice(0, 10)}` : ''}`;
       zdjecia.push({ kod: z[0], kat, nazwa, opis: `${a.nazwa}, zdjęcie ${i + 1}` }); wpis(z[3] || z[0], nazwa);
     });
+    const zGoogle = a.zdjecia ? (a.fotki || []).length : 0; // wgrane pliki numerujemy dalej
+    ((a.pliki && a.pliki.f) || []).filter((z) => z[3] && !ukryte.has(z[0])).forEach((z, i) => {
+      const nazwa = `${String(zGoogle + i + 1).padStart(3, '0')}${z[6] ? ` ${new Date(z[6]).toISOString().slice(0, 10)}` : ''}`;
+      zdjecia.push({ plik: z[0], wpis: z, kat, nazwa, opis: `${a.nazwa}, zdjęcie ${zGoogle + i + 1}` }); wpis(z[0], nazwa);
+    });
     const filmy = (a.filmy || []).map((f, i) => { wpis(`f:${f.yt}`, `film ${i + 1}`); return `${i + 1}. ${f.tytul}${f.czas ? ` (${f.czas})` : ''}\n   https://youtu.be/${f.yt}`; });
     const napisy = (a.strony || []).flatMap((s) => (s.t || []).map((e) => e.t)).filter(Boolean);
     const t = [a.nazwa, [a.rok, a.miesiac && `miesiąc ${a.miesiac}`].filter(Boolean).join(', '), a.zdjecia && `Album w Zdjęciach Google: ${a.zdjecia}`, opisy.length && `\nPODPISY\n${opisy.join('\n')}`, napisy.length && `\nNAPISY NA STRONACH\n${napisy.join('\n')}`, filmy.length && `\nFILMY (zostają na YouTube)\n${filmy.join('\n')}`].filter(Boolean).join('\n');
@@ -86,10 +91,12 @@ async function zrobKopie(dane, cel, { postep, trwa, tylko }) {
   let ile = 0, bajty = 0, google = false;
   const czekaj = (ms) => new Promise((r) => setTimeout(r, ms)), sprawdz = () => { if (!trwa()) throw new Przerwane(); };
   async function zdjecie(z) {
+    if (z.plik) window.Pliki.dodaj([z.wpis]);
     for (let proba = 0; proba < 3; proba++) {
       sprawdz();
+      if (z.plik) { try { return await window.Pliki.blob(z.plik, false); } catch { /* następna próba */ } }
       // „=d” to oryginalny plik razem z datą i miejscem, „=s0” pełny rozmiar przeliczony przez Google
-      for (const r of ['d', 's0']) {
+      for (const r of z.plik ? [] : ['d', 's0']) {
         try {
           const o = await fetch(`https://lh3.googleusercontent.com/pw/${z.kod}=${r}`, { referrerPolicy: 'no-referrer', credentials: 'omit', cache: 'no-store' });
           const b = o.ok && await o.blob();
@@ -114,17 +121,18 @@ async function zrobKopie(dane, cel, { postep, trwa, tylko }) {
     try { const b = await bajtyNagrania(n.g); await cel.zapisz(`${n.kat}/${n.nazwa}.${rozszerzenie(n.g.typ, 'webm')}`, new Blob([b], { type: String(n.g.typ || '') })); ile++; bajty += b.length; } catch (e) { if (e instanceof Przerwane || e.name === 'QuotaExceededError' || e.name === 'NotAllowedError') throw e; nieudane.nagrania.push(n); }
     licz();
   }
-  let i = 0, udane = 0;
+  let i = 0, udane = 0, zle = 0;
   await Promise.all(Array.from({ length: NARAZ }, async () => {
-    while (i < zdjecia.length && !google) {
-      const z = zdjecia[i++], b = await zdjecie(z);
+    while (i < zdjecia.length) {
+      const z = zdjecia[i++]; if (google && z.kod) continue;
+      const b = await zdjecie(z);
       sprawdz();
-      if (b) { await cel.zapisz(`${z.kat}/${z.nazwa}.${rozszerzenie(b.type, 'jpg')}`, b); udane++; ile++; bajty += b.size; } else nieudane.zdjecia.push(z);
-      if (!udane && nieudane.zdjecia.length >= NARAZ && navigator.onLine) google = true; // ani jedno z pierwszych: dalej nie ma po co
+      if (b) { await cel.zapisz(`${z.kat}/${z.nazwa}.${rozszerzenie(b.type, 'jpg')}`, b); if (z.kod) udane++; ile++; bajty += b.size; } else { nieudane.zdjecia.push(z); if (z.kod) zle++; }
+      if (!udane && zle >= NARAZ && navigator.onLine) google = true; // ani jedno z pierwszych: dalej nie ma po co
       licz();
     }
   }));
-  if (google) nieudane.zdjecia = zdjecia.slice();
+  if (google) nieudane.zdjecia = zdjecia.filter((z) => z.kod || nieudane.zdjecia.includes(z));
   return { ile, bajty, nieudane, google, gdzie: await cel.koniec() };
 }
 
