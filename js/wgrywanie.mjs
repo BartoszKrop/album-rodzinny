@@ -50,14 +50,28 @@ async function ulozone(pliki) {
 }
 
 // ---------- zmniejszanie i szyfrowanie ----------
+/* Safari (każdy iPhone) nie umie zapisać WebP, a jego JPEG przy tej samej jakości zajmuje ponad dwa razy więcej.
+   Dlatego tam koduje za przeglądarkę js/webp/; JPEG zostaje na wypadek, gdyby i to się nie udało. */
+let samaUmie = true, koder = null;
+function zakoduj(piksele, w, h, jakosc) {
+  if (!koder) {
+    const praca = new Worker(new URL('./webp/koduj.mjs?v=60', import.meta.url), { type: 'module' }), czeka = new Map(); let nr = 0;
+    praca.onmessage = ({ data: o }) => { const c = czeka.get(o.nr); czeka.delete(o.nr); if (c) { if (o.b) c.ok(o.b); else c.zle(new Error(o.blad)); } };
+    praca.onerror = () => { for (const c of czeka.values()) c.zle(new Error('koder')); czeka.clear(); koder = () => Promise.reject(new Error('koder')); };
+    koder = (p, ...r) => new Promise((ok, zle) => { czeka.set(++nr, { ok, zle }); praca.postMessage({ nr, piksele: p, w: r[0], h: r[1], jakosc: r[2] }, [p]); });
+  }
+  return koder(piksele, w, h, jakosc);
+}
 async function zmniejsz(o, w, h, jakosc) {
   const c = el('canvas', { width: w, height: h }), x = c.getContext('2d');
   x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = 'high'; x.drawImage(o, 0, 0, w, h);
-  const zapisz = (typ) => new Promise((ok) => c.toBlob(ok, typ, jakosc));
-  let b = await zapisz('image/webp'); if (!b || b.type !== 'image/webp') b = await zapisz('image/jpeg'); // Safari nie zapisuje WebP
-  c.width = c.height = 0; // iPhone długo trzyma pamięć płótna
-  if (!b) throw new Error('brak obrazu');
-  return new Uint8Array(await b.arrayBuffer());
+  const zapisz = (typ, q) => new Promise((ok) => c.toBlob(ok, typ, q));
+  try {
+    if (samaUmie) { const b = await zapisz('image/webp', jakosc); if (b && b.type === 'image/webp') return new Uint8Array(await b.arrayBuffer()); samaUmie = false; }
+    try { return await zakoduj(x.getImageData(0, 0, w, h).data.buffer, w, h, jakosc * 100); } catch { /* starszy iPhone bez potrzebnych funkcji */ }
+    const b = await zapisz('image/jpeg', .68); if (!b) throw new Error('brak obrazu');
+    return new Uint8Array(await b.arrayBuffer());
+  } finally { c.width = c.height = 0; } // iPhone długo trzyma pamięć płótna
 }
 /* Odcisk obrazu: które z 240 sąsiednich pól jest jaśniejsze. iPhone przy każdym wyborze zapisuje to samo zdjęcie trochę inaczej,
    więc skrót pliku nie pozna powtórki, a odcisk razem z godziną zrobienia tak. */
@@ -80,7 +94,7 @@ async function przygotuj(f, czyJest) {
     if (!W || !H) throw new Error('pusty obraz');
     const slad = odcisk(o); if (czyJest(slad)) return { jest: true };
     const w = Math.max(1, Math.round(W * d)), h = Math.max(1, Math.round(H * d));
-    const duza = await zmniejsz(o, w, h, .82), mala = await zmniejsz(o, Math.max(1, Math.round(W * m)), Math.max(1, Math.round(H * m)), .78);
+    const duza = await zmniejsz(o, w, h, .8), mala = await zmniejsz(o, Math.max(1, Math.round(W * m)), Math.max(1, Math.round(H * m)), .78);
     const k = crypto.getRandomValues(new Uint8Array(32)), klucz = await crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt']);
     const zamknij = async (b, nr) => { const iv = new Uint8Array(12); iv[11] = nr; return new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, klucz, b)); };
     const a = await zamknij(mala, 1), b = await zamknij(duza, 2), razem = new Uint8Array(a.length + b.length); // numery 1 i 2 zna też js/pliki.js
@@ -163,8 +177,8 @@ export function sekcjaPlikow(u) {
   const pasek = el('progress', { hidden: true, max: 1, value: 0 }), stan = el('p', { className: 'wg-stan' }), stop = el('button', { type: 'button', className: 'odlacz przerwij', textContent: 'Przerwij', hidden: true });
   stan.setAttribute('role', 'status'); pasek.setAttribute('aria-label', 'Postęp wgrywania');
   const forma = el('form', { noValidate: true, hidden: true }, el('label', {}, el('span', { textContent: 'Do którego albumu' }), dokad), pola.el, wyslij);
-  const mb = Math.round(zajete(dane) / 1e6);
-  sekcja.append(wybor, el('p', { textContent: `Zdjęcia zmniejszą się na tym urządzeniu, zanim trafią na GitHub. Oryginały zachowaj u siebie. ${dane.haslo ? '' : 'Album nie ma hasła, więc zobaczy je każdy, kto zna jego adres. '}Zajęte: ${mb} MB z ${Math.round(LIMIT / 1e6)} MB.` }), ...rada, pliki, folder, forma, pasek, stan, stop);
+  const mb = Math.round(zajete(dane) / 1e6); // niżej 28e6 to sto zdjęć po 280 KB, tyle średnio zajmuje jedno z dużą i małą wersją
+  sekcja.append(wybor, el('p', { textContent: `Zdjęcia zmniejszą się na tym urządzeniu, zanim trafią na GitHub. Oryginały zachowaj u siebie. ${dane.haslo ? '' : 'Album nie ma hasła, więc zobaczy je każdy, kto zna jego adres. '}Zajęte: ${mb} MB z ${Math.round(LIMIT / 1e6)} MB, zmieści się jeszcze około ${Math.max(0, Math.floor((LIMIT - zajete(dane)) / 28e6) * 100)} zdjęć.` }), ...rada, pliki, folder, forma, pasek, stan, stop);
   /* Podpowiedź, dokąd: folder o nazwie istniejącego albumu do tego albumu, folder z inną nazwą do nowego,
      a same zdjęcia tam, gdzie ostatnio z tego urządzenia, bo najczęściej się je dosyła. */
   const OSTATNI = 'album-wgrywanie';
