@@ -1,6 +1,6 @@
 /* Ostatnie wgrania: cofnięcie pomyłki, przeniesienie do innego albumu i rozdzielenie albumu na lata.
    Każde wgrane zdjęcie pamięta, z którego wgrania pochodzi: z[9] w a.pliki.f to chwila jego rozpoczęcia, wspólna dla całej grupy. */
-import { losoweId, zapiszPliki, usunPlik, Blad } from './zapis.mjs?v=65';
+import { losoweId, zapiszPliki, usunPlik, Blad } from './zapis.mjs?v=66';
 
 const el = (tag, cechy = {}, ...dzieci) => { const e = Object.assign(document.createElement(tag), cechy); e.append(...dzieci); return e; };
 export const odmien = (n) => `${n} ${n === 1 ? 'zdjęcie' : n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? 'zdjęcia' : 'zdjęć'}`;
