@@ -118,7 +118,7 @@ export function ustawienia(otwarty, zapiszTutaj) {
 
   // Zamknąć można zawsze, także w trakcie zapisu: zapis dokończy się sam.
   const zamknij = () => window.Silnik.zamknijOkno();
-  let wgrywanie = null; // sekcja „Zdjęcia z plików”
+  let wgrywanie = null; // sekcja „Wgraj zdjęcia z tego urządzenia”
   async function poZamknieciu() {
     trwa = false;
     if (wgrywanie && zajete) { wgrywanie.przerwij(); window.__album.powiedz('Kończę wgrywanie zaczętych zdjęć…'); while (zajete) await new Promise((r) => setTimeout(r, 200)); }
@@ -162,19 +162,32 @@ export function ustawienia(otwarty, zapiszTutaj) {
     return { ustaw, wartosci: () => ({ nazwa: nazwa.value, rok: rok.value, miesiac: miesiac.value, rokDo: rokDo.value }), el: el('div', { className: 'pola' }, pole('Nazwa', nazwa, 'cala'), pole('Rok', rok), pole('Miesiąc', miesiac), pole('Do roku', rokDo)) };
   }
 
+  // czego brakuje, żeby coś zmienić: najpierw klucza na tym urządzeniu, a do zdjęć także hasła albumu
+  function odslon(klasa, tekst) {
+    const d = $(klasa); d.open = true; stan.textContent = tekst;
+    d.scrollIntoView({ block: 'start' }); okno.querySelector('.karta-szukaj').scrollTop -= 115; // pod przyklejonym komunikatem
+    const p = d.querySelector('input'); if (p) p.focus({ preventScroll: true });
+    return false;
+  }
+  const mozna = (zHaslem) => (!token() ? odslon('.pierwszy-klucz', 'Najpierw wklej klucz z GitHuba. Wystarczy raz na tym urządzeniu.')
+    : zHaslem && !dane.haslo ? odslon('.haslo-albumu', 'Najpierw ustaw hasło albumu. Bez niego każdy mógłby odczytać te zdjęcia.') : true);
+  for (const z of ['click', 'submit']) tresc.addEventListener(z, (e) => {
+    if (token() || !e.target.closest(z === 'click' ? 'button' : 'form') || e.target.closest('.pierwszy-klucz, .bez-klucza')) return;
+    e.preventDefault(); e.stopPropagation(); mozna();
+  }, true);
+
   function rysuj() {
     tresc.textContent = '';
     if (!token()) {
       const pole = el('input', { type: 'password', placeholder: 'Wklej klucz z GitHuba', autocomplete: 'off', spellcheck: false });
       pole.setAttribute('aria-label', 'Klucz z GitHuba');
-      tresc.append(guzik('Odśwież filmy', () => zrob('Sprawdzam YouTube…', tylkoTutaj)),
-        el('details', { open: true, className: 'pierwszy-klucz' }, el('summary', { textContent: 'Dodawanie albumów i zdjęć na tym urządzeniu' }), el('p', { textContent: 'Raz na każdym urządzeniu trzeba wkleić klucz z GitHuba. Zostanie tylko tutaj.' }),
+      // opcje niżej są te same co z kluczem; klucz pokazujemy dopiero, gdy ktoś którejś użyje
+      tresc.append(el('details', { className: 'pierwszy-klucz' }, el('summary', { textContent: 'Klucz z GitHuba (jeszcze go tu nie ma)' }), el('p', { textContent: 'Raz na każdym urządzeniu trzeba wkleić klucz z GitHuba. Zostanie tylko tutaj.' }),
           el('ol', {}, el('li', {}, 'Otwórz ', el('a', { href: NOWY_KLUCZ, target: '_blank', rel: 'noopener noreferrer', textContent: 'nowy klucz na GitHubie' }), '. Nazwa i uprawnienia są już wpisane.'),
             el('li', { textContent: 'W „Repository access” wybierz „Only select repositories” i zaznacz album-rodzinny.' }), el('li', { textContent: 'Dotknij „Generate token”, skopiuj klucz i wklej go tutaj.' })),
           el('form', { onsubmit: async (e) => { e.preventDefault(); const k = pole.value.trim(); if (!k) return;
             if (await zrob('Sprawdzam klucz…', async () => { const plik = await github({}, k); try { await github({ method: 'PUT', body: JSON.stringify({ message: 'Sprawdzenie klucza', sha: '0'.repeat(40), content: plik.content.replace(/\s/g, '') }) }, k); } catch (b) { if (!/właśnie zmienił|błędem 422/.test(b.message)) throw b; } localStorage.setItem(KLUCZ, k); return 'Klucz zapisany na tym urządzeniu.'; })) rysuj(); } },
           pole, el('button', { type: 'submit', className: 'guzik', textContent: 'Zapisz klucz' }))));
-      return;
     }
     const link = el('input', { type: 'url', placeholder: 'Link do playlisty albo do Zdjęć Google', autocomplete: 'off', spellcheck: false });
     link.setAttribute('aria-label', 'Link');
@@ -196,11 +209,9 @@ export function ustawienia(otwarty, zapiszTutaj) {
       if (await zrob('Dodaję…', dlaWszystkich(async (d) => (r.zdjecia ? dodajZdjecia(d, w, r.zdjecia) : dodajFilmy(d, await zPlaylisty(r.lista, odczyt), w))))) rysuj();
     } }, link, pola.el, el('button', { type: 'submit', className: 'guzik', textContent: 'Dodaj' })));
     const usuniete = dane.albumy.flatMap((a) => (a.ukryte || []).filter((k) => !(a.skasowane || []).includes(k)).map((k) => ({ a, k, f: (a.fotki || []).find((z) => (z[3] || z[0]) === k), p: ((a.pliki && a.pliki.f) || []).find((z) => z[0] === k && z[3]) }))).filter((x) => x.f || x.p);
-    const u = { otwarty, dane: () => dane, zrob, przyjmij, polaAlbumu, rozbierz, sprawdz, pasuje, tenSam, opis, rysuj };
+    const u = { otwarty, dane: () => dane, zrob, przyjmij, polaAlbumu, rozbierz, sprawdz, pasuje, tenSam, opis, rysuj, mozna };
     wgrywanie = sekcjaPlikow(u);
-    const haslo = sekcjaHasla(u); // gdy hasła jeszcze nie ma, otwarcie jednej części odsłania też drugą
-    if (!dane.haslo) wgrywanie.el.addEventListener('toggle', () => { if (wgrywanie.el.open) haslo.open = true; });
-    tresc.append(wgrywanie.el, sekcjaGoogle(u), haslo);
+    tresc.append(wgrywanie.el, sekcjaGoogle(u), sekcjaHasla(u));
     const spis = el('ul');
     for (const a of dane.albumy) {
       const wiersz = el('li', {}, el('span', { textContent: opis(a) }));
@@ -214,7 +225,7 @@ export function ustawienia(otwarty, zapiszTutaj) {
         } }, pola.el, el('button', { type: 'submit', className: 'guzik', textContent: 'Zapisz' })));
         pola.el.querySelector('input').focus();
       }, 'odlacz');
-      wiersz.append(edytuj);
+      wiersz.append(edytuj, guzik('Dodaj zdjęcia', () => wgrywanie.dla(a), 'odlacz'));
       for (const [co, jest, napis] of [['filmy', a.filmy.length, 'Odłącz filmy'], ['zdjecia', a.zdjecia, 'Odłącz zdjęcia'], ['pliki', a.pliki, 'Skasuj wgrane zdjęcia']]) {
         if (!jest) continue;
         const b = guzik(napis, async () => {
@@ -249,7 +260,9 @@ export function ustawienia(otwarty, zapiszTutaj) {
             el('div', { className: 'us-rzad' }, el('a', { href: wGoogle(a, f), target: '_blank', rel: 'noopener noreferrer', textContent: 'Otwórz w Google, żeby skasować' }),
               guzik('Przywróć do albumu', zmien('pokaz', a, k, 'Przywrócone.'), 'us-guzik'), guzik('Usuń z tej listy', zmien('skasowane', a, k, 'Zdjęte z listy.'), 'us-guzik')))))))));
     }
-    tresc.append(spis, guzik('Odśwież wszystko', async () => { if (await zrob('Sprawdzam YouTube…', dlaWszystkich((d) => odswiezWszystko(d, odczyt), true))) rysuj(); }),
+    tresc.append(spis);
+    if (!token()) { tresc.append(guzik('Odśwież filmy', () => zrob('Sprawdzam YouTube…', tylkoTutaj), 'guzik bez-klucza')); return; }
+    tresc.append(guzik('Odśwież wszystko', async () => { if (await zrob('Sprawdzam YouTube…', dlaWszystkich((d) => odswiezWszystko(d, odczyt), true))) rysuj(); }),
       guzik('Usuń klucz z tego urządzenia', () => { localStorage.removeItem(KLUCZ); stan.textContent = 'Klucz usunięty.'; rysuj(); }, 'odlacz'));
   }
 

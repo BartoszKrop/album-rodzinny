@@ -144,21 +144,18 @@ const RADA_IPHONE = () => el('details', { className: 'wg-rada' }, el('summary', 
   ...['W aplikacji Zdjęcia otwórz album i zaznacz wszystkie zdjęcia („Zaznacz”, potem „Zaznacz wszystkie”).', 'Dotknij „Udostępnij”, potem „Zachowaj w Plikach”. Załóż tam folder o nazwie takiej, jak ma mieć album, np. „08 2025 Mazury”, i zapisz.', 'Wróć tutaj, dotknij „Wybierz folder” i wskaż ten folder.'].map((t) => el('li', { textContent: t }))),
   el('p', { textContent: 'Folder w Plikach możesz potem skasować. Gdy w albumie przybędzie zdjęć, zrób to samo jeszcze raz: te, które już są, zostaną pominięte. Kilka zdjęć szybciej dodasz przez „Wybierz zdjęcia”. Wybór folderu działa od iOS 18.4.' }));
 
-// ---------- „Zdjęcia z plików” ----------
+// ---------- „Wgraj zdjęcia z tego urządzenia” ----------
 /* u: { otwarty, dane(), zrob, przyjmij(w), polaAlbumu, rozbierz, sprawdz, pasuje, tenSam, opis, rysuj } z ustawienia.mjs */
 export function sekcjaPlikow(u) {
-  const dane = u.dane(), sekcja = el('details', { className: 'wgrywanie' }, el('summary', { textContent: 'Zdjęcia z plików' }));
-  if (!dane.haslo) {
-    sekcja.append(el('p', { textContent: 'Zdjęcia z telefonu albo z folderu na komputerze, zaszyfrowane jeszcze przed wysłaniem. Najpierw ustaw hasło albumu, niżej. Bez niego każdy mógłby je odczytać.' }));
-    return { el: sekcja, przerwij() {} };
-  }
+  const dane = u.dane(), sekcja = el('details', { className: 'wgrywanie', open: true }, el('summary', { textContent: 'Wgraj zdjęcia z tego urządzenia' }));
   const TYPY = 'image/jpeg,image/png,image/webp'; // z taką listą iPhone sam zamienia HEIC na JPEG
   const pliki = el('input', { type: 'file', multiple: true, accept: TYPY, hidden: true }), folder = el('input', { type: 'file', multiple: true, hidden: true });
   folder.webkitdirectory = true;
+  let doAlbumu = null; // album wybrany przyciskiem „Dodaj zdjęcia” przy jego nazwie
   const mysz = matchMedia('(hover: hover) and (pointer: fine)').matches, komputer = mysz && 'webkitdirectory' in folder;
   const iphone = /iPhone|iPad/.test(navigator.userAgent), foldery = 'webkitdirectory' in folder; // iPhone umie wybrać folder z Plików od iOS 18.4
-  const wybor = el('div', { className: 'wg-miejsce' }, el('div', { className: 'wg-guziki' }, el('button', { type: 'button', className: 'guzik', textContent: 'Wybierz zdjęcia', onclick: () => pliki.click() }),
-    ...(foldery && (komputer || iphone) ? [el('button', { type: 'button', className: 'guzik', textContent: 'Wybierz folder', onclick: () => folder.click() })] : [])), ...(komputer ? [el('p', { textContent: 'albo przeciągnij tu folder lub zdjęcia' })] : []));
+  const wybor = el('div', { className: 'wg-miejsce' }, el('div', { className: 'wg-guziki' }, el('button', { type: 'button', className: 'guzik', textContent: 'Wybierz zdjęcia', onclick: () => { doAlbumu = null; if (u.mozna(true)) pliki.click(); } }),
+    ...(foldery ? [el('button', { type: 'button', className: 'guzik', textContent: 'Wybierz folder', onclick: () => { doAlbumu = null; if (u.mozna(true)) folder.click(); } })] : [])), ...(komputer ? [el('p', { textContent: 'albo przeciągnij tu folder lub zdjęcia' })] : []));
   const rada = iphone ? [RADA_IPHONE()] : [];
   const dokad = el('select', {}, el('option', { value: '', textContent: 'Nowy album' }), ...dane.albumy.map((a, i) => el('option', { value: String(i), textContent: u.opis(a) })));
   const pola = u.polaAlbumu({ nazwa: '', rok: '', miesiac: 0 }), wyslij = el('button', { type: 'submit', className: 'guzik' });
@@ -166,13 +163,14 @@ export function sekcjaPlikow(u) {
   stan.setAttribute('role', 'status'); pasek.setAttribute('aria-label', 'Postęp wgrywania');
   const forma = el('form', { noValidate: true, hidden: true }, el('label', {}, el('span', { textContent: 'Do którego albumu' }), dokad), pola.el, wyslij);
   const mb = Math.round(zajete(dane) / 1e6);
-  sekcja.append(el('p', { textContent: `Zdjęcia zmniejszą się i zaszyfrują na tym urządzeniu, zanim trafią na GitHub. Oryginały zachowaj u siebie. Zajęte: ${mb} MB z ${Math.round(LIMIT / 1e6)} MB.` }), wybor, ...rada, pliki, folder, forma, pasek, stan, stop);
+  sekcja.append(wybor, el('p', { textContent: dane.haslo ? `Zdjęcia zmniejszą się i zaszyfrują na tym urządzeniu, zanim trafią na GitHub. Oryginały zachowaj u siebie. Zajęte: ${mb} MB z ${Math.round(LIMIT / 1e6)} MB.`
+    : 'Za pierwszym razem ustawisz hasło albumu, bo zdjęcia trafiają na GitHub zaszyfrowane.' }), ...rada, pliki, folder, forma, pasek, stan, stop);
   /* Podpowiedź, dokąd: folder o nazwie istniejącego albumu do tego albumu, folder z inną nazwą do nowego,
      a same zdjęcia tam, gdzie ostatnio z tego urządzenia, bo najczęściej się je dosyła. */
   const OSTATNI = 'album-wgrywanie';
   const podpowiedz = (nazwa) => {
     let i = -1;
-    if (nazwa) { const r = u.rozbierz(nazwa); i = dane.albumy.findIndex((a) => u.pasuje(a, r)); } else try { i = dane.albumy.findIndex((a) => a.pliki && a.pliki.id === localStorage.getItem(OSTATNI)); } catch { /* tryb prywatny */ }
+    if (doAlbumu) i = dane.albumy.indexOf(doAlbumu); else if (nazwa) { const r = u.rozbierz(nazwa); i = dane.albumy.findIndex((a) => u.pasuje(a, r)); } else try { i = dane.albumy.findIndex((a) => a.pliki && a.pliki.id === localStorage.getItem(OSTATNI)); } catch { /* tryb prywatny */ }
     dokad.value = i < 0 ? '' : String(i); pola.el.hidden = i >= 0;
   };
   dokad.onchange = () => { pola.el.hidden = !!dokad.value; };
@@ -186,13 +184,14 @@ export function sekcjaPlikow(u) {
     if (nazwa) pola.ustaw(u.rozbierz(nazwa));
     podpowiedz(nazwa);
     stan.textContent = ''; forma.hidden = false; wyslij.textContent = `Wgraj ${odmien(wybrane.length)}`;
+    forma.scrollIntoView({ block: 'nearest' });
   }
   pliki.onchange = () => { przyjmijPliki(pliki.files, ''); };
   folder.onchange = () => { const f = folder.files[0]; przyjmijPliki(folder.files, f ? f.webkitRelativePath.split('/')[0] : ''); };
   if (komputer) {
     for (const z of ['dragenter', 'dragover']) wybor.addEventListener(z, (e) => { e.preventDefault(); wybor.classList.add('nad'); });
     wybor.addEventListener('dragleave', (e) => { if (!wybor.contains(e.relatedTarget)) wybor.classList.remove('nad'); });
-    wybor.addEventListener('drop', async (e) => { e.preventDefault(); wybor.classList.remove('nad'); if (trwa) return; try { const w = await zUpuszczonych(e.dataTransfer); await przyjmijPliki(w.pliki, w.folder); } catch { stan.textContent = 'Nie mogę odczytać tego folderu. Użyj przycisku „Wybierz folder”.'; } });
+    wybor.addEventListener('drop', async (e) => { e.preventDefault(); wybor.classList.remove('nad'); if (trwa || !u.mozna(true)) return; doAlbumu = null; try { const w = await zUpuszczonych(e.dataTransfer); await przyjmijPliki(w.pliki, w.folder); } catch { stan.textContent = 'Nie mogę odczytać tego folderu. Użyj przycisku „Wybierz folder”.'; } });
   }
   const przerwij = () => { if (trwa) { trwa = false; stan.textContent = 'Kończę zaczęte zdjęcia…'; } };
   stop.onclick = przerwij;
@@ -228,7 +227,8 @@ export function sekcjaPlikow(u) {
     });
     u.rysuj();
   };
-  return { el: sekcja, przerwij };
+  const dla = (a) => { if (!u.mozna(true)) return; sekcja.open = true; doAlbumu = a; pliki.click(); };
+  return { el: sekcja, przerwij, dla };
 }
 
 // ---------- „Kopia zdjęć z Google” ----------
@@ -237,7 +237,6 @@ export function sekcjaPlikow(u) {
 export function sekcjaGoogle(u) {
   const dane = u.dane(), z = dane.albumy.filter((a) => a.zdjecia), sekcja = el('details', { className: 'synchronizacja' }, el('summary', { textContent: 'Kopia zdjęć z Google na GitHubie' }));
   if (!z.length) return '';
-  if (!dane.haslo) { sekcja.append(el('p', { textContent: 'Zdjęcia z linków Google mogą się też skopiować na GitHub, zaszyfrowane. Wtedy album działa nawet bez Google. Najpierw ustaw hasło albumu.' })); return sekcja; }
   let razem = 0, mam = 0;
   for (const a of z) { const bez = new Set([...(a.ukryte || []), ...(a.skasowane || [])]); for (const f of a.fotki || []) if (!bez.has(kluczFotki(f))) { razem++; if ((a.kopie || {})[kluczFotki(f)]) mam++; } }
   const w = dane.syncWynik, czeka = dane.sync && (!w || w.t < dane.sync), kiedy = (t) => new Date(t).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' });
@@ -247,6 +246,7 @@ export function sekcjaGoogle(u) {
   sekcja.append(el('p', { textContent: 'GitHub pobierze zdjęcia z Twoich linków Google, zaszyfruje je i zapisze przy tych samych albumach. Bierze tylko te, których jeszcze nie ma. Układ stron i podpisy zostają, a zdjęcie skasowane potem w Google nie zniknie z albumu.' }),
     el('p', { className: 'wg-stan', textContent: stan.join(' ') }),
     el('button', { type: 'button', className: 'guzik', textContent: 'Synchronizuj', onclick: async () => {
+      if (!u.mozna(true)) return;
       if (await u.zrob('Zlecam…', async () => { await u.przyjmij(await zapiszPliki(u.otwarty.surowy, [], (d) => { d.sync = Date.now(); })); return 'Zlecone. GitHub kopiuje w tle, zwykle kilka minut. Możesz zamknąć tę stronę.'; })) u.rysuj();
     } }));
   return sekcja;
